@@ -114,21 +114,12 @@ void CrimsonTerrain::_update_overview() {
 }
 
 Color CrimsonTerrain::_overview_color(real_t p_height) {
-	const Color deep_water(0.09, 0.19, 0.27);
-	const Color shallow_water(0.22, 0.43, 0.48);
-	const Color coast(0.57, 0.57, 0.36);
-	const Color grass(0.42, 0.50, 0.31);
-	const Color uplands(0.65, 0.56, 0.36);
-	const Color peak(0.78, 0.70, 0.55);
+	const Color soil(0.44, 0.35, 0.27);
+	const Color uplands(0.59, 0.49, 0.38);
+	const Color peak(0.72, 0.65, 0.53);
 
-	if (p_height < 0.0) {
-		return deep_water.lerp(shallow_water, Math::smoothstep(real_t(-90.0), real_t(0.0), p_height));
-	}
-	if (p_height < 25.0) {
-		return coast.lerp(grass, Math::smoothstep(real_t(0.0), real_t(25.0), p_height));
-	}
 	if (p_height < 230.0) {
-		return grass.lerp(uplands, Math::smoothstep(real_t(25.0), real_t(230.0), p_height));
+		return soil.lerp(uplands, Math::smoothstep(real_t(-20.0), real_t(230.0), p_height));
 	}
 	return uplands.lerp(peak, Math::smoothstep(real_t(230.0), real_t(430.0), p_height));
 }

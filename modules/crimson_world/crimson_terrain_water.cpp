@@ -30,8 +30,10 @@
 
 #include "crimson_terrain.h"
 
+#include "core/io/image.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
+#include "scene/resources/image_texture.h"
 #include "scene/resources/material.h"
 #include "scene/resources/shader.h"
 
@@ -42,6 +44,9 @@ render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_sch
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
+uniform sampler2D swell_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D crosswind_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D ripple_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 terrain_extent = vec2(1.0);
 varying vec2 surface_xz;
 
@@ -60,19 +65,19 @@ void vertex() {
 	surface_xz = VERTEX.xz + terrain_extent * 0.5;
 }
 
+vec2 sample_wave(sampler2D normal_texture, mat2 rotation, float period, vec2 scroll) {
+	vec2 coordinates = rotation * surface_xz / period + TIME * scroll;
+	return transpose(rotation) * (texture(normal_texture, coordinates).xy * 2.0 - 1.0);
+}
+
 void fragment() {
-	vec2 wind_a = vec2(0.8, 0.6);
-	vec2 wind_b = vec2(-0.3846154, 0.9230769);
-	float bend_a = sin(dot(surface_xz, wind_b) * 0.31 + TIME * 0.29);
-	float bend_b = sin(dot(surface_xz, wind_a) * 0.47 - TIME * 0.37);
-	float phase_a = dot(surface_xz, wind_a) * 1.84 - TIME * 1.45 + 1.54 * bend_a + 0.48 * bend_b;
-	float phase_b = dot(surface_xz, wind_b) * 3.36 - TIME * 1.18 + 1.68 * bend_b - 0.57 * bend_a;
-	float footprint = max(length(fwidth(surface_xz)), 0.001);
-	vec2 slope = wind_a * (0.115 * cos(phase_a) / (1.0 + footprint * 0.95));
-	slope += wind_b * (0.088 * cos(phase_b) / (1.0 + footprint * 1.8));
+	vec2 swell = sample_wave(swell_normals, mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)), 24.0, vec2(-0.027, 0.014));
+	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058));
+	vec2 ripples = sample_wave(ripple_normals, mat2(vec2(0.669, -0.743), vec2(0.743, 0.669)), 5.3, vec2(-0.082, -0.029));
+	vec2 surface_normal = swell * 0.58 + crosswind * 0.35 + ripples * 0.23;
 	mat3 modelview = mat3(VIEW_MATRIX * MODEL_MATRIX);
 	vec3 up = normalize(modelview * vec3(0.0, 1.0, 0.0));
-	NORMAL = normalize(modelview * vec3(-slope.x, 1.0, -slope.y));
+	NORMAL = normalize(modelview * vec3(surface_normal.x, 1.0, surface_normal.y));
 
 	float depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
 	vec3 bed = view_position(SCREEN_UV, depth, INV_PROJECTION_MATRIX);
@@ -89,28 +94,89 @@ void fragment() {
 
 	vec3 behind = textureLod(scene_color, refraction_uv, 0.0).rgb * EXPOSURE;
 	vec3 extinction = exp(-vec3(0.62, 0.24, 0.15) * path_length);
-	vec3 deep_tint = vec3(0.018, 0.15, 0.19);
-	vec3 water_tint = mix(vec3(0.041, 0.30, 0.29), deep_tint, smoothstep(0.35, 5.5, depth_y));
+	vec3 deep_tint = vec3(0.012, 0.092, 0.113);
+	vec3 water_tint = mix(vec3(0.034, 0.205, 0.190), deep_tint, smoothstep(0.35, 5.5, depth_y));
 	vec3 transmission = behind * extinction + water_tint * (vec3(1.0) - extinction);
 
 	float angle = clamp(dot(VIEW, NORMAL), 0.0, 1.0);
-	float fresnel = 0.045 + 0.82 * pow(1.0 - angle, 4.6);
+	float fresnel = 0.035 + 0.79 * pow(1.0 - angle, 4.8);
 	vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-	vec3 sky = mix(vec3(0.38, 0.53, 0.61), vec3(0.14, 0.33, 0.50), clamp(reflected.y, 0.0, 1.0));
+	vec3 sky = mix(vec3(0.25, 0.37, 0.45), vec3(0.075, 0.21, 0.34), clamp(reflected.y, 0.0, 1.0));
 
 	float shore = smoothstep(0.015, 0.045, depth_y) * (1.0 - smoothstep(0.12, 0.46, depth_y));
-	float lace = smoothstep(-0.2, 1.1, sin(phase_a + phase_b * 0.31));
-	float foam = 0.31 * shore * mix(0.5, 1.0, lace);
+	float lace = smoothstep(-0.17, 0.24, crosswind.y + ripples.x * 0.6);
+	float foam = 0.25 * shore * mix(0.3, 1.0, lace);
 	vec3 color = mix(mix(transmission, sky, fresnel), vec3(0.64, 0.82, 0.80), foam);
 
 	ALBEDO = vec3(0.011, 0.037, 0.042) + vec3(0.04) * foam;
-	ROUGHNESS = mix(0.105, 0.23, shore);
-	SPECULAR = 0.48;
+	ROUGHNESS = mix(0.17, 0.27, shore);
+	SPECULAR = 0.43;
 	// The opaque scene is already composited into transmission above.
 	EMISSION = color * 0.91;
 	ALPHA = 1.0;
 }
 )CRIMSON_WATER";
+
+constexpr int WAVE_TEXTURE_SIZE = 128;
+
+float lattice_height(int p_x, int p_y, const Vector2i &p_period, uint32_t p_seed) {
+	uint32_t value = uint32_t(p_x % p_period.x) * 0x8da6b343u;
+	value ^= uint32_t(p_y % p_period.y) * 0xd8163841u;
+	value ^= p_seed * 0xcb1ab31fu;
+	value ^= value >> 16;
+	value *= 0x7feb352du;
+	value ^= value >> 15;
+	return float(value >> 8) * (2.0f / 16777215.0f) - 1.0f;
+}
+
+float periodic_wave_height(const Vector2 &p_uv, const Vector2i &p_period, uint32_t p_seed) {
+	const Vector2 position = p_uv * Vector2(p_period);
+	const Vector2i base(position.floor());
+	Vector2 blend = position - Vector2(base);
+	blend = blend * blend * blend * (blend * (blend * 6.0 - Vector2(15.0, 15.0)) + Vector2(10.0, 10.0));
+	const float top = Math::lerp(lattice_height(base.x, base.y, p_period, p_seed), lattice_height(base.x + 1, base.y, p_period, p_seed), float(blend.x));
+	const float bottom = Math::lerp(lattice_height(base.x, base.y + 1, p_period, p_seed), lattice_height(base.x + 1, base.y + 1, p_period, p_seed), float(blend.x));
+	return Math::lerp(top, bottom, float(blend.y));
+}
+
+Ref<ImageTexture> make_wave_normals(const Vector2i &p_period, uint32_t p_seed) {
+	constexpr int size = WAVE_TEXTURE_SIZE;
+	PackedFloat32Array heights;
+	ERR_FAIL_COND_V(heights.resize(size * size) != OK, Ref<ImageTexture>());
+	float *values = heights.ptrw();
+
+	for (int y = 0; y < size; ++y) {
+		for (int x = 0; x < size; ++x) {
+			const Vector2 uv(real_t(x) / size, real_t(y) / size);
+			values[y * size + x] = 0.70f * periodic_wave_height(uv, p_period, p_seed) +
+					0.22f * periodic_wave_height(uv, p_period * 2, p_seed + 37) +
+					0.08f * periodic_wave_height(uv, p_period * 4, p_seed + 73);
+		}
+	}
+
+	PackedByteArray pixels;
+	ERR_FAIL_COND_V(pixels.resize(size * size * 3) != OK, Ref<ImageTexture>());
+	uint8_t *bytes = pixels.ptrw();
+	const real_t slope_scale = size * 0.19 / MAX(p_period.x, p_period.y);
+	const auto encode = [](real_t p_component) -> uint8_t {
+		return uint8_t(Math::round((p_component * 0.5 + 0.5) * 255.0));
+	};
+	for (int y = 0; y < size; ++y) {
+		for (int x = 0; x < size; ++x) {
+			const real_t dx = (values[y * size + (x + size - 1) % size] - values[y * size + (x + 1) % size]) * slope_scale;
+			const real_t dy = (values[((y + size - 1) % size) * size + x] - values[((y + 1) % size) * size + x]) * slope_scale;
+			const Vector3 normal = Vector3(dx, dy, 1.0).normalized();
+			const int pixel = (y * size + x) * 3;
+			bytes[pixel] = encode(normal.x);
+			bytes[pixel + 1] = encode(normal.y);
+			bytes[pixel + 2] = encode(normal.z);
+		}
+	}
+
+	Ref<Image> image = Image::create_from_data(size, size, false, Image::FORMAT_RGB8, pixels);
+	image->generate_mipmaps(true);
+	return ImageTexture::create_from_image(image);
+}
 } // namespace
 
 void CrimsonTerrain::set_water_enabled(bool p_enabled) {
@@ -163,6 +229,9 @@ void CrimsonTerrain::_refresh_water_surface() {
 		material.instantiate();
 		material->set_name("Crimson Water");
 		material->set_shader(shader);
+		material->set_shader_parameter(SNAME("swell_normals"), make_wave_normals(Vector2i(6, 10), 127));
+		material->set_shader_parameter(SNAME("crosswind_normals"), make_wave_normals(Vector2i(9, 7), 293));
+		material->set_shader_parameter(SNAME("ripple_normals"), make_wave_normals(Vector2i(11, 13), 467));
 		water_surface->set_material_override(material);
 		add_child(water_surface, false, INTERNAL_MODE_BACK);
 	}

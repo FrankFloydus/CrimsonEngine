@@ -34,10 +34,9 @@ constexpr const char *GROUND_SHADER = R"(
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 meadow_dark : source_color = vec3(0.24, 0.30, 0.16);
-uniform vec3 meadow_light : source_color = vec3(0.41, 0.46, 0.25);
-uniform vec3 earth_tint : source_color = vec3(0.39, 0.30, 0.19);
-uniform vec3 stone_tint : source_color = vec3(0.45, 0.42, 0.36);
+uniform vec3 soil_dark : source_color = vec3(0.290, 0.228, 0.184);
+uniform vec3 soil_light : source_color = vec3(0.370, 0.297, 0.240);
+uniform vec3 stone_tint : source_color = vec3(0.367, 0.347, 0.319);
 
 varying float surface_up;
 varying float elevation;
@@ -65,26 +64,24 @@ void vertex() {
 
 void fragment() {
 	// UVs store authored X/Z in meters, shared across cells and independent of the floating origin.
-	float landscape = ground_noise(UV * 0.047);
-	float patches = ground_noise(UV * 0.32 + 19.0);
-	vec3 meadow = mix(meadow_dark, meadow_light, 0.68 * landscape + 0.32 * patches);
-	float exposed_earth = smoothstep(0.45, 0.8, patches * 0.75 + landscape * 0.25);
-	vec3 soil = mix(meadow, earth_tint, exposed_earth * 0.65);
+	float ground_tone = ground_noise(UV * 0.055) - 0.5;
+	float soil_structure = ground_noise(UV * 0.8 + 19.0) - 0.5;
+	vec3 soil = mix(soil_dark, soil_light, 0.5 + ground_tone * 0.38 + soil_structure * 0.20);
 
-	float stone = smoothstep(0.23, 0.60, 1.0 - surface_up + (landscape - 0.5) * 0.19);
-	float detail_fade = 1.0 - smoothstep(0.045, 0.32, max(length(dFdx(UV)), length(dFdy(UV))));
+	float stone = smoothstep(0.40, 0.78, 1.0 - surface_up + ground_tone * 0.07);
+	float detail_fade = 1.0 - smoothstep(0.040, 0.16, max(length(dFdx(UV)), length(dFdy(UV))));
 	float grain = 0.5;
 	if (detail_fade > 0.0) {
-		vec2 grain_uv = UV * 6.5 + vec2(0.21, 0.62) * elevation;
+		vec2 grain_uv = UV * 11.0 + vec2(0.21, 0.62) * elevation;
 		grain = mix(0.5, ground_noise(grain_uv), detail_fade);
 	}
-	vec3 rock = stone_tint * (0.83 + 0.27 * patches);
-	ALBEDO = mix(soil, rock, stone) * (0.84 + grain * 0.32);
-	ROUGHNESS = mix(0.91, 0.76, stone);
-	SPECULAR = mix(0.25, 0.34, stone);
+	vec3 rock = stone_tint * (1.0 + soil_structure * 0.08);
+	ALBEDO = mix(soil, rock, stone) * (0.94 + grain * 0.12);
+	ROUGHNESS = mix(0.96, 0.85, stone);
+	SPECULAR = mix(0.21, 0.26, stone);
 
 	// Perturb the lighting normal with small-scale ground relief where it is resolved.
-	float relief = (grain - 0.5) * mix(0.015, 0.026, stone);
+	float relief = (grain - 0.5) * mix(0.007, 0.012, stone);
 	vec3 tangent_x = cross(dFdy(VERTEX), NORMAL);
 	vec3 tangent_y = cross(NORMAL, dFdx(VERTEX));
 	float determinant = dot(dFdx(VERTEX), tangent_x);
