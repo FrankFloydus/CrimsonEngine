@@ -48,6 +48,22 @@ uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 soil_color_gain = vec3(0.15, 0.18, 0.15);
 
+float ground_hash(vec2 point) {
+	vec3 value = fract(vec3(point.x, point.y, point.x) * vec3(0.1031, 0.1030, 0.0973));
+	value += dot(value, value.yzx + 33.33);
+	return fract((value.x + value.y) * value.z);
+}
+
+float ground_noise(vec2 point) {
+	vec2 origin = floor(point);
+	vec2 blend = fract(point);
+	blend = blend * blend * (3.0 - 2.0 * blend);
+	return mix(
+		mix(ground_hash(origin), ground_hash(origin + vec2(1.0, 0.0)), blend.x),
+		mix(ground_hash(origin + vec2(0.0, 1.0)), ground_hash(origin + vec2(1.0)), blend.x),
+		blend.y);
+}
+
 void vertex() {
 	// The heightfield normal supplies the slope along the +X direction (increasing U).
 	TANGENT = normalize(vec3(NORMAL.y, -NORMAL.x, 0.0));
@@ -55,8 +71,10 @@ void vertex() {
 }
 
 void fragment() {
-	// Terrain-meter UVs match across cell boundaries and survive origin shifts.
-	vec2 soil_uv = UV * 0.4;
+	// A continuous offset breaks up repeated dark patches without changing at
+	// cell boundaries or when the streaming world's origin shifts.
+	vec2 warp = vec2(ground_noise(UV * 0.2 + vec2(13.7, 2.1)), ground_noise(UV * 0.2 + vec2(43.9, 25.3))) - 0.5;
+	vec2 soil_uv = UV * 0.4 + warp * 1.15;
 	vec3 soil = texture(soil_albedo, soil_uv).rgb;
 	float luminance = dot(soil, vec3(0.2126, 0.7152, 0.0722));
 	vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
