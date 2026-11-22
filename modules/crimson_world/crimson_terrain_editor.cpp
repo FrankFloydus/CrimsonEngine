@@ -124,10 +124,12 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			GridContainer *brush_settings = memnew(GridContainer);
 			brush_settings->set_columns(2);
 			sculpt_settings->add_child(brush_settings);
-			radius = add_terrain_control(brush_settings, TTRC("Radius"), SNAME("TerrainBrushRadius"), 4, 128, 1, 28);
+			radius = add_terrain_control(brush_settings, TTRC("Radius"), SNAME("TerrainBrushRadius"), 0.01, 128, 0.01, 28);
 			radius->set_suffix("m");
-			strength = add_terrain_control(brush_settings, TTRC("Strength"), SNAME("TerrainBrushStrength"), 0.25, 10, 0.25, 2);
+			radius->set_allow_greater(true);
+			strength = add_terrain_control(brush_settings, TTRC("Strength"), SNAME("TerrainBrushStrength"), 0, 10, 0.01, 2);
 			strength->set_suffix("m");
+			strength->set_allow_greater(true);
 
 			Label *help = memnew(Label);
 			help->set_text(TTRC("Left-drag to raise. Shift + left-drag to lower. Ctrl + Shift + left-drag to flatten to the starting height.\nShift + wheel changes radius. Ctrl + wheel changes strength."));
@@ -628,9 +630,9 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 		const double steps = MAX(1.0, Math::round(double(button->get_factor()))) * (wheel_up ? 1.0 : -1.0);
 		if (control) {
 			SpinBox *active_strength = painting ? paint_strength : strength;
-			active_strength->set_value(active_strength->get_value() + steps * active_strength->get_step());
+			active_strength->set_value(active_strength->get_value() + steps * (painting ? active_strength->get_step() : 0.25));
 		} else {
-			const double increment = MAX(active_radius->get_step(), Math::round(active_radius->get_value() * 0.1));
+			const double increment = MAX(1.0, Math::round(active_radius->get_value() * 0.1));
 			active_radius->set_value(active_radius->get_value() + steps * increment);
 		}
 	} else if (mouse->is_alt_pressed() || (!start_stroke && motion.is_null())) {
