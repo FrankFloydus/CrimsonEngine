@@ -31,7 +31,6 @@
 #include "streaming_world_terrain_lod.h"
 
 #include "crimson_terrain.h"
-#include "crimson_terrain_ground_material.h"
 
 #include "core/io/file_access.h"
 #include "core/io/image.h"
@@ -65,7 +64,7 @@ struct CoarseCell {
 StreamingWorldTerrainLOD::StreamingWorldTerrainLOD() = default;
 StreamingWorldTerrainLOD::~StreamingWorldTerrainLOD() = default;
 
-bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path, Vector2i p_cell_count, int p_cell_size, Vector2i p_origin) {
+bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path, Vector2i p_cell_count, int p_cell_size, Vector2i p_origin, const Ref<ShaderMaterial> &p_material) {
 	clear();
 
 	if (p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_size < 1 || !FileAccess::exists(p_lod_path)) {
@@ -101,14 +100,7 @@ bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path,
 		container->set_name(SNAME("DistantTerrain"));
 		p_parent->add_child(container, false, Node::INTERNAL_MODE_BACK);
 	}
-	const String ground_path = p_lod_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE);
-	if (FileAccess::exists(ground_path)) {
-		material = ResourceLoader::load(ground_path, "ShaderMaterial");
-		update_crimson_terrain_ground_material(material);
-	}
-	if (material.is_null()) {
-		material = create_crimson_terrain_ground_material();
-	}
+	material = p_material;
 
 	container->show();
 	set_origin(p_origin);

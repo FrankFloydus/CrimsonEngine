@@ -38,6 +38,7 @@
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
 #include "core/io/file_access.h"
+#include "core/io/image.h"
 #include "core/io/json.h"
 #include "core/io/resource_loader.h"
 #include "core/math/triangle_mesh.h"
@@ -160,6 +161,8 @@ void StreamingWorld::_notification(int p_what) {
 				_apply_playtest_spawn();
 				if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
 					terrain->set_water_origin_cell(origin_cell);
+					terrain->connect(SNAME("ground_material_changed"), callable_mp(this, &StreamingWorld::_refresh_ground_material));
+					_refresh_ground_material();
 				}
 				_setup_distant_terrain();
 				_index_distant_scenes();
@@ -185,8 +188,18 @@ void StreamingWorld::_notification(int p_what) {
 #endif
 			set_physics_process(false);
 			set_process_input(false);
+			if (!_editor_mode()) {
+				if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
+					const Callable refresh = callable_mp(this, &StreamingWorld::_refresh_ground_material);
+					if (terrain->is_connected(SNAME("ground_material_changed"), refresh)) {
+						terrain->disconnect(SNAME("ground_material_changed"), refresh);
+					}
+				}
+			}
 			distant_terrain.clear();
 			distant_scenes.clear();
+			fine_paint_materials.clear();
+			ground_material.unref();
 			cheats.close();
 		} break;
 	}
@@ -336,6 +349,20 @@ void StreamingWorld::_set_heightfield_preview_visible(const Rect2i &p_region, bo
 	}
 }
 
+void StreamingWorld::_refresh_ground_material() {
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
+	if (!terrain) {
+		return;
+	}
+	if (ground_material.is_null()) {
+		ground_material = create_crimson_terrain_ground_material();
+	}
+	terrain->configure_ground_material(ground_material);
+	for (const KeyValue<Vector2i, Ref<ShaderMaterial>> &entry : fine_paint_materials) {
+		terrain->configure_ground_material(entry.value);
+	}
+}
+
 Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
 	const CrimsonTerrain *terrain = get_heightfield_terrain();
 	const Ref<PackedScene> packed = ResourceLoader::load(terrain->get_cell_scene_path(p_cell), "PackedScene");
@@ -347,10 +374,21 @@ Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
 		memdelete(root);
 		ERR_FAIL_V_MSG(nullptr, "A terrain cell requires a Node3D root.");
 	}
-	const MeshInstance3D *surface = Object::cast_to<MeshInstance3D>(tile->get_node_or_null(NodePath("Terrain")));
+	MeshInstance3D *surface = Object::cast_to<MeshInstance3D>(tile->get_node_or_null(NodePath("Terrain")));
 	if (surface && surface->get_mesh().is_valid() && surface->get_mesh()->get_surface_count() > 0) {
-		const Ref<ShaderMaterial> material = surface->get_active_material(0);
-		update_crimson_terrain_ground_material(material);
+		Ref<ShaderMaterial> material = ground_material;
+		const Ref<Mesh> mesh = surface->get_mesh();
+		if (mesh->has_meta(SNAME("terrain_fine_paint_mask"))) {
+			const Ref<Image> mask = mesh->get_meta(SNAME("terrain_fine_paint_mask"));
+			if (mask.is_valid() && !mask->is_empty()) {
+				material.instantiate();
+				material->set_shader(ground_material->get_shader());
+				terrain->configure_ground_material(material);
+				CrimsonTerrain::configure_fine_paint_material(material, mask, p_cell, cell_size);
+				fine_paint_materials.insert(p_cell, material);
+			}
+		}
+		surface->set_surface_override_material(0, material);
 	}
 	tile->set_position(_tile_position(p_cell, origin_cell));
 	return tile;
@@ -504,6 +542,7 @@ void StreamingWorld::_notify_world_layout_changed() {
 			_refresh_editor_tiles();
 		} else {
 			_clear_tiles(live_cells);
+			fine_paint_materials.clear();
 			_setup_distant_terrain();
 			_update_distant_scenes();
 		}
@@ -843,7 +882,10 @@ void StreamingWorld::_setup_distant_terrain() {
 	if (cells.x > full_cells.x || cells.y > full_cells.y) {
 		return;
 	}
-	distant_terrain.setup(this, terrain->get_distant_heightfield_path(), cells, cell_size, origin_cell);
+	if (ground_material.is_null()) {
+		_refresh_ground_material();
+	}
+	distant_terrain.setup(this, terrain->get_distant_heightfield_path(), cells, cell_size, origin_cell, ground_material);
 }
 
 void StreamingWorld::_index_distant_scenes() {
@@ -979,6 +1021,7 @@ bool StreamingWorld::_retire_tiles() {
 	}
 	for (const Vector2i &cell : removed) {
 		live_cells.erase(cell);
+		fine_paint_materials.erase(cell);
 		distant_terrain.set_detailed(cell, false);
 	}
 	return !removed.is_empty();

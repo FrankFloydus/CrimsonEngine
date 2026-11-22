@@ -36,12 +36,12 @@
 #include "core/templates/hash_set.h"
 #include "core/variant/typed_array.h"
 #include "scene/3d/node_3d.h"
+#include "scene/resources/material.h"
 #include "scene/resources/texture.h"
 
 class ArrayMesh;
 class Image;
 class MeshInstance3D;
-class ShaderMaterial;
 
 class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
@@ -56,8 +56,18 @@ class CrimsonTerrain : public Node3D {
 	PackedFloat32Array heights;
 	HashSet<Vector2i> dirty_cells;
 	Dictionary paint_weights;
-	TypedArray<Texture2D> paint_layer_textures;
+	Dictionary fine_paint_weights;
+	Dictionary legacy_paint_weights;
+#ifdef TOOLS_ENABLED
+	HashSet<Vector2i> pending_fine_paint_previews;
+#endif
+	TypedArray<Material> paint_layer_materials;
 	bool paint_palette_dirty = false;
+	bool auto_material_enabled = false;
+	Ref<Material> auto_rock_material;
+	Ref<Material> auto_mud_material;
+	Vector2 auto_slope_degrees = Vector2(30, 45);
+	real_t auto_shore_height = 1.5;
 
 	HashMap<Vector2i, MeshInstance3D *> preview_cells;
 	mutable Ref<ShaderMaterial> preview_material;
@@ -70,6 +80,7 @@ class CrimsonTerrain : public Node3D {
 	void _refresh_water_surface();
 
 #ifdef TOOLS_ENABLED
+	Vector<uint32_t> ground_material_versions;
 	Node3D *terrain_overview = nullptr;
 	HashMap<Vector2i, MeshInstance3D *> overview_patches;
 	HashSet<Vector2i> dirty_overview_patches;
@@ -82,6 +93,8 @@ class CrimsonTerrain : public Node3D {
 	void _clear_overview();
 	void _rebuild_overview_patch(Vector2i p_patch);
 	bool _raycast_overview(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_max_distance, Vector3 &r_hit) const;
+	Vector<uint32_t> _get_ground_material_versions() const;
+	void _on_ground_material_history_changed();
 #endif
 
 	int _sample_width() const;
@@ -93,17 +106,33 @@ class CrimsonTerrain : public Node3D {
 	void _load_heightfield();
 	void _mark_saved();
 	void _update_changed_samples(Vector2i p_first, Vector2i p_last);
+	void _refresh_changed_height_cell(Vector2i p_cell);
+	void _mark_height_sample_cells(Vector2i p_sample, uint8_t *r_changed_cells) const;
+	void _update_changed_height_cells(const uint8_t *p_changed_cells);
 	static void _bind_terrain_paint_methods();
 	void _load_paint_weights(const Ref<Image> &p_heightfield);
 	void _clip_paint_weights();
+	void _update_coarse_paint(const Rect2i &p_changed_samples);
+	Ref<Image> _make_fine_paint_mask(Vector2i p_cell) const;
+#ifdef TOOLS_ENABLED
+	void _set_preview_cell_paint_material(Vector2i p_cell, MeshInstance3D *p_preview) const;
+	void _update_fine_paint_previews();
+	void _refresh_fine_paint_materials() const;
+#endif
 	void _collect_painted_cells(const Rect2i &p_samples, HashSet<Vector2i> &r_cells) const;
 	void _update_painted_cells(const HashSet<Vector2i> &p_cells);
 	void _set_paint_layer_textures(const TypedArray<Texture2D> &p_textures);
 	TypedArray<Texture2D> _get_paint_layer_textures() const;
+	void _set_paint_layer_materials(const TypedArray<Material> &p_materials);
+	TypedArray<Material> _get_paint_layer_materials() const;
+	void _set_auto_rule_material(Ref<Material> &r_material, const Ref<Material> &p_material);
+	void _on_ground_material_resource_changed();
+	void _refresh_ground_material();
 	void _refresh_preview_cell(Vector2i p_cell);
 	void _remove_cell_preview(Vector2i p_cell);
 	Rect2i _get_brush_samples(const Vector2 &p_center, real_t p_radius, bool &r_single_sample) const;
-	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
+	static real_t _height_brush_falloff(real_t p_distance, real_t p_falloff);
+	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_falloff, bool p_flatten, real_t p_local_height);
 	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
 	const Ref<ShaderMaterial> &_get_ground_material() const;
 	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell) const;
@@ -119,6 +148,9 @@ public:
 	static constexpr int SEGMENTS_PER_CELL = 64;
 	static constexpr int DISTANT_SEGMENTS_PER_CELL = 8;
 	static constexpr int PAINT_LAYER_COUNT = 4;
+	static constexpr int PAINT_SEGMENTS_PER_CELL = 512;
+
+	static void configure_fine_paint_material(const Ref<ShaderMaterial> &p_material, const Ref<Image> &p_mask, Vector2i p_cell, int p_cell_size);
 
 	bool create_flat(Vector2i p_cell_count, int p_cell_size);
 	bool can_extend_to_region(const Rect2i &p_region) const;
@@ -134,6 +166,10 @@ public:
 	void set_heights(const PackedFloat32Array &p_heights);
 	void apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount);
 	void flatten_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height);
+	void apply_height_brush_with_falloff(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_falloff);
+	void flatten_height_brush_with_falloff(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height, real_t p_falloff);
+	void smooth_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_strength, real_t p_falloff);
+	void apply_mountain_ridge(const Vector<Vector3> &p_global_points, real_t p_width, real_t p_rise);
 	Dictionary get_paint_weights() const;
 	void set_paint_weights(const Dictionary &p_weights);
 	void apply_paint_brush(Vector3 p_global_hit, real_t p_radius, real_t p_strength, real_t p_falloff, real_t p_opacity, int p_layer);
@@ -142,6 +178,19 @@ public:
 	static Color get_filtered_paint_vertex_color(const Dictionary &p_weights, Vector2i p_sample, int p_radius, Vector2i p_sample_limit);
 	Ref<Texture2D> get_paint_layer_texture(int p_layer) const;
 	void set_paint_layer_texture(int p_layer, const Ref<Texture2D> &p_texture);
+	Ref<Material> get_paint_layer_material(int p_layer) const;
+	void set_paint_layer_material(int p_layer, const Ref<Material> &p_material);
+	void configure_ground_material(const Ref<ShaderMaterial> &p_material) const;
+	void set_auto_material_enabled(bool p_enabled);
+	bool is_auto_material_enabled() const { return auto_material_enabled; }
+	void set_auto_rock_material(const Ref<Material> &p_material);
+	Ref<Material> get_auto_rock_material() const;
+	void set_auto_mud_material(const Ref<Material> &p_material);
+	Ref<Material> get_auto_mud_material() const;
+	void set_auto_slope_degrees(Vector2 p_degrees);
+	Vector2 get_auto_slope_degrees() const { return auto_slope_degrees; }
+	void set_auto_shore_height(real_t p_height);
+	real_t get_auto_shore_height() const { return auto_shore_height; }
 	bool raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const;
 #ifdef TOOLS_ENABLED
 	bool ensure_editor_brush_detail(const Vector3 &p_global_hit, real_t p_radius);

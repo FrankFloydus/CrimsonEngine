@@ -37,10 +37,15 @@
 #include "core/io/image.h"
 #include "core/io/resource_loader.h"
 #include "core/math/triangle_mesh.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
+
+#ifdef TOOLS_ENABLED
+#include "editor/editor_undo_redo_manager.h"
+#endif
 
 #include <cstring>
 
@@ -60,6 +65,10 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_heights", "heights"), &CrimsonTerrain::set_heights);
 	ClassDB::bind_method(D_METHOD("apply_height_brush", "global_hit", "radius", "amount"), &CrimsonTerrain::apply_height_brush);
 	ClassDB::bind_method(D_METHOD("flatten_height_brush", "global_hit", "radius", "amount", "global_height"), &CrimsonTerrain::flatten_height_brush);
+	ClassDB::bind_method(D_METHOD("apply_height_brush_with_falloff", "global_hit", "radius", "amount", "falloff"), &CrimsonTerrain::apply_height_brush_with_falloff);
+	ClassDB::bind_method(D_METHOD("flatten_height_brush_with_falloff", "global_hit", "radius", "amount", "global_height", "falloff"), &CrimsonTerrain::flatten_height_brush_with_falloff);
+	ClassDB::bind_method(D_METHOD("smooth_height_brush", "global_hit", "radius", "strength", "falloff"), &CrimsonTerrain::smooth_height_brush);
+	ClassDB::bind_method(D_METHOD("apply_mountain_ridge", "global_points", "width", "rise"), &CrimsonTerrain::apply_mountain_ridge);
 	ClassDB::bind_method(D_METHOD("set_storage_path", "path"), &CrimsonTerrain::set_storage_path);
 	ClassDB::bind_method(D_METHOD("get_storage_path"), &CrimsonTerrain::get_storage_path);
 	ClassDB::bind_method(D_METHOD("get_cell_scene_path", "cell"), &CrimsonTerrain::get_cell_scene_path);
@@ -85,6 +94,7 @@ void CrimsonTerrain::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
 	ADD_SIGNAL(MethodInfo("terrain_edited"));
+	ADD_SIGNAL(MethodInfo("water_settings_changed"));
 	_bind_terrain_paint_methods();
 }
 
@@ -95,6 +105,22 @@ void CrimsonTerrain::_notification(int p_what) {
 	if (!Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
+
+#ifdef TOOLS_ENABLED
+	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_EXIT_TREE) {
+		if (EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton()) {
+			const Callable changed = callable_mp(this, &CrimsonTerrain::_on_ground_material_history_changed);
+			if (p_what == NOTIFICATION_ENTER_TREE) {
+				ground_material_versions = _get_ground_material_versions();
+				undo_redo->connect(SNAME("history_changed"), changed);
+				undo_redo->connect(SNAME("version_changed"), changed);
+			} else {
+				undo_redo->disconnect(SNAME("history_changed"), changed);
+				undo_redo->disconnect(SNAME("version_changed"), changed);
+			}
+		}
+	}
+#endif
 
 	if (p_what == NOTIFICATION_READY && has_terrain()) {
 		if (!_has_height_data()) {
@@ -382,35 +408,42 @@ void CrimsonTerrain::_mark_saved() {
 void CrimsonTerrain::set_heights(const PackedFloat32Array &p_heights) {
 	ERR_FAIL_COND(!_has_height_data() || p_heights.size() != heights.size());
 	const int width = _sample_width();
-	Vector2i first(width, _sample_depth());
-	Vector2i last(-1, -1);
+	uint8_t changed_cells[MAX_CELLS_PER_AXIS * MAX_CELLS_PER_AXIS] = {};
+	bool changed = false;
 	const float *before = heights.ptr();
 	const float *after = p_heights.ptr();
 	for (int i = 0; i < heights.size(); ++i) {
 		ERR_FAIL_COND(!Math::is_finite(after[i]));
 		if (after[i] != before[i]) {
-			const Vector2i sample(i % width, i / width);
-			first = first.min(sample);
-			last = last.max(sample);
+			_mark_height_sample_cells(Vector2i(i % width, i / width), changed_cells);
+			changed = true;
 		}
 	}
-	if (last.x >= 0) {
+	if (changed) {
 		heights = p_heights;
-		_update_changed_samples(first, last);
+		_update_changed_height_cells(changed_cells);
 	}
 }
 
 void CrimsonTerrain::apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount) {
-	_apply_height_brush(p_global_hit, p_radius, p_amount, false, 0.0);
+	apply_height_brush_with_falloff(p_global_hit, p_radius, p_amount, 1.0);
 }
 
 void CrimsonTerrain::flatten_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height) {
+	flatten_height_brush_with_falloff(p_global_hit, p_radius, p_amount, p_global_height, 1.0);
+}
+
+void CrimsonTerrain::apply_height_brush_with_falloff(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_falloff) {
+	_apply_height_brush(p_global_hit, p_radius, p_amount, p_falloff, false, 0.0);
+}
+
+void CrimsonTerrain::flatten_height_brush_with_falloff(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height, real_t p_falloff) {
 	if (p_amount <= 0 || !Math::is_finite(p_global_height)) {
 		return;
 	}
 	const real_t local_height = to_local(Vector3(p_global_hit.x, p_global_height, p_global_hit.z)).y;
 	if (Math::is_finite(local_height)) {
-		_apply_height_brush(p_global_hit, p_radius, p_amount, true, local_height);
+		_apply_height_brush(p_global_hit, p_radius, p_amount, p_falloff, true, local_height);
 	}
 }
 
@@ -429,8 +462,8 @@ Rect2i CrimsonTerrain::_get_brush_samples(const Vector2 &p_center, real_t p_radi
 	return Rect2i(first, last - first + Vector2i(1, 1));
 }
 
-void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height) {
-	if (!_has_height_data() || p_radius <= 0 || p_amount == 0 || !Math::is_finite(p_radius) || !Math::is_finite(p_amount)) {
+void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_falloff, bool p_flatten, real_t p_local_height) {
+	if (!_has_height_data() || p_radius <= 0 || p_amount == 0 || !Math::is_finite(p_radius) || !Math::is_finite(p_amount) || !Math::is_finite(p_falloff)) {
 		return;
 	}
 
@@ -452,15 +485,16 @@ void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, 
 	Vector2i first(width, depth);
 	Vector2i last(-1, -1);
 	float *samples = heights.ptrw();
+	const real_t falloff = CLAMP(p_falloff, real_t(0.0), real_t(1.0));
 
 	for (int z = bounds.position.y; z < end.y; ++z) {
 		for (int x = bounds.position.x; x < end.x; ++x) {
-			const real_t weight = single_sample ? 1.0 : 1.0 - center.distance_to(Vector2(x, z)) / sample_radius;
+			const real_t weight = single_sample ? real_t(1.0) : _height_brush_falloff(center.distance_to(Vector2(x, z)) / sample_radius, falloff);
 			if (weight <= 0.0) {
 				continue;
 			}
 			const int index = z * width + x;
-			const real_t delta = p_amount * weight * weight * (3.0 - 2.0 * weight);
+			const real_t delta = p_amount * weight;
 			const float height = p_flatten ? Math::move_toward(real_t(samples[index]), p_local_height, delta) : real_t(samples[index]) + delta;
 			if (Math::is_finite(height) && height != samples[index]) {
 				samples[index] = height;
@@ -475,6 +509,39 @@ void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, 
 	}
 }
 
+void CrimsonTerrain::_refresh_changed_height_cell(Vector2i p_cell) {
+	dirty_cells.insert(p_cell);
+	if (preview_cells.has(p_cell)) {
+		_refresh_preview_cell(p_cell);
+	}
+}
+
+void CrimsonTerrain::_mark_height_sample_cells(Vector2i p_sample, uint8_t *r_changed_cells) const {
+	const Vector2i first = (p_sample - Vector2i(2, 2)).max(Vector2i()) / SEGMENTS_PER_CELL;
+	const Vector2i last = ((p_sample + Vector2i(1, 1)) / SEGMENTS_PER_CELL).min(cell_count - Vector2i(1, 1));
+	for (int z = first.y; z <= last.y; ++z) {
+		for (int x = first.x; x <= last.x; ++x) {
+			r_changed_cells[z * cell_count.x + x] = 1;
+		}
+	}
+}
+
+void CrimsonTerrain::_update_changed_height_cells(const uint8_t *p_changed_cells) {
+	for (int z = 0; z < cell_count.y; ++z) {
+		for (int x = 0; x < cell_count.x; ++x) {
+			if (!p_changed_cells[z * cell_count.x + x]) {
+				continue;
+			}
+			const Vector2i cell(x, z);
+			_refresh_changed_height_cell(cell);
+#ifdef TOOLS_ENABLED
+			_queue_overview_update(Rect2i(cell, Vector2i(1, 1)));
+#endif
+		}
+	}
+	emit_signal(SNAME("terrain_edited"));
+}
+
 void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) {
 	// Normals use the samples on both sides of an edge. Include neighboring cells
 	// even when the brush changes a sample one grid step away from their edge.
@@ -482,11 +549,7 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 	const Vector2i max_cell = ((p_last + Vector2i(1, 1)) / SEGMENTS_PER_CELL).min(cell_count - Vector2i(1, 1));
 	for (int z = min_cell.y; z <= max_cell.y; ++z) {
 		for (int x = min_cell.x; x <= max_cell.x; ++x) {
-			const Vector2i cell(x, z);
-			dirty_cells.insert(cell);
-			if (preview_cells.has(cell)) {
-				_refresh_preview_cell(cell);
-			}
+			_refresh_changed_height_cell(Vector2i(x, z));
 		}
 	}
 #ifdef TOOLS_ENABLED
@@ -498,7 +561,7 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 const Ref<ShaderMaterial> &CrimsonTerrain::_get_ground_material() const {
 	if (preview_material.is_null()) {
 		preview_material = create_crimson_terrain_ground_material();
-		set_crimson_terrain_ground_paint_palette(preview_material, paint_layer_textures);
+		configure_ground_material(preview_material);
 	}
 	return preview_material;
 }
@@ -593,6 +656,9 @@ void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 		preview_cells.insert(p_cell, mesh_instance);
 	}
 	mesh_instance->set_mesh(_make_tile_mesh(p_cell));
+#ifdef TOOLS_ENABLED
+	_set_preview_cell_paint_material(p_cell, mesh_instance);
+#endif
 }
 
 void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {

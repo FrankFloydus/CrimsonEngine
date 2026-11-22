@@ -203,6 +203,8 @@ void CrimsonTerrain::set_water_enabled(bool p_enabled) {
 	}
 	water_enabled = p_enabled;
 	_refresh_water_surface();
+	_refresh_ground_material();
+	emit_signal(SNAME("water_settings_changed"));
 }
 
 void CrimsonTerrain::set_water_level(real_t p_level) {
@@ -212,6 +214,8 @@ void CrimsonTerrain::set_water_level(real_t p_level) {
 	}
 	water_level = p_level;
 	_refresh_water_surface();
+	_refresh_ground_material();
+	emit_signal(SNAME("water_settings_changed"));
 }
 
 void CrimsonTerrain::set_water_origin_cell(Vector2i p_origin) {

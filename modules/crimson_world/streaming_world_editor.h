@@ -34,11 +34,13 @@
 
 #include "core/math/rect2.h"
 #include "editor/plugins/editor_plugin.h"
+#include "scene/resources/image_texture.h"
 
 class EditorDock;
 class Label;
 class PopupMenu;
 class StreamingWorld;
+class Timer;
 
 class StreamingWorldEditorPlugin : public EditorPlugin {
 	GDCLASS(StreamingWorldEditorPlugin, EditorPlugin);
@@ -57,6 +59,10 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	Label *selection_summary = nullptr;
 	PopupMenu *cell_menu = nullptr;
 	ObjectID world_id;
+	ObjectID relief_terrain_id;
+	Ref<ImageTexture> terrain_relief;
+	Vector2i relief_cell_count;
+	Timer *relief_update_timer = nullptr;
 
 	Rect2i selection;
 	Vector2i selection_start;
@@ -69,6 +75,9 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	StreamingWorld *_get_world() const;
 	void _update_world_selection();
 	void _refresh();
+	void _sync_relief_terrain();
+	void _queue_relief_update();
+	void _update_relief_texture();
 	void _draw_cell_map();
 	void _draw_cell_axes(const Rect2 &p_canvas, const Rect2 &p_map_rect, Vector2i p_count, const Color &p_background, const Color &p_foreground);
 	void _cell_map_input(const Ref<InputEvent> &p_event);

@@ -39,3 +39,8 @@ inline constexpr const char *CRIMSON_GROUND_MATERIAL_FILE = "ground_material.res
 Ref<ShaderMaterial> create_crimson_terrain_ground_material();
 void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_material);
 void set_crimson_terrain_ground_paint_palette(const Ref<ShaderMaterial> &p_material, const TypedArray<Texture2D> &p_textures);
+
+void set_crimson_terrain_ground_materials(const Ref<ShaderMaterial> &p_material, const TypedArray<Material> &p_materials);
+void set_crimson_terrain_ground_auto(const Ref<ShaderMaterial> &p_material, bool p_enabled, const Ref<Material> &p_rock, const Ref<Material> &p_mud, Vector2 p_slope_degrees, real_t p_shore_height, real_t p_water_level, bool p_water_enabled);
+bool is_crimson_terrain_material_supported(const Ref<Material> &p_material);
+Ref<Texture2D> get_crimson_terrain_material_preview_texture(const Ref<Material> &p_material);

@@ -72,6 +72,7 @@ class StreamingWorld : public Node3D {
 	HashSet<Vector2i> desired_cells;
 	HashMap<Vector2i, Node3D *> editor_cells;
 	HashMap<Vector2i, Node3D *> live_cells;
+	HashMap<Vector2i, Ref<ShaderMaterial>> fine_paint_materials;
 
 	Node3D *cell_container = nullptr;
 	MeshInstance3D *grid = nullptr;
@@ -84,6 +85,7 @@ class StreamingWorld : public Node3D {
 	Ref<StandardMaterial3D> floor_materials[2];
 	Ref<StandardMaterial3D> marker_material;
 	Ref<StandardMaterial3D> terrain_material;
+	Ref<ShaderMaterial> ground_material;
 	StreamingWorldDebug debug;
 	StreamingWorldCheats cheats;
 	StreamingWorldTerrainLOD distant_terrain;
@@ -109,6 +111,7 @@ class StreamingWorld : public Node3D {
 	Vector2 _cell_extent(Vector2i p_cell) const;
 	Vector3 _tile_position(Vector2i p_cell, Vector2i p_origin) const;
 	void _setup_materials();
+	void _refresh_ground_material();
 	void _update_grid();
 #ifdef TOOLS_ENABLED
 	void _update_cell_coordinates();

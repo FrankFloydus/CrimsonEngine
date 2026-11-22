@@ -36,6 +36,7 @@
 #include "streaming_world.h"
 
 #include "core/input/input_event.h"
+#include "core/io/image.h"
 #include "core/io/json.h"
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
@@ -54,6 +55,7 @@
 #include "scene/gui/label.h"
 #include "scene/gui/popup_menu.h"
 #include "scene/main/scene_tree.h"
+#include "scene/main/timer.h"
 #include "scene/resources/font.h"
 
 static int get_axis_label_step(real_t p_min_spacing, real_t p_cell_pixels) {
@@ -98,6 +100,13 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			cell_map->connect(SceneStringName(gui_input), callable_mp(this, &StreamingWorldEditorPlugin::_cell_map_input));
 			content->add_child(cell_map);
 
+			relief_update_timer = memnew(Timer);
+			relief_update_timer->set_one_shot(true);
+			relief_update_timer->set_wait_time(0.12);
+			relief_update_timer->connect(SNAME("timeout"), callable_mp(this, &StreamingWorldEditorPlugin::_update_relief_texture));
+			dock->add_child(relief_update_timer);
+			cell_map->connect(SceneStringName(visibility_changed), callable_mp(this, &StreamingWorldEditorPlugin::_queue_relief_update));
+
 			Label *legend = memnew(Label);
 			legend->set_text(TTRC("Empty (gray), authored (blue), loaded (green)"));
 			legend->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
@@ -129,9 +138,11 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 				world->disconnect(SNAME("world_cells_changed"), callable_mp(this, &StreamingWorldEditorPlugin::_refresh));
 			}
 			world_id = ObjectID();
+			_sync_relief_terrain();
 			remove_dock(dock);
 			memdelete(dock);
 			dock = nullptr;
+			relief_update_timer = nullptr;
 		} break;
 	}
 }
@@ -143,9 +154,14 @@ StreamingWorld *StreamingWorldEditorPlugin::_get_world() const {
 void StreamingWorldEditorPlugin::_update_world_selection() {
 	EditorSelection *editor_selection = EditorNode::get_singleton()->get_editor_selection();
 	const List<Node *> selected_nodes = editor_selection->get_full_selected_node_list();
-	StreamingWorld *next = selected_nodes.size() == 1 ? Object::cast_to<StreamingWorld>(selected_nodes.front()->get()) : nullptr;
+	Node *selected = selected_nodes.size() == 1 ? selected_nodes.front()->get() : nullptr;
+	StreamingWorld *next = Object::cast_to<StreamingWorld>(selected);
+	if (CrimsonTerrain *terrain = Object::cast_to<CrimsonTerrain>(selected)) {
+		next = Object::cast_to<StreamingWorld>(terrain->get_parent());
+	}
 	const ObjectID next_id = next ? next->get_instance_id() : ObjectID();
 	if (world_id == next_id) {
+		_sync_relief_terrain();
 		return;
 	}
 
@@ -171,6 +187,7 @@ void StreamingWorldEditorPlugin::_update_world_selection() {
 
 void StreamingWorldEditorPlugin::_refresh() {
 	StreamingWorld *world = _get_world();
+	_sync_relief_terrain();
 	const Vector2i count = world ? world->get_cell_count() : Vector2i();
 	selection = selection.intersection(Rect2i(Vector2i(), count));
 	const int64_t selected_count = int64_t(selection.size.x) * selection.size.y;
@@ -189,6 +206,119 @@ void StreamingWorldEditorPlugin::_refresh() {
 	const CrimsonTerrain *terrain = world ? world->get_heightfield_terrain() : nullptr;
 	cell_menu->set_item_disabled(cell_menu->get_item_index(EXTEND_TERRAIN), !terrain || !terrain->can_extend_to_region(selection));
 	cell_menu->set_item_disabled(cell_menu->get_item_index(PLAY_FROM_CELL), selected_count != 1);
+	cell_map->queue_redraw();
+}
+
+void StreamingWorldEditorPlugin::_sync_relief_terrain() {
+	StreamingWorld *world = _get_world();
+	CrimsonTerrain *terrain = world ? world->get_heightfield_terrain() : nullptr;
+	const ObjectID next_id = terrain ? terrain->get_instance_id() : ObjectID();
+	if (relief_terrain_id == next_id) {
+		return;
+	}
+
+	const Callable update = callable_mp(this, &StreamingWorldEditorPlugin::_queue_relief_update);
+	if (CrimsonTerrain *previous = ObjectDB::get_instance<CrimsonTerrain>(relief_terrain_id)) {
+		previous->disconnect(SNAME("terrain_edited"), update);
+		previous->disconnect(SNAME("terrain_cells_changed"), update);
+		previous->disconnect(SNAME("water_settings_changed"), update);
+	}
+	relief_terrain_id = next_id;
+	relief_cell_count = Vector2i();
+	terrain_relief.unref();
+	relief_update_timer->stop();
+	if (terrain) {
+		terrain->connect(SNAME("terrain_edited"), update);
+		terrain->connect(SNAME("terrain_cells_changed"), update);
+		terrain->connect(SNAME("water_settings_changed"), update);
+		_queue_relief_update();
+	}
+}
+
+void StreamingWorldEditorPlugin::_queue_relief_update() {
+	if (relief_terrain_id.is_valid() && cell_map->is_visible_in_tree() && relief_update_timer->is_inside_tree()) {
+		relief_update_timer->start();
+	}
+}
+
+void StreamingWorldEditorPlugin::_update_relief_texture() {
+	const CrimsonTerrain *terrain = ObjectDB::get_instance<CrimsonTerrain>(relief_terrain_id);
+	relief_cell_count = terrain ? terrain->get_cell_count() : Vector2i();
+	const Vector2i segments = relief_cell_count * CrimsonTerrain::SEGMENTS_PER_CELL;
+	const int sample_width = segments.x + 1;
+	const PackedFloat32Array samples = terrain ? terrain->get_heights() : PackedFloat32Array();
+	if (segments.x < 1 || segments.y < 1 || samples.size() != sample_width * (segments.y + 1)) {
+		terrain_relief.unref();
+		cell_map->queue_redraw();
+		return;
+	}
+
+	// Sample the shared heightfield directly. This works with every terrain cell unloaded.
+	const int longest_side = MAX(relief_cell_count.x, relief_cell_count.y);
+	const int map_size = CLAMP(longest_side * 12, 128, 512);
+	const int width = MAX(1, map_size * relief_cell_count.x / longest_side);
+	const int height = MAX(1, map_size * relief_cell_count.y / longest_side);
+	const Vector2 spacing = Vector2(relief_cell_count) * terrain->get_cell_size() / Vector2(width, height);
+	const float *source = samples.ptr();
+	Vector<float> map_heights;
+	ERR_FAIL_COND(map_heights.resize(width * height) != OK);
+	float *elevations = map_heights.ptrw();
+	for (int z = 0; z < height; z++) {
+		const float sample_z = (z + 0.5f) * segments.y / height;
+		const int top = int(sample_z);
+		const float *north = source + top * sample_width;
+		const float *south = north + sample_width;
+		for (int x = 0; x < width; x++) {
+			const float sample_x = (x + 0.5f) * segments.x / width;
+			const int left = int(sample_x);
+			const float north_height = Math::lerp(north[left], north[left + 1], sample_x - left);
+			const float south_height = Math::lerp(south[left], south[left + 1], sample_x - left);
+			elevations[z * width + x] = Math::lerp(north_height, south_height, sample_z - top);
+		}
+	}
+
+	const float water_level = terrain->get_water_level();
+	const bool water_enabled = terrain->get_water_enabled();
+	const Color deep_water(0.11, 0.27, 0.37);
+	const Color shallow_water(0.31, 0.50, 0.56);
+	const Color low_ground(0.55, 0.54, 0.37);
+	const Color high_ground(0.72, 0.66, 0.55);
+	const Color rocky_ground(0.67, 0.65, 0.60);
+	const Vector3 light_direction = Vector3(-0.53, 0.76, -0.37).normalized();
+	PackedByteArray pixels;
+	ERR_FAIL_COND(pixels.resize(width * height * 3) != OK);
+	uint8_t *colors = pixels.ptrw();
+	for (int z = 0; z < height; z++) {
+		const int north = MAX(z - 1, 0);
+		const int south = MIN(z + 1, height - 1);
+		for (int x = 0; x < width; x++) {
+			const float elevation = elevations[z * width + x];
+			Color color;
+			if (water_enabled && elevation < water_level) {
+				color = shallow_water.lerp(deep_water, Math::smoothstep(0.0f, 30.0f, water_level - elevation));
+			} else {
+				const int west = MAX(x - 1, 0);
+				const int east = MIN(x + 1, width - 1);
+				const real_t slope_x = (elevations[z * width + east] - elevations[z * width + west]) / (MAX(east - west, 1) * spacing.x);
+				const real_t slope_z = (elevations[south * width + x] - elevations[north * width + x]) / (MAX(south - north, 1) * spacing.y);
+				const Vector3 normal = Vector3(-slope_x, 1.0, -slope_z).normalized();
+				const float above_base = elevation - (water_enabled ? water_level : 0.0f);
+				color = low_ground.lerp(high_ground, Math::smoothstep(20.0f, 550.0f, above_base));
+				color = color.lerp(rocky_ground, Math::smoothstep(real_t(0.08), real_t(0.40), real_t(1.0) - normal.y));
+				color *= real_t(0.62) + real_t(0.48) * MAX(real_t(0.0), normal.dot(light_direction));
+			}
+			*colors++ = uint8_t(CLAMP(color.r * 255.0f, 0.0f, 255.0f));
+			*colors++ = uint8_t(CLAMP(color.g * 255.0f, 0.0f, 255.0f));
+			*colors++ = uint8_t(CLAMP(color.b * 255.0f, 0.0f, 255.0f));
+		}
+	}
+
+	const Ref<Image> image = Image::create_from_data(width, height, false, Image::FORMAT_RGB8, pixels);
+	if (terrain_relief.is_valid() && terrain_relief->get_size() == Vector2(width, height)) {
+		terrain_relief->update(image);
+	} else {
+		terrain_relief = ImageTexture::create_from_image(image);
+	}
 	cell_map->queue_redraw();
 }
 
@@ -242,15 +372,26 @@ void StreamingWorldEditorPlugin::_draw_cell_map() {
 	const Vector2i count = world->get_cell_count();
 	const real_t cell_pixels = map_rect.size.x / count.x;
 	const Color foreground = cell_map->get_theme_color(SNAME("font_color"), EditorStringName(Editor));
-	const Color grid_color = background.lerp(foreground, 0.24);
+	const Color grid_color = terrain_relief.is_valid() ? Color(background, 0.40) : background.lerp(foreground, 0.24);
 	const Color empty_color = background.lerp(foreground, 0.07);
-	const Color authored_color = Color(0.22, 0.43, 0.68);
-	const Color loaded_color = Color(0.20, 0.57, 0.42);
+	const Color authored_color(0.22, 0.43, 0.68, terrain_relief.is_valid() ? 0.12 : 1.0);
+	const Color loaded_color(0.20, 0.77, 0.45, terrain_relief.is_valid() ? 0.44 : 1.0);
 	const Color selection_color = cell_map->get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
 	const Vector2i first = _get_cell_at(map_area.position);
 	const Vector2i last = _get_cell_at(map_area.get_end());
 
 	cell_map->draw_rect(map_rect, empty_color);
+	if (terrain_relief.is_valid()) {
+		const CrimsonTerrain *terrain = ObjectDB::get_instance<CrimsonTerrain>(relief_terrain_id);
+		const real_t terrain_cell_pixels = terrain ? cell_pixels * terrain->get_cell_size() / world->get_cell_size() : cell_pixels;
+		const Rect2 terrain_rect(map_rect.position, Vector2(relief_cell_count) * terrain_cell_pixels);
+		const Rect2 visible = terrain_rect.intersection(map_rect).intersection(map_area);
+		if (visible.has_area()) {
+			const Vector2 pixels_per_unit = terrain_relief->get_size() / terrain_rect.size;
+			const Rect2 source((visible.position - terrain_rect.position) * pixels_per_unit, visible.size * pixels_per_unit);
+			cell_map->draw_texture_rect_region(terrain_relief, visible, source);
+		}
+	}
 	if (cell_pixels >= 3.0 * EDSCALE) {
 		const real_t line_width = MAX(real_t(1), real_t(EDSCALE));
 		for (int z = first.y; z <= last.y; z++) {

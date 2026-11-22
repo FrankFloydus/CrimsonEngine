@@ -74,7 +74,7 @@ public:
 	StreamingWorldTerrainLOD();
 	~StreamingWorldTerrainLOD();
 
-	bool setup(Node3D *p_parent, const String &p_lod_path, Vector2i p_cell_count, int p_cell_size, Vector2i p_origin);
+	bool setup(Node3D *p_parent, const String &p_lod_path, Vector2i p_cell_count, int p_cell_size, Vector2i p_origin, const Ref<ShaderMaterial> &p_material);
 	void set_detailed(Vector2i p_cell, bool p_enabled);
 	void update();
 	void set_origin(Vector2i p_origin);

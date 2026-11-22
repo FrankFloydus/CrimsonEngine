@@ -155,7 +155,12 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 		for (const Vector2i &cell : dirty_cells) {
 			const String name = get_cell_scene_path(cell).get_file();
 			files.push_back({ name });
-			error = bake_cell(_make_tile_mesh(cell), cell, stage.path_join(name));
+			const Ref<ArrayMesh> mesh = _make_tile_mesh(cell);
+			const Ref<Image> fine_paint_mask = _make_fine_paint_mask(cell);
+			if (mesh.is_valid() && fine_paint_mask.is_valid()) {
+				mesh->set_meta(SNAME("terrain_fine_paint_mask"), fine_paint_mask);
+			}
+			error = bake_cell(mesh, cell, stage.path_join(name));
 			if (error != OK) {
 				break;
 			}
@@ -165,6 +170,10 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 			const Ref<Image> source = Image::create_from_data(_sample_width(), _sample_depth(), false, Image::FORMAT_RF, heights.to_byte_array());
 			if (!paint_weights.is_empty()) {
 				source->set_meta(SNAME("terrain_paint_weights"), paint_weights);
+			}
+			if (!fine_paint_weights.is_empty()) {
+				source->set_meta(SNAME("terrain_fine_paint_weights"), fine_paint_weights);
+				source->set_meta(SNAME("terrain_legacy_paint_weights"), legacy_paint_weights);
 			}
 			error = ResourceSaver::save(source, stage.path_join("heightfield.res"), ResourceSaver::FLAG_COMPRESS);
 		}
