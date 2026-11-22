@@ -53,6 +53,13 @@
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
 
+#include "modules/modules_enabled.gen.h"
+
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+#include "modules/crimson_world/crimson_terrain.h"
+#include "modules/crimson_world/crimson_terrain_ground_material.h"
+#endif
+
 EditorFileSystem *EditorFileSystem::singleton = nullptr;
 int EditorFileSystem::nb_files_total = 0;
 EditorFileSystem::ScannedDirectory *EditorFileSystem::first_scan_root_dir = nullptr;
@@ -2318,21 +2325,40 @@ void EditorFileSystem::_queue_update_script_class(const String &p_path, const Sc
 	update_script_paths_documentation.insert(p_path);
 }
 
-void EditorFileSystem::_update_scene_groups() {
-	if (update_scene_paths.is_empty()) {
-		return;
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+static bool is_crimson_terrain_cell_bake(const String &p_path, const Vector<String> &p_dependencies) {
+	const String name = p_path.get_file();
+	if (!name.begins_with("cell_") || !name.ends_with(".scn") || p_dependencies.size() != 1 ||
+			p_dependencies[0] != p_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE)) {
+		return false;
 	}
+	const String x = name.get_slicec('_', 1);
+	const String z = name.get_basename().get_slicec('_', 2);
+	if (!x.is_valid_int() || !z.is_valid_int()) {
+		return false;
+	}
+	const int64_t cell_x = x.to_int();
+	const int64_t cell_z = z.to_int();
+	return cell_x >= 0 && cell_x < CrimsonTerrain::MAX_CELLS_PER_AXIS &&
+			cell_z >= 0 && cell_z < CrimsonTerrain::MAX_CELLS_PER_AXIS &&
+			name == vformat("cell_%d_%d.scn", cell_x, cell_z);
+}
+#endif
 
-	EditorProgress *ep = nullptr;
-	if (update_scene_paths.size() > 20) {
-		ep = memnew(EditorProgress("update_scene_groups", TTR("Updating Scene Groups"), update_scene_paths.size()));
-	}
-	int step_count = 0;
+void EditorFileSystem::_update_scene_groups() {
+	ProjectSettings *settings = ProjectSettings::get_singleton();
+	Vector<String> scenes_to_read;
 
 	{
 		MutexLock update_scene_lock(update_scene_mutex);
+		if (update_scene_paths.is_empty()) {
+			return;
+		}
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+		HashMap<const EditorFileSystemDirectory *, bool> terrain_bake_directories;
+#endif
 		for (const String &path : update_scene_paths) {
-			ProjectSettings::get_singleton()->remove_scene_groups_cache(path);
+			settings->remove_scene_groups_cache(path);
 
 			int index = -1;
 			EditorFileSystemDirectory *efd = find_file(path, &index);
@@ -2342,21 +2368,46 @@ void EditorFileSystem::_update_scene_groups() {
 				continue;
 			}
 
-			const HashSet<StringName> scene_groups = PackedScene::get_scene_groups(path);
-			if (!scene_groups.is_empty()) {
-				ProjectSettings::get_singleton()->add_scene_groups_cache(path, scene_groups);
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+			// Baked heightfield cells use reserved names and contain only a terrain
+			// mesh and collision. Reading groups would load both resources per cell.
+			if (is_crimson_terrain_cell_bake(path, efd->files[index]->deps)) {
+				const bool *is_terrain_bake_directory = terrain_bake_directories.getptr(efd);
+				if (!is_terrain_bake_directory) {
+					const int heightfield = efd->find_file_index("heightfield.res");
+					const int distant = efd->find_file_index("heightfield_lod.res");
+					is_terrain_bake_directory = &terrain_bake_directories.insert(efd,
+																				 heightfield >= 0 && efd->files[heightfield]->type == SNAME("Image") &&
+																						 distant >= 0 && efd->files[distant]->type == SNAME("Image"))
+														 ->value;
+				}
+				if (*is_terrain_bake_directory) {
+					continue;
+				}
 			}
-
-			if (ep) {
-				ep->step(efd->files[index]->file, step_count++, false);
-			}
+#endif
+			scenes_to_read.push_back(path);
 		}
 
-		memdelete(ep);
 		update_scene_paths.clear();
 	}
 
-	ProjectSettings::get_singleton()->save_scene_groups_cache();
+	EditorProgress *ep = nullptr;
+	if (scenes_to_read.size() > 20) {
+		ep = memnew(EditorProgress("update_scene_groups", TTR("Updating Scene Groups"), scenes_to_read.size()));
+	}
+	int step_count = 0;
+	for (const String &path : scenes_to_read) {
+		const HashSet<StringName> scene_groups = PackedScene::get_scene_groups(path);
+		if (!scene_groups.is_empty()) {
+			settings->add_scene_groups_cache(path, scene_groups);
+		}
+		if (ep) {
+			ep->step(path.get_file(), step_count++, false);
+		}
+	}
+	memdelete(ep);
+	settings->save_scene_groups_cache();
 }
 
 void EditorFileSystem::_update_pending_scene_groups() {
