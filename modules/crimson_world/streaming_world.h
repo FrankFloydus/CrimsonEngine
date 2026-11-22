@@ -1,0 +1,131 @@
+/**************************************************************************/
+/*  streaming_world.h                                                   */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
+#pragma once
+
+#include "streaming_world_debug.h"
+
+#include "core/math/rect2i.h"
+#include "core/templates/hash_map.h"
+#include "core/templates/hash_set.h"
+#include "scene/3d/node_3d.h"
+
+class BoxMesh;
+class MeshInstance3D;
+class StandardMaterial3D;
+
+class StreamingWorld : public Node3D {
+	GDCLASS(StreamingWorld, Node3D);
+
+	Vector2i world_size = Vector2i(2000, 2000);
+	int cell_size = 125;
+	int load_distance = 250;
+	bool show_cell_grid = true;
+	NodePath streaming_source;
+	PackedInt64Array test_cells;
+
+	HashSet<Vector2i> authored_cells;
+	HashSet<Vector2i> editor_requested;
+	HashSet<Vector2i> desired_cells;
+	HashMap<Vector2i, Node3D *> editor_cells;
+	HashMap<Vector2i, Node3D *> live_cells;
+
+	Node3D *cell_container = nullptr;
+	MeshInstance3D *grid = nullptr;
+	Ref<BoxMesh> unit_box;
+	Ref<StandardMaterial3D> floor_materials[2];
+	Ref<StandardMaterial3D> marker_material;
+	StreamingWorldDebug debug;
+
+	Vector2i last_cell;
+	Vector2i origin_cell;
+	double world_x = 0.0;
+	double world_z = 0.0;
+	double debug_refresh = 0.0;
+	int64_t origin_shifts = 0;
+	int64_t loads = 0;
+	int64_t unloads = 0;
+	bool desired_dirty = true;
+	bool tiles_pending = false;
+	bool active = false;
+	bool graphical = false;
+
+	bool _in_bounds(Vector2i p_cell) const;
+	bool _editor_mode() const;
+	Vector2i _source_cell() const;
+	Vector2 _cell_extent(Vector2i p_cell) const;
+	Vector3 _tile_position(Vector2i p_cell, Vector2i p_origin) const;
+	void _setup_materials();
+	void _update_grid();
+	Node3D *_make_test_tile(Vector2i p_cell, bool p_collision);
+	void _clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles);
+	void _refresh_editor_tiles();
+	void _notify_world_layout_changed();
+	void _update_runtime(double p_delta);
+	void _rebuild_desired();
+	bool _retire_tiles();
+	bool _attach_tiles();
+	bool _shift_origin_if_needed(Node3D *p_source, const Vector3 &p_local_position);
+
+protected:
+	static void _bind_methods();
+	void _notification(int p_what);
+	void unhandled_key_input(const Ref<InputEvent> &p_event) override;
+
+public:
+	void set_world_size(Vector2i p_size);
+	Vector2i get_world_size() const { return world_size; }
+
+	void set_cell_size(int p_size);
+	int get_cell_size() const { return cell_size; }
+
+	void set_load_distance(int p_distance);
+	int get_load_distance() const { return load_distance; }
+
+	void set_show_cell_grid(bool p_show);
+	bool get_show_cell_grid() const { return show_cell_grid; }
+
+	void set_streaming_source(const NodePath &p_path);
+	NodePath get_streaming_source() const { return streaming_source; }
+
+	Vector2i get_cell_count() const;
+	bool has_test_cell(Vector2i p_cell) const;
+	PackedInt64Array get_test_cells() const { return test_cells; }
+	void set_test_cells(const PackedInt64Array &p_cells);
+
+	PackedInt64Array get_test_cells_with_region(const Rect2i &p_region) const;
+	bool is_editor_cell_loaded(Vector2i p_cell) const;
+	void load_editor_region(const Rect2i &p_region);
+	void unload_editor_region(const Rect2i &p_region);
+	void fill_test_cells(const Rect2i &p_region);
+
+	Dictionary get_diagnostics() const;
+	PackedStringArray get_configuration_warnings() const override;
+};

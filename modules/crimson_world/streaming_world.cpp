@@ -1,0 +1,570 @@
+/**************************************************************************/
+/*  streaming_world.cpp                                                 */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
+#include "streaming_world.h"
+
+#include "core/config/engine.h"
+#include "core/input/input_event.h"
+#include "core/object/class_db.h"
+#include "scene/3d/label_3d.h"
+#include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/physics/collision_shape_3d.h"
+#include "scene/3d/physics/static_body_3d.h"
+#include "scene/main/scene_tree.h"
+#include "scene/main/viewport.h"
+#include "scene/resources/3d/box_shape_3d.h"
+#include "scene/resources/3d/primitive_meshes.h"
+#include "scene/resources/material.h"
+#include "scene/resources/mesh.h"
+#include "servers/display/display_server.h"
+
+#include <cstdlib>
+
+namespace {
+constexpr int MAX_WORLD_SIZE = 1'000'000;
+constexpr int MAX_TEST_CELLS = 4096;
+constexpr int MAX_PREVIEW_CELLS = 512;
+constexpr int MAX_GRID_LINES_PER_AXIS = 256;
+constexpr int MAX_CHANGES_PER_TICK = 8;
+constexpr int REBASE_AFTER_CELLS = 4;
+constexpr real_t TILE_THICKNESS = 0.35;
+} // namespace
+
+void StreamingWorld::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_world_size", "size"), &StreamingWorld::set_world_size);
+	ClassDB::bind_method(D_METHOD("get_world_size"), &StreamingWorld::get_world_size);
+	ClassDB::bind_method(D_METHOD("set_cell_size", "size"), &StreamingWorld::set_cell_size);
+	ClassDB::bind_method(D_METHOD("get_cell_size"), &StreamingWorld::get_cell_size);
+	ClassDB::bind_method(D_METHOD("set_load_distance", "distance"), &StreamingWorld::set_load_distance);
+	ClassDB::bind_method(D_METHOD("get_load_distance"), &StreamingWorld::get_load_distance);
+	ClassDB::bind_method(D_METHOD("set_show_cell_grid", "show"), &StreamingWorld::set_show_cell_grid);
+	ClassDB::bind_method(D_METHOD("get_show_cell_grid"), &StreamingWorld::get_show_cell_grid);
+	ClassDB::bind_method(D_METHOD("set_streaming_source", "path"), &StreamingWorld::set_streaming_source);
+	ClassDB::bind_method(D_METHOD("get_streaming_source"), &StreamingWorld::get_streaming_source);
+	ClassDB::bind_method(D_METHOD("get_cell_count"), &StreamingWorld::get_cell_count);
+	ClassDB::bind_method(D_METHOD("set_test_cells", "cells"), &StreamingWorld::set_test_cells);
+	ClassDB::bind_method(D_METHOD("get_test_cells"), &StreamingWorld::get_test_cells);
+	ClassDB::bind_method(D_METHOD("has_test_cell", "cell"), &StreamingWorld::has_test_cell);
+	ClassDB::bind_method(D_METHOD("get_test_cells_with_region", "region"), &StreamingWorld::get_test_cells_with_region);
+	ClassDB::bind_method(D_METHOD("is_editor_cell_loaded", "cell"), &StreamingWorld::is_editor_cell_loaded);
+	ClassDB::bind_method(D_METHOD("load_editor_region", "region"), &StreamingWorld::load_editor_region);
+	ClassDB::bind_method(D_METHOD("unload_editor_region", "region"), &StreamingWorld::unload_editor_region);
+	ClassDB::bind_method(D_METHOD("fill_test_cells", "region"), &StreamingWorld::fill_test_cells);
+	ClassDB::bind_method(D_METHOD("get_diagnostics"), &StreamingWorld::get_diagnostics);
+
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "world_size", PROPERTY_HINT_RANGE, "1,1000000,1,suffix:m"), "set_world_size", "get_world_size");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_RANGE, "8,2048,1,suffix:m"), "set_cell_size", "get_cell_size");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "load_distance", PROPERTY_HINT_RANGE, "0,8192,1,suffix:m"), "set_load_distance", "get_load_distance");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_cell_grid"), "set_show_cell_grid", "get_show_cell_grid");
+	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "streaming_source", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node3D"), "set_streaming_source", "get_streaming_source");
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT64_ARRAY, "test_cells", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_cells", "get_test_cells");
+
+	ADD_SIGNAL(MethodInfo("world_cells_changed"));
+}
+
+bool StreamingWorld::_editor_mode() const {
+	return Engine::get_singleton()->is_editor_hint();
+}
+
+void StreamingWorld::_notification(int p_what) {
+	switch (p_what) {
+		case NOTIFICATION_READY: {
+			if (!cell_container) {
+				_setup_materials();
+				cell_container = memnew(Node3D);
+				cell_container->set_name(_editor_mode() ? "EditorCells" : "LiveCells");
+				add_child(cell_container, false, INTERNAL_MODE_BACK);
+			}
+			active = true;
+
+			if (_editor_mode()) {
+				_update_grid();
+				_refresh_editor_tiles();
+			} else {
+				graphical = DisplayServer::get_singleton()->get_name() != "headless";
+				if (graphical) {
+					debug.setup(this);
+				}
+				set_physics_process_priority(-100);
+				set_physics_process(true);
+				set_process_unhandled_key_input(graphical);
+				_update_runtime(0.0);
+			}
+		} break;
+		case NOTIFICATION_PHYSICS_PROCESS: {
+			if (active && !_editor_mode()) {
+				_update_runtime(get_physics_process_delta_time());
+			}
+		} break;
+		case NOTIFICATION_EXIT_TREE: {
+			active = false;
+			set_physics_process(false);
+			set_process_unhandled_key_input(false);
+		} break;
+	}
+}
+
+void StreamingWorld::set_world_size(Vector2i p_size) {
+	p_size.x = CLAMP(p_size.x, 1, MAX_WORLD_SIZE);
+	p_size.y = CLAMP(p_size.y, 1, MAX_WORLD_SIZE);
+	if (world_size == p_size) {
+		return;
+	}
+	world_size = p_size;
+	_notify_world_layout_changed();
+}
+
+void StreamingWorld::set_cell_size(int p_size) {
+	p_size = CLAMP(p_size, 8, 2048);
+	if (cell_size == p_size) {
+		return;
+	}
+	cell_size = p_size;
+	_notify_world_layout_changed();
+}
+
+void StreamingWorld::set_load_distance(int p_distance) {
+	load_distance = CLAMP(p_distance, 0, 8192);
+	desired_dirty = true;
+}
+
+void StreamingWorld::set_show_cell_grid(bool p_show) {
+	show_cell_grid = p_show;
+	if (active && _editor_mode()) {
+		_update_grid();
+	}
+}
+
+void StreamingWorld::set_streaming_source(const NodePath &p_path) {
+	streaming_source = p_path;
+	desired_dirty = true;
+	update_configuration_warnings();
+}
+
+Vector2i StreamingWorld::get_cell_count() const {
+	return Vector2i((world_size.x + cell_size - 1) / cell_size, (world_size.y + cell_size - 1) / cell_size);
+}
+
+bool StreamingWorld::_in_bounds(Vector2i p_cell) const {
+	const Vector2i count = get_cell_count();
+	return p_cell.x >= 0 && p_cell.y >= 0 && p_cell.x < count.x && p_cell.y < count.y;
+}
+
+bool StreamingWorld::has_test_cell(Vector2i p_cell) const {
+	return _in_bounds(p_cell) && authored_cells.has(p_cell);
+}
+
+void StreamingWorld::set_test_cells(const PackedInt64Array &p_cells) {
+	PackedInt64Array normalized;
+	HashSet<Vector2i> authored;
+	const int64_t max_index = MAX_WORLD_SIZE / 8;
+	for (int64_t i = 0; i + 1 < p_cells.size() && authored.size() < MAX_TEST_CELLS; i += 2) {
+		const int64_t x = p_cells[i];
+		const int64_t z = p_cells[i + 1];
+		if (x < 0 || z < 0 || x > max_index || z > max_index) {
+			continue;
+		}
+		const Vector2i cell(x, z);
+		if (!authored.has(cell)) {
+			authored.insert(cell);
+			normalized.push_back(x);
+			normalized.push_back(z);
+		}
+	}
+	test_cells = normalized;
+	authored_cells = authored;
+	desired_dirty = true;
+	if (active && _editor_mode()) {
+		_refresh_editor_tiles();
+	}
+	emit_signal(SNAME("world_cells_changed"));
+}
+
+PackedInt64Array StreamingWorld::get_test_cells_with_region(const Rect2i &p_region) const {
+	PackedInt64Array result = test_cells;
+	const Rect2i region = Rect2i(Vector2i(), get_cell_count()).intersection(p_region);
+	const Vector2i end = region.get_end();
+	for (int z = region.position.y; z < end.y && result.size() / 2 < MAX_TEST_CELLS; z++) {
+		for (int x = region.position.x; x < end.x && result.size() / 2 < MAX_TEST_CELLS; x++) {
+			if (!authored_cells.has(Vector2i(x, z))) {
+				result.push_back(x);
+				result.push_back(z);
+			}
+		}
+	}
+	return result;
+}
+
+void StreamingWorld::fill_test_cells(const Rect2i &p_region) {
+	set_test_cells(get_test_cells_with_region(p_region));
+}
+
+bool StreamingWorld::is_editor_cell_loaded(Vector2i p_cell) const {
+	return editor_cells.has(p_cell);
+}
+
+void StreamingWorld::load_editor_region(const Rect2i &p_region) {
+	if (!active || !_editor_mode()) {
+		return;
+	}
+	const Rect2i region = Rect2i(Vector2i(), get_cell_count()).intersection(p_region);
+	const Vector2i end = region.get_end();
+	for (int z = region.position.y; z < end.y && editor_requested.size() < MAX_PREVIEW_CELLS; z++) {
+		for (int x = region.position.x; x < end.x && editor_requested.size() < MAX_PREVIEW_CELLS; x++) {
+			editor_requested.insert(Vector2i(x, z));
+		}
+	}
+	_refresh_editor_tiles();
+	emit_signal(SNAME("world_cells_changed"));
+}
+
+void StreamingWorld::unload_editor_region(const Rect2i &p_region) {
+	if (!active || !_editor_mode()) {
+		return;
+	}
+	Vector<Vector2i> removed;
+	for (const Vector2i &cell : editor_requested) {
+		if (p_region.has_point(cell)) {
+			removed.push_back(cell);
+		}
+	}
+	for (const Vector2i &cell : removed) {
+		editor_requested.erase(cell);
+	}
+	_refresh_editor_tiles();
+	emit_signal(SNAME("world_cells_changed"));
+}
+
+void StreamingWorld::_notify_world_layout_changed() {
+	desired_dirty = true;
+	if (active) {
+		if (_editor_mode()) {
+			_clear_tiles(editor_cells);
+			_update_grid();
+			_refresh_editor_tiles();
+		} else {
+			_clear_tiles(live_cells);
+		}
+	}
+	emit_signal(SNAME("world_cells_changed"));
+}
+
+void StreamingWorld::_setup_materials() {
+	unit_box.instantiate();
+	unit_box->set_size(Vector3(1, 1, 1));
+	for (int i = 0; i < 2; i++) {
+		floor_materials[i].instantiate();
+		floor_materials[i]->set_albedo(i == 0 ? Color(0.18, 0.33, 0.39) : Color(0.24, 0.40, 0.43));
+		floor_materials[i]->set_roughness(0.9);
+	}
+	marker_material.instantiate();
+	marker_material->set_albedo(Color(0.9, 0.58, 0.21));
+}
+
+void StreamingWorld::_update_grid() {
+	if (!grid && !show_cell_grid) {
+		return;
+	}
+	if (!grid) {
+		grid = memnew(MeshInstance3D);
+		grid->set_name("WorldCellGrid");
+		grid->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+		add_child(grid, false, INTERNAL_MODE_BACK);
+	}
+	grid->set_visible(show_cell_grid);
+	if (!show_cell_grid) {
+		return;
+	}
+
+	const Vector2i count = get_cell_count();
+	const int x_step = MAX(1, (count.x + MAX_GRID_LINES_PER_AXIS - 1) / MAX_GRID_LINES_PER_AXIS);
+	const int z_step = MAX(1, (count.y + MAX_GRID_LINES_PER_AXIS - 1) / MAX_GRID_LINES_PER_AXIS);
+	const real_t lift = 0.08;
+	PackedVector3Array points;
+	for (int x = 0; x < count.x; x += x_step) {
+		points.push_back(Vector3(x * cell_size, lift, 0));
+		points.push_back(Vector3(x * cell_size, lift, world_size.y));
+	}
+	for (int z = 0; z < count.y; z += z_step) {
+		points.push_back(Vector3(0, lift, z * cell_size));
+		points.push_back(Vector3(world_size.x, lift, z * cell_size));
+	}
+	points.push_back(Vector3(world_size.x, lift, 0));
+	points.push_back(Vector3(world_size.x, lift, world_size.y));
+	points.push_back(Vector3(0, lift, world_size.y));
+	points.push_back(Vector3(world_size.x, lift, world_size.y));
+
+	Array arrays;
+	arrays.resize(Mesh::ARRAY_MAX);
+	arrays[Mesh::ARRAY_VERTEX] = points;
+	Ref<ArrayMesh> lines;
+	lines.instantiate();
+	lines->add_surface_from_arrays(Mesh::PRIMITIVE_LINES, arrays);
+	Ref<StandardMaterial3D> material;
+	material.instantiate();
+	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+	material->set_albedo(Color(0.32, 0.76, 0.85));
+	lines->surface_set_material(0, material);
+	grid->set_mesh(lines);
+}
+
+Vector2 StreamingWorld::_cell_extent(Vector2i p_cell) const {
+	return Vector2(MIN(cell_size, world_size.x - p_cell.x * cell_size), MIN(cell_size, world_size.y - p_cell.y * cell_size));
+}
+
+Vector3 StreamingWorld::_tile_position(Vector2i p_cell, Vector2i p_origin) const {
+	return Vector3(double(p_cell.x - p_origin.x) * cell_size, 0, double(p_cell.y - p_origin.y) * cell_size);
+}
+
+Node3D *StreamingWorld::_make_test_tile(Vector2i p_cell, bool p_collision) {
+	const Vector2 extent = _cell_extent(p_cell);
+	const Vector3 center(extent.x * 0.5, -TILE_THICKNESS / 2, extent.y * 0.5);
+	Node3D *tile = memnew(Node3D);
+	tile->set_name(vformat("Cell_%d_%d", p_cell.x, p_cell.y));
+
+	MeshInstance3D *surface = memnew(MeshInstance3D);
+	surface->set_mesh(unit_box);
+	surface->set_material_override(floor_materials[(p_cell.x + p_cell.y) % 2]);
+	surface->set_position(center);
+	surface->set_scale(Vector3(extent.x * 0.997, TILE_THICKNESS, extent.y * 0.997));
+	surface->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+	tile->add_child(surface);
+
+	MeshInstance3D *post = memnew(MeshInstance3D);
+	post->set_mesh(unit_box);
+	post->set_material_override(marker_material);
+	post->set_position(Vector3(center.x, 2.0, center.z));
+	post->set_scale(Vector3(0.65, 4.0, 0.65));
+	tile->add_child(post);
+
+	Label3D *label = memnew(Label3D);
+	label->set_position(Vector3(center.x, 6.0, center.z));
+	label->set_text(vformat("(%d, %d)", p_cell.x, p_cell.y));
+	label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+	label->set_font_size(68);
+	label->set_pixel_size(0.036);
+	label->set_outline_size(12);
+	tile->add_child(label);
+
+	if (p_collision) {
+		Ref<BoxShape3D> shape;
+		shape.instantiate();
+		shape->set_size(Vector3(extent.x, TILE_THICKNESS, extent.y));
+		CollisionShape3D *collider = memnew(CollisionShape3D);
+		collider->set_shape(shape);
+		collider->set_position(center);
+		StaticBody3D *body = memnew(StaticBody3D);
+		body->add_child(collider);
+		tile->add_child(body);
+	}
+	return tile;
+}
+
+void StreamingWorld::_clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles) {
+	for (const KeyValue<Vector2i, Node3D *> &entry : r_tiles) {
+		cell_container->remove_child(entry.value);
+		entry.value->queue_free();
+	}
+	r_tiles.clear();
+}
+
+void StreamingWorld::_refresh_editor_tiles() {
+	Vector<Vector2i> removed;
+	for (const KeyValue<Vector2i, Node3D *> &entry : editor_cells) {
+		if (!editor_requested.has(entry.key) || !has_test_cell(entry.key)) {
+			cell_container->remove_child(entry.value);
+			entry.value->queue_free();
+			removed.push_back(entry.key);
+		}
+	}
+	for (const Vector2i &cell : removed) {
+		editor_cells.erase(cell);
+	}
+	for (const Vector2i &cell : editor_requested) {
+		if (has_test_cell(cell) && !editor_cells.has(cell)) {
+			Node3D *tile = _make_test_tile(cell, false);
+			tile->set_position(_tile_position(cell, Vector2i()));
+			cell_container->add_child(tile);
+			editor_cells.insert(cell, tile);
+		}
+	}
+}
+
+Vector2i StreamingWorld::_source_cell() const {
+	return Vector2i(int(Math::floor(world_x / cell_size)), int(Math::floor(world_z / cell_size)));
+}
+
+void StreamingWorld::_update_runtime(double p_delta) {
+	Node3D *source = streaming_source.is_empty() ? nullptr : Object::cast_to<Node3D>(get_node_or_null(streaming_source));
+	if (source) {
+		const Vector3 local = to_local(source->get_global_position());
+		world_x = double(origin_cell.x) * cell_size + local.x;
+		world_z = double(origin_cell.y) * cell_size + local.z;
+		const Vector2i cell = _source_cell();
+		if (cell != last_cell || desired_dirty) {
+			last_cell = cell;
+			_rebuild_desired();
+		}
+
+		const bool shifted = _shift_origin_if_needed(source, local);
+		bool changed = false;
+		if (tiles_pending) {
+			const bool attached = _attach_tiles();
+			const bool retired = _retire_tiles();
+			changed = attached || retired;
+			tiles_pending = changed;
+		}
+		if (shifted || changed) {
+			get_tree()->flush_transform_notifications();
+		}
+	}
+
+	if (graphical) {
+		debug_refresh -= p_delta;
+		if (debug_refresh <= 0) {
+			debug.update(get_diagnostics());
+			debug_refresh = 0.1;
+		}
+	}
+}
+
+void StreamingWorld::_rebuild_desired() {
+	desired_cells.clear();
+	const int radius = (load_distance + cell_size - 1) / cell_size;
+	for (const Vector2i &cell : authored_cells) {
+		if (_in_bounds(cell) && std::abs(last_cell.x - cell.x) <= radius && std::abs(last_cell.y - cell.y) <= radius) {
+			desired_cells.insert(cell);
+		}
+	}
+	desired_dirty = false;
+	tiles_pending = true;
+}
+
+bool StreamingWorld::_attach_tiles() {
+	bool changed = false;
+	for (int work = 0; work < MAX_CHANGES_PER_TICK; work++) {
+		Vector2i best;
+		int64_t best_distance = INT64_MAX;
+		for (const Vector2i &cell : desired_cells) {
+			if (!live_cells.has(cell)) {
+				const int64_t x = int64_t(cell.x) - last_cell.x;
+				const int64_t z = int64_t(cell.y) - last_cell.y;
+				const int64_t distance = x * x + z * z;
+				if (distance < best_distance) {
+					best = cell;
+					best_distance = distance;
+				}
+			}
+		}
+		if (best_distance == INT64_MAX) {
+			break;
+		}
+		Node3D *tile = _make_test_tile(best, true);
+		tile->set_position(_tile_position(best, origin_cell));
+		cell_container->add_child(tile);
+		live_cells.insert(best, tile);
+		loads++;
+		changed = true;
+		if (graphical) {
+			debug.record_cell(best, true);
+		}
+	}
+	return changed;
+}
+
+bool StreamingWorld::_retire_tiles() {
+	Vector<Vector2i> removed;
+	for (const KeyValue<Vector2i, Node3D *> &entry : live_cells) {
+		if (!desired_cells.has(entry.key)) {
+			cell_container->remove_child(entry.value);
+			entry.value->queue_free();
+			unloads++;
+			removed.push_back(entry.key);
+			if (graphical) {
+				debug.record_cell(entry.key, false);
+			}
+			if (removed.size() >= MAX_CHANGES_PER_TICK) {
+				break;
+			}
+		}
+	}
+	for (const Vector2i &cell : removed) {
+		live_cells.erase(cell);
+	}
+	return !removed.is_empty();
+}
+
+bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_local_position) {
+	if (MAX(Math::abs(p_local_position.x), Math::abs(p_local_position.z)) < REBASE_AFTER_CELLS * cell_size) {
+		return false;
+	}
+	const Vector2i new_origin = _source_cell();
+	const Vector3 shift = _tile_position(new_origin, origin_cell);
+	origin_cell = new_origin;
+	for (const KeyValue<Vector2i, Node3D *> &entry : live_cells) {
+		entry.value->set_position(_tile_position(entry.key, origin_cell));
+		entry.value->reset_physics_interpolation();
+	}
+	p_source->set_global_position(to_global(p_local_position - shift));
+	p_source->reset_physics_interpolation();
+	origin_shifts++;
+	return true;
+}
+
+void StreamingWorld::unhandled_key_input(const Ref<InputEvent> &p_event) {
+	const Ref<InputEventKey> key = p_event;
+	if (key.is_valid() && key->is_pressed() && !key->is_echo() && (key->get_physical_keycode() == Key::F3 || key->get_keycode() == Key::F3)) {
+		debug.toggle();
+		get_viewport()->set_input_as_handled();
+	}
+}
+
+Dictionary StreamingWorld::get_diagnostics() const {
+	Dictionary diagnostics;
+	diagnostics["cell"] = _source_cell();
+	diagnostics["origin_cell"] = origin_cell;
+	diagnostics["world_x"] = world_x;
+	diagnostics["world_z"] = world_z;
+	diagnostics["origin_shifts"] = origin_shifts;
+	diagnostics["active_cells"] = live_cells.size();
+	diagnostics["desired_cells"] = desired_cells.size();
+	diagnostics["authored_cells"] = authored_cells.size();
+	diagnostics["loads"] = loads;
+	diagnostics["unloads"] = unloads;
+	return diagnostics;
+}
+
+PackedStringArray StreamingWorld::get_configuration_warnings() const {
+	PackedStringArray warnings = Node3D::get_configuration_warnings();
+	if (streaming_source.is_empty() || !Object::cast_to<Node3D>(get_node_or_null(streaming_source))) {
+		warnings.push_back(TTR("Assign a Node3D, such as PlayerCharacter, as the streaming source."));
+	}
+	return warnings;
+}
