@@ -30,10 +30,12 @@
 
 #include "streaming_world.h"
 
+#include "crimson_terrain.h"
 #include "player_character.h"
 
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
+#include "core/io/file_access.h"
 #include "core/io/json.h"
 #include "core/io/resource_loader.h"
 #include "core/math/triangle_mesh.h"
@@ -125,6 +127,9 @@ void StreamingWorld::_notification(int p_what) {
 			active = true;
 
 			if (_editor_mode()) {
+				if (CrimsonTerrain *terrain = _get_heightfield_terrain()) {
+					terrain->connect(SNAME("terrain_cells_changed"), callable_mp(this, &StreamingWorld::_notify_world_layout_changed));
+				}
 				if (Node *terrain_root = get_node_or_null(NodePath("TerrainCells"))) {
 					terrain_root->connect(SNAME("child_order_changed"), callable_mp(this, &StreamingWorld::_index_terrain_cells), CONNECT_DEFERRED);
 				}
@@ -141,7 +146,7 @@ void StreamingWorld::_notification(int p_what) {
 				set_process_input(graphical);
 				_apply_playtest_spawn();
 				_update_runtime();
-				_place_playtest_spawn_on_terrain();
+				_place_runtime_spawn_on_terrain();
 			}
 		} break;
 		case NOTIFICATION_PHYSICS_PROCESS: {
@@ -243,6 +248,63 @@ void StreamingWorld::_refresh_authored_cells() {
 			authored_cells.insert(entry.key);
 		}
 	}
+
+	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	if (!terrain || terrain->get_cell_size() != cell_size) {
+		return;
+	}
+	const Vector2i terrain_count = terrain->get_cell_count().min(get_cell_count());
+	for (int z = 0; z < terrain_count.y; z++) {
+		for (int x = 0; x < terrain_count.x; x++) {
+			const Vector2i cell(x, z);
+			if (_editor_mode() || FileAccess::exists(terrain->get_cell_scene_path(cell))) {
+				authored_cells.insert(cell);
+			}
+		}
+	}
+}
+
+CrimsonTerrain *StreamingWorld::_get_heightfield_terrain() const {
+	for (int i = 0; i < get_child_count(); i++) {
+		if (CrimsonTerrain *terrain = Object::cast_to<CrimsonTerrain>(get_child(i))) {
+			return terrain;
+		}
+	}
+	return nullptr;
+}
+
+bool StreamingWorld::_has_heightfield_terrain_cell(Vector2i p_cell) const {
+	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	return terrain && terrain->get_cell_size() == cell_size && Rect2i(Vector2i(), terrain->get_cell_count()).has_point(p_cell);
+}
+
+void StreamingWorld::_set_heightfield_preview_visible(const Rect2i &p_region, bool p_visible) {
+	CrimsonTerrain *terrain = _get_heightfield_terrain();
+	if (!terrain) {
+		return;
+	}
+	const Rect2i region = p_region.intersection(Rect2i(Vector2i(), terrain->get_cell_count()));
+	const Vector2i end = region.get_end();
+	for (int z = region.position.y; z < end.y; z++) {
+		for (int x = region.position.x; x < end.x; x++) {
+			terrain->set_cell_preview_visible(Vector2i(x, z), p_visible);
+		}
+	}
+}
+
+Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
+	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	const Ref<PackedScene> packed = ResourceLoader::load(terrain->get_cell_scene_path(p_cell), "PackedScene");
+	ERR_FAIL_COND_V(packed.is_null(), nullptr);
+	Node *root = packed->instantiate();
+	ERR_FAIL_NULL_V(root, nullptr);
+	Node3D *tile = Object::cast_to<Node3D>(root);
+	if (!tile) {
+		memdelete(root);
+		ERR_FAIL_V_MSG(nullptr, "A terrain cell requires a Node3D root.");
+	}
+	tile->set_position(_tile_position(p_cell, origin_cell));
+	return tile;
 }
 
 Node *StreamingWorld::_get_terrain_cell(Vector2i p_cell) const {
@@ -308,7 +370,7 @@ PackedInt64Array StreamingWorld::get_test_cells_with_region(const Rect2i &p_regi
 	const Vector2i end = region.get_end();
 	for (int z = region.position.y; z < end.y && result.size() / 2 < MAX_TEST_CELLS; z++) {
 		for (int x = region.position.x; x < end.x && result.size() / 2 < MAX_TEST_CELLS; x++) {
-			if (!test_cell_positions.has(Vector2i(x, z)) && !terrain_scene_cells.has(Vector2i(x, z))) {
+			if (!authored_cells.has(Vector2i(x, z))) {
 				result.push_back(x);
 				result.push_back(z);
 			}
@@ -322,6 +384,9 @@ void StreamingWorld::fill_test_cells(const Rect2i &p_region) {
 }
 
 bool StreamingWorld::is_editor_cell_loaded(Vector2i p_cell) const {
+	if (_has_heightfield_terrain_cell(p_cell)) {
+		return _get_heightfield_terrain()->is_cell_preview_visible(p_cell);
+	}
 	const Node3D *terrain = Object::cast_to<Node3D>(_get_terrain_cell(p_cell));
 	return terrain ? terrain->is_visible_in_tree() : editor_cells.has(p_cell);
 }
@@ -331,13 +396,14 @@ void StreamingWorld::load_editor_region(const Rect2i &p_region) {
 		return;
 	}
 	const Rect2i region = Rect2i(Vector2i(), get_cell_count()).intersection(p_region);
+	_set_heightfield_preview_visible(region, true);
 	const Vector2i end = region.get_end();
 	for (int z = region.position.y; z < end.y && editor_requested.size() < MAX_PREVIEW_CELLS; z++) {
 		for (int x = region.position.x; x < end.x && editor_requested.size() < MAX_PREVIEW_CELLS; x++) {
 			const Vector2i cell(x, z);
 			if (Node3D *terrain = Object::cast_to<Node3D>(_get_terrain_cell(cell))) {
 				terrain->show();
-			} else {
+			} else if (!_has_heightfield_terrain_cell(cell)) {
 				editor_requested.insert(cell);
 			}
 		}
@@ -350,6 +416,7 @@ void StreamingWorld::unload_editor_region(const Rect2i &p_region) {
 	if (!active || !_editor_mode()) {
 		return;
 	}
+	_set_heightfield_preview_visible(p_region, false);
 	for (const KeyValue<Vector2i, ObjectID> &entry : terrain_scene_cells) {
 		if (p_region.has_point(entry.key)) {
 			if (Node3D *terrain = ObjectDB::get_instance<Node3D>(entry.value)) {
@@ -450,7 +517,7 @@ void StreamingWorld::_update_grid() {
 	material.instantiate();
 	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	material->set_albedo(Color(0.32, 0.76, 0.85));
-	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty() || !terrain_scene_cells.is_empty());
+	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty() || !terrain_scene_cells.is_empty() || _get_heightfield_terrain() != nullptr);
 	lines->surface_set_material(0, material);
 	grid->set_mesh(lines);
 }
@@ -551,7 +618,7 @@ void StreamingWorld::_clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles) {
 void StreamingWorld::_refresh_editor_tiles() {
 	Vector<Vector2i> removed;
 	for (const KeyValue<Vector2i, Node3D *> &entry : editor_cells) {
-		if (!editor_requested.has(entry.key) || !has_test_cell(entry.key) || terrain_scene_cells.has(entry.key)) {
+		if (!editor_requested.has(entry.key) || !has_test_cell(entry.key) || terrain_scene_cells.has(entry.key) || _has_heightfield_terrain_cell(entry.key)) {
 			cell_container->remove_child(entry.value);
 			entry.value->queue_free();
 			removed.push_back(entry.key);
@@ -561,7 +628,7 @@ void StreamingWorld::_refresh_editor_tiles() {
 		editor_cells.erase(cell);
 	}
 	for (const Vector2i &cell : editor_requested) {
-		if (has_test_cell(cell) && !editor_cells.has(cell) && !terrain_scene_cells.has(cell)) {
+		if (has_test_cell(cell) && !editor_cells.has(cell) && !terrain_scene_cells.has(cell) && !_has_heightfield_terrain_cell(cell)) {
 			Node3D *tile = _make_test_tile(cell, false);
 			tile->set_position(_tile_position(cell, Vector2i()));
 			cell_container->add_child(tile);
@@ -611,8 +678,13 @@ void StreamingWorld::_apply_playtest_spawn() {
 	source->reset_physics_interpolation();
 }
 
-void StreamingWorld::_place_playtest_spawn_on_terrain() {
-	Node3D *const *cell = live_cells.getptr(playtest_spawn_cell);
+void StreamingWorld::_place_runtime_spawn_on_terrain() {
+	const bool playtest = _in_bounds(playtest_spawn_cell);
+	const Vector2i spawn_cell = playtest ? playtest_spawn_cell : _source_cell();
+	if (!playtest && !_has_heightfield_terrain_cell(spawn_cell)) {
+		return;
+	}
+	Node3D *const *cell = live_cells.getptr(spawn_cell);
 	if (!cell) {
 		return;
 	}
@@ -634,7 +706,11 @@ void StreamingWorld::_place_playtest_spawn_on_terrain() {
 	Vector3 hit;
 	Vector3 normal;
 	if (triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
-		source->set_global_position(terrain->to_global(hit) + Vector3(0, 0.6, 0));
+		const Vector3 adjusted = terrain->to_global(hit) + Vector3(0, 0.6, 0);
+		if (!playtest && source->get_global_position().y >= adjusted.y) {
+			return;
+		}
+		source->set_global_position(adjusted);
 		source->reset_physics_interpolation();
 		get_tree()->flush_transform_notifications();
 	}
@@ -709,15 +785,18 @@ bool StreamingWorld::_attach_tiles() {
 			break;
 		}
 		Node3D *tile;
-		if (terrain_scene_cells.has(best)) {
+		const CrimsonTerrain *terrain = _get_heightfield_terrain();
+		if (_has_heightfield_terrain_cell(best) && FileAccess::exists(terrain->get_cell_scene_path(best))) {
+			tile = _load_heightfield_terrain_cell(best);
+		} else if (terrain_scene_cells.has(best)) {
 			tile = _instantiate_terrain_cell(best);
-			if (!tile) {
-				desired_cells.erase(best);
-				continue;
-			}
 		} else {
 			tile = _make_test_tile(best, true);
 			tile->set_position(_tile_position(best, origin_cell));
+		}
+		if (!tile) {
+			desired_cells.erase(best);
+			continue;
 		}
 		cell_container->add_child(tile);
 		live_cells.insert(best, tile);
@@ -797,6 +876,10 @@ Dictionary StreamingWorld::get_diagnostics() const {
 
 PackedStringArray StreamingWorld::get_configuration_warnings() const {
 	PackedStringArray warnings = Node3D::get_configuration_warnings();
+	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	if (terrain && terrain->has_terrain() && terrain->get_cell_size() != cell_size) {
+		warnings.push_back(TTR("The terrain's cell size must match StreamingWorld's Cell Size."));
+	}
 	if (streaming_source.is_empty() || !Object::cast_to<Node3D>(get_node_or_null(streaming_source))) {
 		warnings.push_back(TTR("Assign a Node3D, such as PlayerCharacter, as the streaming source."));
 	}

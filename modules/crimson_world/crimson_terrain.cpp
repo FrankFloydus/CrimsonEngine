@@ -1,0 +1,381 @@
+/**************************************************************************/
+/*  crimson_terrain.cpp                                                  */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
+#include "crimson_terrain.h"
+
+#include "core/config/engine.h"
+#include "core/io/image.h"
+#include "core/io/resource_loader.h"
+#include "core/math/triangle_mesh.h"
+#include "core/object/class_db.h"
+#include "scene/3d/mesh_instance_3d.h"
+#include "scene/resources/material.h"
+#include "scene/resources/mesh.h"
+
+#include <cstring>
+
+void CrimsonTerrain::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("create_flat", "cell_count", "cell_size"), &CrimsonTerrain::create_flat);
+	ClassDB::bind_method(D_METHOD("_set_cell_count", "cell_count"), &CrimsonTerrain::_set_cell_count);
+	ClassDB::bind_method(D_METHOD("get_cell_count"), &CrimsonTerrain::get_cell_count);
+	ClassDB::bind_method(D_METHOD("_set_cell_size", "cell_size"), &CrimsonTerrain::_set_cell_size);
+	ClassDB::bind_method(D_METHOD("get_cell_size"), &CrimsonTerrain::get_cell_size);
+	ClassDB::bind_method(D_METHOD("has_terrain"), &CrimsonTerrain::has_terrain);
+	ClassDB::bind_method(D_METHOD("has_unsaved_changes"), &CrimsonTerrain::has_unsaved_changes);
+	ClassDB::bind_method(D_METHOD("get_heights"), &CrimsonTerrain::get_heights);
+	ClassDB::bind_method(D_METHOD("set_heights", "heights"), &CrimsonTerrain::set_heights);
+	ClassDB::bind_method(D_METHOD("apply_height_brush", "global_hit", "radius", "amount"), &CrimsonTerrain::apply_height_brush);
+	ClassDB::bind_method(D_METHOD("set_storage_path", "path"), &CrimsonTerrain::set_storage_path);
+	ClassDB::bind_method(D_METHOD("get_storage_path"), &CrimsonTerrain::get_storage_path);
+	ClassDB::bind_method(D_METHOD("get_cell_scene_path", "cell"), &CrimsonTerrain::get_cell_scene_path);
+	ClassDB::bind_method(D_METHOD("save_terrain"), &CrimsonTerrain::save_terrain);
+	ClassDB::bind_method(D_METHOD("set_cell_preview_visible", "cell", "visible"), &CrimsonTerrain::set_cell_preview_visible);
+	ClassDB::bind_method(D_METHOD("is_cell_preview_visible", "cell"), &CrimsonTerrain::is_cell_preview_visible);
+
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "cell_count", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_count", "get_cell_count");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_size", "get_cell_size");
+	ADD_PROPERTY(PropertyInfo(Variant::STRING, "storage_path", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_storage_path", "get_storage_path");
+
+	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
+	ADD_SIGNAL(MethodInfo("terrain_edited"));
+}
+
+void CrimsonTerrain::_notification(int p_what) {
+	if (!Engine::get_singleton()->is_editor_hint()) {
+		return;
+	}
+
+	if (p_what == NOTIFICATION_READY && has_terrain()) {
+		if (!_has_height_data()) {
+			_load_heightfield();
+		}
+		if (_has_height_data()) {
+			for (int z = 0; z < cell_count.y; ++z) {
+				for (int x = 0; x < cell_count.x; ++x) {
+					_update_cell_preview(Vector2i(x, z));
+				}
+			}
+		}
+	}
+#ifdef TOOLS_ENABLED
+	if (p_what == NOTIFICATION_EDITOR_PRE_SAVE && has_unsaved_changes()) {
+		const Error error = save_terrain();
+		if (error != OK) {
+			ERR_PRINT(vformat("Could not save terrain to %s (error %d).", storage_path, error));
+		}
+	}
+#endif
+}
+
+int CrimsonTerrain::_sample_width() const {
+	return cell_count.x * SEGMENTS_PER_CELL + 1;
+}
+
+int CrimsonTerrain::_sample_depth() const {
+	return cell_count.y * SEGMENTS_PER_CELL + 1;
+}
+
+bool CrimsonTerrain::has_terrain() const {
+	return cell_count.x > 0 && cell_count.y > 0;
+}
+
+bool CrimsonTerrain::_has_height_data() const {
+	return has_terrain() && heights.size() == _sample_width() * _sample_depth();
+}
+
+bool CrimsonTerrain::_is_valid_cell(Vector2i p_cell) const {
+	return p_cell.x >= 0 && p_cell.y >= 0 && p_cell.x < cell_count.x && p_cell.y < cell_count.y;
+}
+
+void CrimsonTerrain::_set_cell_count(Vector2i p_count) {
+	ERR_FAIL_COND(p_count != Vector2i() && (p_count.x < 1 || p_count.y < 1 || p_count.x > MAX_CELLS_PER_AXIS || p_count.y > MAX_CELLS_PER_AXIS));
+	cell_count = p_count;
+}
+
+void CrimsonTerrain::_set_cell_size(int p_cell_size) {
+	ERR_FAIL_COND(p_cell_size < 1);
+	cell_size = p_cell_size;
+}
+
+bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
+	ERR_FAIL_COND_V(has_terrain(), false);
+	ERR_FAIL_COND_V(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_CELLS_PER_AXIS || p_cell_count.y > MAX_CELLS_PER_AXIS || p_cell_size < 1, false);
+
+	PackedFloat32Array initial_heights;
+	const int width = p_cell_count.x * SEGMENTS_PER_CELL + 1;
+	const int depth = p_cell_count.y * SEGMENTS_PER_CELL + 1;
+	ERR_FAIL_COND_V(initial_heights.resize(width * depth) != OK, false);
+	initial_heights.fill(0.0f);
+
+	cell_count = p_cell_count;
+	cell_size = p_cell_size;
+	heights = initial_heights;
+	_update_changed_samples(Vector2i(), Vector2i(width - 1, depth - 1));
+	emit_signal(SNAME("terrain_cells_changed"));
+	return true;
+}
+
+String CrimsonTerrain::get_cell_scene_path(Vector2i p_cell) const {
+	if (!_is_valid_cell(p_cell) || storage_path.is_empty()) {
+		return String();
+	}
+	return storage_path.path_join(vformat("cell_%d_%d.scn", p_cell.x, p_cell.y));
+}
+
+void CrimsonTerrain::_load_heightfield() {
+	const String path = storage_path.path_join("heightfield.res");
+	const Ref<Image> heightfield = ResourceLoader::load(path, "Image");
+	ERR_FAIL_COND_MSG(heightfield.is_null() || heightfield->get_format() != Image::FORMAT_RF ||
+					heightfield->has_mipmaps() || heightfield->get_width() != _sample_width() || heightfield->get_height() != _sample_depth(),
+			vformat("Invalid or missing terrain heightfield at %s.", path));
+	const PackedByteArray bytes = heightfield->get_data();
+	const int sample_count = _sample_width() * _sample_depth();
+	ERR_FAIL_COND(bytes.size() != int64_t(sample_count) * sizeof(float));
+	const Error error = heights.resize(sample_count);
+	ERR_FAIL_COND(error != OK);
+	std::memcpy(heights.ptrw(), bytes.ptr(), bytes.size());
+}
+
+void CrimsonTerrain::_mark_saved() {
+	dirty_cells.clear();
+	emit_signal(SNAME("terrain_cells_changed"));
+	emit_signal(SNAME("terrain_edited"));
+}
+
+void CrimsonTerrain::set_heights(const PackedFloat32Array &p_heights) {
+	ERR_FAIL_COND(!_has_height_data() || p_heights.size() != heights.size());
+	const int width = _sample_width();
+	Vector2i first(width, _sample_depth());
+	Vector2i last(-1, -1);
+	const float *before = heights.ptr();
+	const float *after = p_heights.ptr();
+	for (int i = 0; i < heights.size(); ++i) {
+		ERR_FAIL_COND(!Math::is_finite(after[i]));
+		if (after[i] != before[i]) {
+			const Vector2i sample(i % width, i / width);
+			first = first.min(sample);
+			last = last.max(sample);
+		}
+	}
+	if (last.x >= 0) {
+		heights = p_heights;
+		_update_changed_samples(first, last);
+	}
+}
+
+void CrimsonTerrain::apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount) {
+	if (!_has_height_data() || p_radius <= 0 || p_amount == 0 || !Math::is_finite(p_radius) || !Math::is_finite(p_amount)) {
+		return;
+	}
+
+	const Vector3 local_hit = to_local(p_global_hit);
+	if (!local_hit.is_finite()) {
+		return;
+	}
+	const real_t step = real_t(cell_size) / SEGMENTS_PER_CELL;
+	const int width = _sample_width();
+	const int depth = _sample_depth();
+	const Vector2 center(local_hit.x / step, local_hit.z / step);
+	const real_t sample_radius = p_radius / step;
+	const Vector2i min_sample(
+			int(CLAMP(Math::floor(center.x - sample_radius), real_t(0), real_t(width - 1))),
+			int(CLAMP(Math::floor(center.y - sample_radius), real_t(0), real_t(depth - 1))));
+	const Vector2i max_sample(
+			int(CLAMP(Math::ceil(center.x + sample_radius), real_t(0), real_t(width - 1))),
+			int(CLAMP(Math::ceil(center.y + sample_radius), real_t(0), real_t(depth - 1))));
+	Vector2i first(width, depth);
+	Vector2i last(-1, -1);
+	float *samples = heights.ptrw();
+
+	for (int z = min_sample.y; z <= max_sample.y; ++z) {
+		for (int x = min_sample.x; x <= max_sample.x; ++x) {
+			const real_t weight = 1.0 - center.distance_to(Vector2(x, z)) / sample_radius;
+			if (weight <= 0.0) {
+				continue;
+			}
+			const int index = z * width + x;
+			const float height = samples[index] + p_amount * weight * weight * (3.0 - 2.0 * weight);
+			if (Math::is_finite(height) && height != samples[index]) {
+				samples[index] = height;
+				first = first.min(Vector2i(x, z));
+				last = last.max(Vector2i(x, z));
+			}
+		}
+	}
+
+	if (last.x >= 0) {
+		_update_changed_samples(first, last);
+	}
+}
+
+void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) {
+	// Normals use the samples on both sides of an edge. Include neighboring cells
+	// even when the brush changes a sample one grid step away from their edge.
+	const Vector2i min_cell = (p_first - Vector2i(2, 2)).max(Vector2i()) / SEGMENTS_PER_CELL;
+	const Vector2i max_cell = ((p_last + Vector2i(1, 1)) / SEGMENTS_PER_CELL).min(cell_count - Vector2i(1, 1));
+	const bool preview = Engine::get_singleton()->is_editor_hint() && is_inside_tree();
+	for (int z = min_cell.y; z <= max_cell.y; ++z) {
+		for (int x = min_cell.x; x <= max_cell.x; ++x) {
+			const Vector2i cell(x, z);
+			dirty_cells.insert(cell);
+			if (preview) {
+				_update_cell_preview(cell);
+			}
+		}
+	}
+	emit_signal(SNAME("terrain_edited"));
+}
+
+Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
+	ERR_FAIL_COND_V(!_has_height_data() || !_is_valid_cell(p_cell), Ref<ArrayMesh>());
+
+	constexpr int vertices_per_side = SEGMENTS_PER_CELL + 1;
+	const int width = _sample_width();
+	const int depth = _sample_depth();
+	const real_t step = real_t(cell_size) / SEGMENTS_PER_CELL;
+	const Vector2i start = p_cell * SEGMENTS_PER_CELL;
+	const float *samples = heights.ptr();
+
+	PackedVector3Array vertices;
+	vertices.resize(vertices_per_side * vertices_per_side);
+	PackedVector3Array normals;
+	normals.resize(vertices.size());
+	PackedInt32Array indices;
+	indices.resize(SEGMENTS_PER_CELL * SEGMENTS_PER_CELL * 6);
+	Vector3 *vertex = vertices.ptrw();
+	Vector3 *normal = normals.ptrw();
+	int32_t *index = indices.ptrw();
+
+	for (int z = 0; z < vertices_per_side; ++z) {
+		const int global_z = start.y + z;
+		const int north = MAX(global_z - 1, 0);
+		const int south = MIN(global_z + 1, depth - 1);
+		for (int x = 0; x < vertices_per_side; ++x) {
+			const int global_x = start.x + x;
+			const int west = MAX(global_x - 1, 0);
+			const int east = MIN(global_x + 1, width - 1);
+			const float height = samples[global_z * width + global_x];
+			const real_t dx = (samples[global_z * width + west] - samples[global_z * width + east]) / ((east - west) * step);
+			const real_t dz = (samples[north * width + global_x] - samples[south * width + global_x]) / ((south - north) * step);
+			*vertex++ = Vector3(x * step, height, z * step);
+			*normal++ = Vector3(dx, 1, dz).normalized();
+		}
+	}
+
+	for (int z = 0; z < SEGMENTS_PER_CELL; ++z) {
+		for (int x = 0; x < SEGMENTS_PER_CELL; ++x) {
+			const int northwest = z * vertices_per_side + x;
+			const int northeast = northwest + 1;
+			const int southwest = northwest + vertices_per_side;
+			const int southeast = southwest + 1;
+			*index++ = northwest;
+			*index++ = northeast;
+			*index++ = southwest;
+			*index++ = northeast;
+			*index++ = southeast;
+			*index++ = southwest;
+		}
+	}
+
+	Array arrays;
+	arrays.resize(Mesh::ARRAY_MAX);
+	arrays[Mesh::ARRAY_VERTEX] = vertices;
+	arrays[Mesh::ARRAY_NORMAL] = normals;
+	arrays[Mesh::ARRAY_INDEX] = indices;
+	Ref<ArrayMesh> mesh;
+	mesh.instantiate();
+	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+	if (preview_material.is_null()) {
+		preview_material.instantiate();
+		preview_material->set_albedo(Color(0.34, 0.43, 0.23));
+		preview_material->set_roughness(1.0);
+	}
+	mesh->surface_set_material(0, preview_material);
+	return mesh;
+}
+
+void CrimsonTerrain::_update_cell_preview(Vector2i p_cell) {
+	MeshInstance3D *const *existing = preview_cells.getptr(p_cell);
+	MeshInstance3D *mesh_instance = existing ? *existing : nullptr;
+	if (!mesh_instance) {
+		mesh_instance = memnew(MeshInstance3D);
+		mesh_instance->set_name(vformat("PreviewCell_%d_%d", p_cell.x, p_cell.y));
+		mesh_instance->set_position(Vector3(real_t(p_cell.x) * cell_size, 0, real_t(p_cell.y) * cell_size));
+		add_child(mesh_instance, false, INTERNAL_MODE_BACK);
+		preview_cells.insert(p_cell, mesh_instance);
+	}
+	mesh_instance->set_mesh(_make_tile_mesh(p_cell));
+}
+
+void CrimsonTerrain::set_cell_preview_visible(Vector2i p_cell, bool p_visible) {
+	if (MeshInstance3D *const *cell = preview_cells.getptr(p_cell)) {
+		(*cell)->set_visible(p_visible);
+	}
+}
+
+bool CrimsonTerrain::is_cell_preview_visible(Vector2i p_cell) const {
+	MeshInstance3D *const *cell = preview_cells.getptr(p_cell);
+	return cell && (*cell)->is_visible_in_tree();
+}
+
+bool CrimsonTerrain::raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const {
+	const Transform3D inverse = get_global_transform().affine_inverse();
+	const Vector3 origin = inverse.xform(p_global_from);
+	const Vector3 direction = inverse.basis.xform(p_global_dir).normalized();
+	if (direction.is_zero_approx()) {
+		return false;
+	}
+
+	real_t best_distance = real_t(Math::INF);
+	bool found = false;
+	for (const KeyValue<Vector2i, MeshInstance3D *> &entry : preview_cells) {
+		MeshInstance3D *cell = entry.value;
+		if (!cell->is_visible_in_tree()) {
+			continue;
+		}
+		const Ref<Mesh> mesh = cell->get_mesh();
+		const Vector3 from = origin - cell->get_position();
+		if (mesh.is_null() || !mesh->get_aabb().grow(0.01).intersects_ray(from, direction)) {
+			continue;
+		}
+		const Ref<TriangleMesh> triangles = mesh->generate_triangle_mesh();
+		Vector3 hit;
+		Vector3 normal;
+		if (triangles.is_valid() && triangles->intersect_ray(from, direction, hit, normal)) {
+			const real_t distance = from.distance_squared_to(hit);
+			if (distance < best_distance) {
+				best_distance = distance;
+				r_global_hit = to_global(hit + cell->get_position());
+				found = true;
+			}
+		}
+	}
+	return found;
+}

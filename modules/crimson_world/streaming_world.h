@@ -39,6 +39,7 @@
 #include "scene/3d/node_3d.h"
 
 class BoxMesh;
+class CrimsonTerrain;
 class Mesh;
 class MeshInstance3D;
 class StandardMaterial3D;
@@ -101,6 +102,10 @@ class StreamingWorld : public Node3D {
 	void _update_grid();
 	void _index_terrain_cells();
 	void _refresh_authored_cells();
+	CrimsonTerrain *_get_heightfield_terrain() const;
+	bool _has_heightfield_terrain_cell(Vector2i p_cell) const;
+	void _set_heightfield_preview_visible(const Rect2i &p_region, bool p_visible);
+	Node3D *_load_heightfield_terrain_cell(Vector2i p_cell);
 	Node *_get_terrain_cell(Vector2i p_cell) const;
 	Node3D *_instantiate_terrain_cell(Vector2i p_cell);
 	Ref<Mesh> _get_test_terrain_mesh(Vector2i p_cell) const;
@@ -110,7 +115,7 @@ class StreamingWorld : public Node3D {
 	void _notify_world_layout_changed();
 	Node3D *_get_streaming_source() const;
 	void _apply_playtest_spawn();
-	void _place_playtest_spawn_on_terrain();
+	void _place_runtime_spawn_on_terrain();
 	void _update_runtime();
 	void _rebuild_desired();
 	bool _retire_tiles();

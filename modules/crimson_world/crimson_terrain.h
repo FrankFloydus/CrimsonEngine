@@ -1,0 +1,91 @@
+/**************************************************************************/
+/*  crimson_terrain.h                                                    */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
+#pragma once
+
+#include "core/templates/hash_map.h"
+#include "core/templates/hash_set.h"
+#include "scene/3d/node_3d.h"
+
+class ArrayMesh;
+class MeshInstance3D;
+class StandardMaterial3D;
+
+class CrimsonTerrain : public Node3D {
+	GDCLASS(CrimsonTerrain, Node3D);
+
+	static constexpr int SEGMENTS_PER_CELL = 64;
+	static constexpr int MAX_CELLS_PER_AXIS = 16;
+
+	Vector2i cell_count;
+	int cell_size = 125;
+	String storage_path = "res://world/terrain";
+	PackedFloat32Array heights;
+	HashSet<Vector2i> dirty_cells;
+
+	HashMap<Vector2i, MeshInstance3D *> preview_cells;
+	mutable Ref<StandardMaterial3D> preview_material;
+
+	int _sample_width() const;
+	int _sample_depth() const;
+	void _set_cell_count(Vector2i p_cell_count);
+	void _set_cell_size(int p_cell_size);
+	bool _has_height_data() const;
+	bool _is_valid_cell(Vector2i p_cell) const;
+	void _load_heightfield();
+	void _mark_saved();
+	void _update_changed_samples(Vector2i p_first, Vector2i p_last);
+	void _update_cell_preview(Vector2i p_cell);
+	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell) const;
+
+protected:
+	static void _bind_methods();
+	void _notification(int p_what);
+
+public:
+	bool create_flat(Vector2i p_cell_count, int p_cell_size);
+	Vector2i get_cell_count() const { return cell_count; }
+	int get_cell_size() const { return cell_size; }
+	bool has_terrain() const;
+	bool has_unsaved_changes() const { return !dirty_cells.is_empty(); }
+
+	PackedFloat32Array get_heights() const { return heights; }
+	void set_heights(const PackedFloat32Array &p_heights);
+	void apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount);
+	bool raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const;
+
+	void set_storage_path(const String &p_path) { storage_path = p_path; }
+	String get_storage_path() const { return storage_path; }
+	String get_cell_scene_path(Vector2i p_cell) const;
+	Error save_terrain();
+
+	void set_cell_preview_visible(Vector2i p_cell, bool p_visible);
+	bool is_cell_preview_visible(Vector2i p_cell) const;
+};

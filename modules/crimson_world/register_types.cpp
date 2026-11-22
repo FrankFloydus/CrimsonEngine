@@ -30,10 +30,12 @@
 
 #include "register_types.h"
 
+#include "crimson_terrain.h"
 #include "player_character.h"
 #include "streaming_world.h"
 
 #ifdef TOOLS_ENABLED
+#include "crimson_terrain_editor.h"
 #include "streaming_world_editor.h"
 #endif
 
@@ -41,12 +43,14 @@
 
 void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(CrimsonTerrain);
 		GDREGISTER_CLASS(StreamingWorldCell);
 		GDREGISTER_CLASS(StreamingWorld);
 		GDREGISTER_CLASS(PlayerCharacter);
 	}
 #ifdef TOOLS_ENABLED
 	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		EditorPlugins::add_by_type<CrimsonTerrainEditorPlugin>();
 		EditorPlugins::add_by_type<StreamingWorldEditorPlugin>();
 	}
 #endif
