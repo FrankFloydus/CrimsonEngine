@@ -32,6 +32,7 @@
 
 #include "streaming_world_cheats.h"
 #include "streaming_world_debug.h"
+#include "streaming_world_terrain_lod.h"
 
 #include "core/math/rect2i.h"
 #include "core/templates/hash_map.h"
@@ -85,6 +86,8 @@ class StreamingWorld : public Node3D {
 	Ref<StandardMaterial3D> terrain_material;
 	StreamingWorldDebug debug;
 	StreamingWorldCheats cheats;
+	StreamingWorldTerrainLOD distant_terrain;
+	Vector<ObjectID> distant_scenes;
 
 	Vector2i last_cell;
 	Vector2i origin_cell;
@@ -126,6 +129,9 @@ class StreamingWorld : public Node3D {
 	void _apply_playtest_spawn();
 	void _place_runtime_spawn_on_terrain();
 	void _update_runtime();
+	void _setup_distant_terrain();
+	void _index_distant_scenes();
+	void _update_distant_scenes();
 	void _rebuild_desired();
 	bool _retire_tiles();
 	bool _attach_tiles();

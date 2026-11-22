@@ -43,7 +43,6 @@ class StandardMaterial3D;
 class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
 
-	static constexpr int SEGMENTS_PER_CELL = 64;
 	static constexpr int MAX_INITIAL_CELLS_PER_AXIS = 16;
 	static constexpr int MAX_CELLS_PER_AXIS = 48;
 	static constexpr int MAX_CELL_PREVIEWS = 256;
@@ -90,12 +89,17 @@ class CrimsonTerrain : public Node3D {
 	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
 	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
 	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell, bool p_editor_preview = false) const;
+	Error _save_distant_heightfield(const String &p_path) const;
+	Error _save_terrain(bool p_distant_only);
 
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
 
 public:
+	static constexpr int SEGMENTS_PER_CELL = 64;
+	static constexpr int DISTANT_SEGMENTS_PER_CELL = 8;
+
 	bool create_flat(Vector2i p_cell_count, int p_cell_size);
 	bool can_extend_to_region(const Rect2i &p_region) const;
 	Error extend_to_region(const Rect2i &p_region);
@@ -115,7 +119,9 @@ public:
 	void set_storage_path(const String &p_path) { storage_path = p_path; }
 	String get_storage_path() const { return storage_path; }
 	String get_cell_scene_path(Vector2i p_cell) const;
+	String get_distant_heightfield_path() const;
 	Error save_terrain();
+	Error bake_distant_terrain();
 
 	void set_cell_preview_visible(Vector2i p_cell, bool p_visible);
 	bool is_cell_preview_visible(Vector2i p_cell) const;

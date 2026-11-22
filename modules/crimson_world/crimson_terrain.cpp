@@ -62,7 +62,9 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_storage_path", "path"), &CrimsonTerrain::set_storage_path);
 	ClassDB::bind_method(D_METHOD("get_storage_path"), &CrimsonTerrain::get_storage_path);
 	ClassDB::bind_method(D_METHOD("get_cell_scene_path", "cell"), &CrimsonTerrain::get_cell_scene_path);
+	ClassDB::bind_method(D_METHOD("get_distant_heightfield_path"), &CrimsonTerrain::get_distant_heightfield_path);
 	ClassDB::bind_method(D_METHOD("save_terrain"), &CrimsonTerrain::save_terrain);
+	ClassDB::bind_method(D_METHOD("bake_distant_terrain"), &CrimsonTerrain::bake_distant_terrain);
 	ClassDB::bind_method(D_METHOD("set_cell_preview_visible", "cell", "visible"), &CrimsonTerrain::set_cell_preview_visible);
 	ClassDB::bind_method(D_METHOD("is_cell_preview_visible", "cell"), &CrimsonTerrain::is_cell_preview_visible);
 	ClassDB::bind_method(D_METHOD("set_show_terrain_overview", "enabled"), &CrimsonTerrain::set_show_terrain_overview);
@@ -101,7 +103,7 @@ void CrimsonTerrain::_notification(int p_what) {
 		}
 	}
 #ifdef TOOLS_ENABLED
-	if (p_what == NOTIFICATION_EDITOR_PRE_SAVE && has_unsaved_changes()) {
+	if (p_what == NOTIFICATION_EDITOR_PRE_SAVE && _has_height_data()) {
 		const Error error = save_terrain();
 		if (error != OK) {
 			ERR_PRINT(vformat("Could not save terrain to %s (error %d).", storage_path, error));
@@ -328,6 +330,10 @@ String CrimsonTerrain::get_cell_scene_path(Vector2i p_cell) const {
 		return String();
 	}
 	return storage_path.path_join(vformat("cell_%d_%d.scn", p_cell.x, p_cell.y));
+}
+
+String CrimsonTerrain::get_distant_heightfield_path() const {
+	return storage_path.path_join("heightfield_lod.res");
 }
 
 void CrimsonTerrain::_load_heightfield() {

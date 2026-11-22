@@ -32,6 +32,7 @@
 
 #include "crimson_terrain.h"
 #include "player_character.h"
+#include "streaming_world_landmark.h"
 
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
@@ -156,7 +157,10 @@ void StreamingWorld::_notification(int p_what) {
 				set_physics_process(true);
 				set_process_input(graphical);
 				_apply_playtest_spawn();
+				_setup_distant_terrain();
+				_index_distant_scenes();
 				_update_runtime();
+				_update_distant_scenes();
 				_place_runtime_spawn_on_terrain();
 			}
 		} break;
@@ -177,6 +181,8 @@ void StreamingWorld::_notification(int p_what) {
 #endif
 			set_physics_process(false);
 			set_process_input(false);
+			distant_terrain.clear();
+			distant_scenes.clear();
 			cheats.close();
 		} break;
 	}
@@ -489,6 +495,8 @@ void StreamingWorld::_notify_world_layout_changed() {
 			_refresh_editor_tiles();
 		} else {
 			_clear_tiles(live_cells);
+			_setup_distant_terrain();
+			_update_distant_scenes();
 		}
 	}
 	update_configuration_warnings();
@@ -815,6 +823,40 @@ void StreamingWorld::_place_runtime_spawn_on_terrain() {
 	}
 }
 
+void StreamingWorld::_setup_distant_terrain() {
+	distant_terrain.clear();
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
+	if (!terrain || !terrain->has_terrain() || terrain->get_cell_size() != cell_size) {
+		return;
+	}
+	const Vector2i cells = terrain->get_cell_count();
+	const Vector2i full_cells = world_size / cell_size;
+	if (cells.x > full_cells.x || cells.y > full_cells.y) {
+		return;
+	}
+	distant_terrain.setup(this, terrain->get_distant_heightfield_path(), cells, cell_size, origin_cell);
+}
+
+void StreamingWorld::_index_distant_scenes() {
+	distant_scenes.clear();
+	for (int i = 0; i < get_child_count(); ++i) {
+		if (StreamingWorldDistantScene *scene = Object::cast_to<StreamingWorldDistantScene>(get_child(i))) {
+			distant_scenes.push_back(scene->get_instance_id());
+		}
+	}
+}
+
+void StreamingWorld::_update_distant_scenes() {
+	const Vector3 origin_offset = _tile_position(origin_cell, Vector2i());
+	for (const ObjectID &id : distant_scenes) {
+		if (StreamingWorldDistantScene *scene = ObjectDB::get_instance<StreamingWorldDistantScene>(id)) {
+			const Vector3 pos = scene->get_authored_position();
+			const Vector2i cell(int(Math::floor(pos.x / cell_size)), int(Math::floor(pos.z / cell_size)));
+			scene->apply_streaming_state(origin_offset, live_cells.has(cell));
+		}
+	}
+}
+
 void StreamingWorld::_update_runtime() {
 	Node3D *source = _get_streaming_source();
 	if (source) {
@@ -824,6 +866,7 @@ void StreamingWorld::_update_runtime() {
 		const Vector2i cell = _source_cell();
 		if (cell != last_cell || desired_dirty) {
 			last_cell = cell;
+			distant_terrain.set_center(cell);
 			_rebuild_desired();
 		}
 
@@ -836,9 +879,12 @@ void StreamingWorld::_update_runtime() {
 			tiles_pending = changed;
 		}
 		if (shifted || changed) {
+			_update_distant_scenes();
 			get_tree()->flush_transform_notifications();
 		}
 	}
+	// Distant coverage is removed only after detailed geometry is ready to render.
+	distant_terrain.update();
 
 	if (graphical) {
 		const PlayerCharacter *player = Object::cast_to<PlayerCharacter>(source);
@@ -885,7 +931,8 @@ bool StreamingWorld::_attach_tiles() {
 		}
 		Node3D *tile;
 		const CrimsonTerrain *terrain = get_heightfield_terrain();
-		if (_has_heightfield_terrain_cell(best) && FileAccess::exists(terrain->get_cell_scene_path(best))) {
+		const bool heightfield_cell = _has_heightfield_terrain_cell(best) && FileAccess::exists(terrain->get_cell_scene_path(best));
+		if (heightfield_cell) {
 			tile = _load_heightfield_terrain_cell(best);
 		} else if (terrain_scene_cells.has(best)) {
 			tile = _instantiate_terrain_cell(best);
@@ -899,6 +946,9 @@ bool StreamingWorld::_attach_tiles() {
 		}
 		cell_container->add_child(tile);
 		live_cells.insert(best, tile);
+		if (heightfield_cell) {
+			distant_terrain.set_detailed(best, true);
+		}
 		loads++;
 		changed = true;
 	}
@@ -920,6 +970,7 @@ bool StreamingWorld::_retire_tiles() {
 	}
 	for (const Vector2i &cell : removed) {
 		live_cells.erase(cell);
+		distant_terrain.set_detailed(cell, false);
 	}
 	return !removed.is_empty();
 }
@@ -931,6 +982,7 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 	const Vector2i new_origin = _source_cell();
 	const Vector3 shift = _tile_position(new_origin, origin_cell);
 	origin_cell = new_origin;
+	distant_terrain.set_origin(origin_cell);
 	for (const KeyValue<Vector2i, Node3D *> &entry : live_cells) {
 		entry.value->set_position(entry.value->get_position() - shift);
 		entry.value->reset_physics_interpolation();
@@ -970,6 +1022,7 @@ Dictionary StreamingWorld::get_diagnostics() const {
 	diagnostics["authored_cells"] = authored_cells.size();
 	diagnostics["loads"] = loads;
 	diagnostics["unloads"] = unloads;
+	diagnostics.merge(distant_terrain.get_diagnostics());
 	return diagnostics;
 }
 

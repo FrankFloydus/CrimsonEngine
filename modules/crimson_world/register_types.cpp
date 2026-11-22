@@ -33,6 +33,7 @@
 #include "crimson_terrain.h"
 #include "player_character.h"
 #include "streaming_world.h"
+#include "streaming_world_landmark.h"
 
 #ifdef TOOLS_ENABLED
 #include "crimson_terrain_editor.h"
@@ -45,6 +46,9 @@ void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(CrimsonTerrain);
 		GDREGISTER_CLASS(StreamingWorldCell);
+		GDREGISTER_ABSTRACT_CLASS(StreamingWorldDistantScene);
+		GDREGISTER_CLASS(StreamingWorldLandmark);
+		GDREGISTER_CLASS(StreamingWorldVegetation);
 		GDREGISTER_CLASS(StreamingWorld);
 		GDREGISTER_CLASS(PlayerCharacter);
 	}
