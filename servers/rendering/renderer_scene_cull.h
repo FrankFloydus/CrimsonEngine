@@ -1272,6 +1272,7 @@ public:
 
 	// Depth Fog
 	PASS4(environment_set_fog_depth, RID, float, float, float)
+	PASS4(environment_set_fog_height_integrated, RID, bool, float, float)
 	PASS1RC(float, environment_get_fog_depth_curve, RID)
 	PASS1RC(float, environment_get_fog_depth_begin, RID)
 	PASS1RC(float, environment_get_fog_depth_end, RID)

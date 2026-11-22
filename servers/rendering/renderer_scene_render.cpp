@@ -320,6 +320,14 @@ void RendererSceneRender::environment_set_fog_depth(RID p_env, float p_curve, fl
 	environment_storage.environment_set_fog_depth(p_env, p_curve, p_begin, p_end);
 }
 
+void RendererSceneRender::environment_set_fog_height_integrated(RID p_env, bool p_enabled, float p_falloff, float p_start_distance) {
+	environment_storage.environment_set_fog_height_integrated(p_env, p_enabled, p_falloff, p_start_distance);
+}
+
+Vector2 RendererSceneRender::environment_get_fog_height_integration(RID p_env) const {
+	return environment_storage.environment_get_fog_height_integration(p_env);
+}
+
 float RendererSceneRender::environment_get_fog_depth_curve(RID p_env) const {
 	return environment_storage.environment_get_fog_depth_curve(p_env);
 }

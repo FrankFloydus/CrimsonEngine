@@ -99,6 +99,8 @@ private:
 		float fog_sky_affect = 1.0;
 		float fog_height = 0.0;
 		float fog_height_density = 0.0; //can be negative to invert effect
+		bool fog_height_integrated = false;
+		Vector2 fog_height_integration;
 		float fog_aerial_perspective = 0.0;
 
 		// Depth Fog
@@ -248,6 +250,8 @@ public:
 
 	// Depth Fog
 	void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end);
+	void environment_set_fog_height_integrated(RID p_env, bool p_enabled, float p_falloff, float p_start_distance);
+	Vector2 environment_get_fog_height_integration(RID p_env) const;
 	float environment_get_fog_depth_curve(RID p_env) const;
 	float environment_get_fog_depth_begin(RID p_env) const;
 	float environment_get_fog_depth_end(RID p_env) const;
