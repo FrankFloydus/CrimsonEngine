@@ -35,6 +35,7 @@
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
 #include "core/io/json.h"
+#include "core/math/triangle_mesh.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "scene/3d/label_3d.h"
@@ -44,6 +45,7 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/resources/3d/box_shape_3d.h"
+#include "scene/resources/3d/concave_polygon_shape_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
@@ -73,6 +75,8 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_cell_count"), &StreamingWorld::get_cell_count);
 	ClassDB::bind_method(D_METHOD("set_test_cells", "cells"), &StreamingWorld::set_test_cells);
 	ClassDB::bind_method(D_METHOD("get_test_cells"), &StreamingWorld::get_test_cells);
+	ClassDB::bind_method(D_METHOD("set_test_terrain_meshes", "meshes"), &StreamingWorld::set_test_terrain_meshes);
+	ClassDB::bind_method(D_METHOD("get_test_terrain_meshes"), &StreamingWorld::get_test_terrain_meshes);
 	ClassDB::bind_method(D_METHOD("has_test_cell", "cell"), &StreamingWorld::has_test_cell);
 	ClassDB::bind_method(D_METHOD("get_test_cells_with_region", "region"), &StreamingWorld::get_test_cells_with_region);
 	ClassDB::bind_method(D_METHOD("is_editor_cell_loaded", "cell"), &StreamingWorld::is_editor_cell_loaded);
@@ -87,6 +91,7 @@ void StreamingWorld::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_cell_grid"), "set_show_cell_grid", "get_show_cell_grid");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "streaming_source", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node3D"), "set_streaming_source", "get_streaming_source");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT64_ARRAY, "test_cells", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_cells", "get_test_cells");
+	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "test_terrain_meshes", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_terrain_meshes", "get_test_terrain_meshes");
 
 	ADD_SIGNAL(MethodInfo("world_cells_changed"));
 }
@@ -267,6 +272,11 @@ void StreamingWorld::unload_editor_region(const Rect2i &p_region) {
 	emit_signal(SNAME("world_cells_changed"));
 }
 
+void StreamingWorld::set_test_terrain_meshes(const Dictionary &p_meshes) {
+	test_terrain_meshes = p_meshes.duplicate();
+	_notify_world_layout_changed();
+}
+
 void StreamingWorld::_notify_world_layout_changed() {
 	desired_dirty = true;
 	if (active) {
@@ -278,6 +288,7 @@ void StreamingWorld::_notify_world_layout_changed() {
 			_clear_tiles(live_cells);
 		}
 	}
+	update_configuration_warnings();
 	emit_signal(SNAME("world_cells_changed"));
 }
 
@@ -291,6 +302,10 @@ void StreamingWorld::_setup_materials() {
 	}
 	marker_material.instantiate();
 	marker_material->set_albedo(Color(0.9, 0.58, 0.21));
+	terrain_material.instantiate();
+	terrain_material->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+	terrain_material->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
+	terrain_material->set_roughness(1.0);
 }
 
 void StreamingWorld::_update_grid() {
@@ -336,6 +351,7 @@ void StreamingWorld::_update_grid() {
 	material.instantiate();
 	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	material->set_albedo(Color(0.32, 0.76, 0.85));
+	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty());
 	lines->surface_set_material(0, material);
 	grid->set_mesh(lines);
 }
@@ -348,6 +364,20 @@ Vector3 StreamingWorld::_tile_position(Vector2i p_cell, Vector2i p_origin) const
 	return Vector3(double(p_cell.x - p_origin.x) * cell_size, 0, double(p_cell.y - p_origin.y) * cell_size);
 }
 
+Ref<Mesh> StreamingWorld::_get_test_terrain_mesh(Vector2i p_cell) const {
+	const Ref<Mesh> mesh = test_terrain_meshes.get(p_cell, Variant());
+	if (mesh.is_null()) {
+		return {};
+	}
+	const AABB bounds = mesh->get_aabb();
+	const Vector2 extent = _cell_extent(p_cell);
+	if (!Vector2(bounds.position.x, bounds.position.z).is_zero_approx() ||
+			!Vector2(bounds.size.x, bounds.size.z).is_equal_approx(extent)) {
+		return {};
+	}
+	return mesh;
+}
+
 Node3D *StreamingWorld::_make_test_tile(Vector2i p_cell, bool p_collision) {
 	const Vector2 extent = _cell_extent(p_cell);
 	const Vector3 center(extent.x * 0.5, -TILE_THICKNESS / 2, extent.y * 0.5);
@@ -355,6 +385,25 @@ Node3D *StreamingWorld::_make_test_tile(Vector2i p_cell, bool p_collision) {
 	tile->set_name(vformat("Cell_%d_%d", p_cell.x, p_cell.y));
 
 	MeshInstance3D *surface = memnew(MeshInstance3D);
+	const Ref<Mesh> terrain = _get_test_terrain_mesh(p_cell);
+	if (terrain.is_valid()) {
+		surface->set_name("Terrain");
+		surface->set_mesh(terrain);
+		surface->set_material_override(terrain_material);
+		tile->add_child(surface);
+		if (p_collision) {
+			Ref<ConcavePolygonShape3D> shape = terrain->create_trimesh_shape();
+			if (shape.is_valid()) {
+				CollisionShape3D *collider = memnew(CollisionShape3D);
+				collider->set_shape(shape);
+				StaticBody3D *body = memnew(StaticBody3D);
+				body->add_child(collider);
+				tile->add_child(body);
+			}
+		}
+		return tile;
+	}
+
 	surface->set_mesh(unit_box);
 	surface->set_material_override(floor_materials[(p_cell.x + p_cell.y) % 2]);
 	surface->set_position(center);
@@ -459,7 +508,18 @@ void StreamingWorld::_apply_playtest_spawn() {
 	playtest_spawn_cell = Vector2i(int(x), int(z));
 	origin_cell = playtest_spawn_cell;
 	const Vector2 extent = _cell_extent(playtest_spawn_cell);
-	source->set_global_position(to_global(Vector3(extent.x * 0.5, 0.6, extent.y * 0.5)));
+	Vector3 spawn(extent.x * 0.5, 0.6, extent.y * 0.5);
+	const Ref<Mesh> terrain = _get_test_terrain_mesh(playtest_spawn_cell);
+	if (terrain.is_valid()) {
+		const Ref<TriangleMesh> triangles = terrain->generate_triangle_mesh();
+		const Vector3 ray_start(spawn.x, terrain->get_aabb().get_end().y + 1.0, spawn.z);
+		Vector3 hit;
+		Vector3 normal;
+		if (triangles.is_valid() && triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
+			spawn.y += hit.y;
+		}
+	}
+	source->set_global_position(to_global(spawn));
 	source->reset_physics_interpolation();
 }
 
@@ -613,6 +673,16 @@ PackedStringArray StreamingWorld::get_configuration_warnings() const {
 	PackedStringArray warnings = Node3D::get_configuration_warnings();
 	if (streaming_source.is_empty() || !Object::cast_to<Node3D>(get_node_or_null(streaming_source))) {
 		warnings.push_back(TTR("Assign a Node3D, such as PlayerCharacter, as the streaming source."));
+	}
+	for (const KeyValue<Variant, Variant> &entry : test_terrain_meshes) {
+		if (entry.key.get_type() != Variant::VECTOR2I) {
+			continue;
+		}
+		const Vector2i cell = entry.key;
+		if (_in_bounds(cell) && _get_test_terrain_mesh(cell).is_null()) {
+			warnings.push_back(TTR("A test terrain mesh does not match its cell dimensions."));
+			break;
+		}
 	}
 	return warnings;
 }

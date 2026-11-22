@@ -39,6 +39,7 @@
 #include "scene/3d/node_3d.h"
 
 class BoxMesh;
+class Mesh;
 class MeshInstance3D;
 class StandardMaterial3D;
 
@@ -51,6 +52,7 @@ class StreamingWorld : public Node3D {
 	bool show_cell_grid = true;
 	NodePath streaming_source;
 	PackedInt64Array test_cells;
+	Dictionary test_terrain_meshes;
 
 	HashSet<Vector2i> authored_cells;
 	HashSet<Vector2i> editor_requested;
@@ -63,6 +65,7 @@ class StreamingWorld : public Node3D {
 	Ref<BoxMesh> unit_box;
 	Ref<StandardMaterial3D> floor_materials[2];
 	Ref<StandardMaterial3D> marker_material;
+	Ref<StandardMaterial3D> terrain_material;
 	StreamingWorldDebug debug;
 	StreamingWorldCheats cheats;
 
@@ -87,6 +90,7 @@ class StreamingWorld : public Node3D {
 	Vector3 _tile_position(Vector2i p_cell, Vector2i p_origin) const;
 	void _setup_materials();
 	void _update_grid();
+	Ref<Mesh> _get_test_terrain_mesh(Vector2i p_cell) const;
 	Node3D *_make_test_tile(Vector2i p_cell, bool p_collision);
 	void _clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles);
 	void _refresh_editor_tiles();
@@ -124,6 +128,8 @@ public:
 	bool has_test_cell(Vector2i p_cell) const;
 	PackedInt64Array get_test_cells() const { return test_cells; }
 	void set_test_cells(const PackedInt64Array &p_cells);
+	void set_test_terrain_meshes(const Dictionary &p_meshes);
+	Dictionary get_test_terrain_meshes() const { return test_terrain_meshes; }
 
 	PackedInt64Array get_test_cells_with_region(const Rect2i &p_region) const;
 	bool is_editor_cell_loaded(Vector2i p_cell) const;
