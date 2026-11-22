@@ -41,6 +41,7 @@ class PlayerCharacter : public CharacterBody3D {
 	real_t stair_smoothing_time = 0.1;
 	bool capture_pointer_on_start = true;
 	bool owns_mouse_capture = false;
+	bool playtest_input_blocked = false;
 	bool jump_requested = false;
 	bool crouch_requested = false;
 	bool crouched = false;
@@ -71,6 +72,7 @@ public:
 	real_t get_move_speed() const { return move_speed; }
 	void set_playtest_speed_scale(real_t p_value) { playtest_speed_scale = CLAMP(p_value, real_t(0.25), real_t(16)); }
 	real_t get_playtest_speed_scale() const { return playtest_speed_scale; }
+	void set_playtest_input_blocked(bool p_blocked);
 	void set_slow_walk_scale(real_t p_value) { slow_walk_scale = CLAMP(p_value, real_t(0), real_t(1)); }
 	real_t get_slow_walk_scale() const { return slow_walk_scale; }
 	void set_acceleration(real_t p_value) { mover.acceleration = CLAMP(p_value, real_t(0), real_t(1000)); }

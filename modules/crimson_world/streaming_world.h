@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "streaming_world_cheats.h"
 #include "streaming_world_debug.h"
 
 #include "core/math/rect2i.h"
@@ -63,6 +64,7 @@ class StreamingWorld : public Node3D {
 	Ref<StandardMaterial3D> floor_materials[2];
 	Ref<StandardMaterial3D> marker_material;
 	StreamingWorldDebug debug;
+	StreamingWorldCheats cheats;
 
 	Vector2i last_cell;
 	Vector2i origin_cell;
@@ -100,7 +102,7 @@ class StreamingWorld : public Node3D {
 protected:
 	static void _bind_methods();
 	void _notification(int p_what);
-	void unhandled_key_input(const Ref<InputEvent> &p_event) override;
+	void input(const Ref<InputEvent> &p_event) override;
 
 public:
 	void set_world_size(Vector2i p_size);

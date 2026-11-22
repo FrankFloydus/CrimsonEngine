@@ -113,10 +113,11 @@ void StreamingWorld::_notification(int p_what) {
 				graphical = DisplayServer::get_singleton()->get_name() != "headless";
 				if (graphical) {
 					debug.setup(this);
+					cheats.setup(this);
 				}
 				set_physics_process_priority(-100);
 				set_physics_process(true);
-				set_process_unhandled_key_input(graphical);
+				set_process_input(graphical);
 				_apply_playtest_spawn();
 				_update_runtime();
 			}
@@ -129,7 +130,8 @@ void StreamingWorld::_notification(int p_what) {
 		case NOTIFICATION_EXIT_TREE: {
 			active = false;
 			set_physics_process(false);
-			set_process_unhandled_key_input(false);
+			set_process_input(false);
+			cheats.close();
 		} break;
 	}
 }
@@ -575,27 +577,21 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 	return true;
 }
 
-void StreamingWorld::unhandled_key_input(const Ref<InputEvent> &p_event) {
+void StreamingWorld::input(const Ref<InputEvent> &p_event) {
 	const Ref<InputEventKey> key = p_event;
 	if (key.is_null() || !key->is_pressed() || key->is_echo()) {
 		return;
 	}
 	const Key code = key->get_physical_keycode();
 	const Key symbol = key->get_keycode();
-	if (code == Key::F3 || symbol == Key::F3) {
+	if (code == Key::F1 || symbol == Key::F1) {
+		cheats.toggle(Object::cast_to<PlayerCharacter>(_get_streaming_source()));
+	} else if (code == Key::F3 || symbol == Key::F3) {
 		debug.toggle();
-		get_viewport()->set_input_as_handled();
+	} else {
 		return;
 	}
-
-	const bool slower = code == Key::MINUS || code == Key::KP_SUBTRACT || symbol == Key::MINUS || symbol == Key::KP_SUBTRACT;
-	const bool faster = code == Key::EQUAL || code == Key::KP_ADD || symbol == Key::PLUS || symbol == Key::EQUAL || symbol == Key::KP_ADD;
-	if (slower || faster) {
-		if (PlayerCharacter *player = Object::cast_to<PlayerCharacter>(_get_streaming_source())) {
-			player->set_playtest_speed_scale(player->get_playtest_speed_scale() * (slower ? real_t(0.5) : real_t(2)));
-			get_viewport()->set_input_as_handled();
-		}
-	}
+	get_viewport()->set_input_as_handled();
 }
 
 Dictionary StreamingWorld::get_diagnostics() const {

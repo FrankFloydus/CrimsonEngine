@@ -16,7 +16,7 @@ class PanelContainer;
 class StreamingWorldDebug {
 	class MapSurface;
 
-	static constexpr int MAP_CELLS_PER_AXIS = 16;
+	static constexpr int MAP_CELLS_PER_AXIS = 10;
 
 	enum class CellState : uint8_t {
 		EMPTY,

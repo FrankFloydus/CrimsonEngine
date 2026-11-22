@@ -185,7 +185,19 @@ void PlayerCharacter::_change_mouse_capture(bool p_capture) {
 	}
 }
 
+void PlayerCharacter::set_playtest_input_blocked(bool p_blocked) {
+	playtest_input_blocked = p_blocked;
+	if (p_blocked) {
+		jump_requested = false;
+		crouch_requested = false;
+		set_velocity(Vector3(0, get_velocity().y, 0));
+	}
+}
+
 void PlayerCharacter::unhandled_input(const Ref<InputEvent> &p_event) {
+	if (playtest_input_blocked) {
+		return;
+	}
 	const Camera3D *camera = Object::cast_to<Camera3D>(ObjectDB::get_instance(camera_id));
 	if (camera == nullptr || !camera->is_current()) {
 		return;
@@ -356,7 +368,7 @@ void PlayerCharacter::_physics_tick(real_t p_delta) {
 
 	Vector3 target;
 	const Input *input = Input::get_singleton();
-	if (camera->is_current() && input->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_CAPTURED) {
+	if (!playtest_input_blocked && camera->is_current() && input->get_mouse_mode() == Input::MouseMode::MOUSE_MODE_CAPTURED) {
 		const Vector3 direction(
 				int(input->is_physical_key_pressed(Key::D)) - int(input->is_physical_key_pressed(Key::A)),
 				0,
