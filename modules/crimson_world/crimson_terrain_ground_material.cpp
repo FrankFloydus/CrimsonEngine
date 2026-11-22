@@ -48,6 +48,8 @@ uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 soil_color_gain = vec3(0.15, 0.18, 0.15);
 
+const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
+
 float ground_hash(vec2 point) {
 	vec3 value = fract(vec3(point.x, point.y, point.x) * vec3(0.1031, 0.1030, 0.0973));
 	value += dot(value, value.yzx + 33.33);
@@ -76,7 +78,18 @@ void fragment() {
 	vec2 warp = vec2(ground_noise(UV * 0.2 + vec2(13.7, 2.1)), ground_noise(UV * 0.2 + vec2(43.9, 25.3))) - 0.5;
 	vec2 soil_uv = UV * 0.4 + warp * 1.15;
 	vec3 soil = texture(soil_albedo, soil_uv).rgb;
-	float luminance = dot(soil, vec3(0.2126, 0.7152, 0.0722));
+
+	// Remove broad lighting baked into the scan while preserving local contrast.
+	// At distance, use a footprint at least as wide as the visible texture sample.
+	vec2 albedo_size = vec2(textureSize(soil_albedo, 0));
+	float albedo_footprint = max(length(dFdx(soil_uv) * albedo_size), length(dFdy(soil_uv) * albedo_size));
+	float mean_level = floor(log2(max(albedo_size.x, albedo_size.y)));
+	float local_level = max(mean_level - 4.85, log2(max(albedo_footprint, 1.0)));
+	float mean_light = dot(textureLod(soil_albedo, vec2(0.5), mean_level).rgb, LUMINANCE);
+	float local_light = dot(textureLod(soil_albedo, soil_uv, local_level).rgb, LUMINANCE);
+	soil *= clamp(mean_light / max(local_light, 0.0001), 0.35, 2.8);
+
+	float luminance = dot(soil, LUMINANCE);
 	vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
 	ALBEDO = mix(vec3(luminance), soil, 0.25) * gain;
 	ROUGHNESS = 0.92;
@@ -116,4 +129,19 @@ Ref<ShaderMaterial> create_crimson_terrain_ground_material() {
 	material->set_shader_parameter(SNAME("soil_albedo"), load_ground_texture(crimson_ground_albedo_png, sizeof(crimson_ground_albedo_png), false));
 	material->set_shader_parameter(SNAME("soil_normal"), load_ground_texture(crimson_ground_normal_png, sizeof(crimson_ground_normal_png), true));
 	return material;
+}
+
+void update_crimson_terrain_ground_shader(const Ref<ShaderMaterial> &p_material) {
+	if (p_material.is_null() || p_material->get_name() != "Crimson Ground") {
+		return;
+	}
+	const Ref<Shader> shader = p_material->get_shader();
+	if (shader.is_null()) {
+		return;
+	}
+	const String code = shader->get_code();
+	if (code != GROUND_SHADER && code.contains("uniform vec3 soil_color_gain")) {
+		// A baked stock material keeps its textures and settings when its shader is updated.
+		shader->set_code(GROUND_SHADER);
+	}
 }

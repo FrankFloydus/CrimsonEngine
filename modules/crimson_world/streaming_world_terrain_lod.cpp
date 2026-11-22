@@ -103,6 +103,7 @@ bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path,
 	const String ground_path = p_lod_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE);
 	if (FileAccess::exists(ground_path)) {
 		material = ResourceLoader::load(ground_path, "ShaderMaterial");
+		update_crimson_terrain_ground_shader(material);
 	}
 	if (material.is_null()) {
 		material = create_crimson_terrain_ground_material();

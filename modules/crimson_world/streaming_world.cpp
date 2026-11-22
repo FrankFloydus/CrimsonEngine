@@ -31,6 +31,7 @@
 #include "streaming_world.h"
 
 #include "crimson_terrain.h"
+#include "crimson_terrain_ground_material.h"
 #include "player_character.h"
 #include "streaming_world_landmark.h"
 
@@ -345,6 +346,11 @@ Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
 	if (!tile) {
 		memdelete(root);
 		ERR_FAIL_V_MSG(nullptr, "A terrain cell requires a Node3D root.");
+	}
+	const MeshInstance3D *surface = Object::cast_to<MeshInstance3D>(tile->get_node_or_null(NodePath("Terrain")));
+	if (surface && surface->get_mesh().is_valid() && surface->get_mesh()->get_surface_count() > 0) {
+		const Ref<ShaderMaterial> material = surface->get_active_material(0);
+		update_crimson_terrain_ground_shader(material);
 	}
 	tile->set_position(_tile_position(p_cell, origin_cell));
 	return tile;
