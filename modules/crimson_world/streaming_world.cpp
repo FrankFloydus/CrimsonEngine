@@ -350,7 +350,7 @@ Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
 	const MeshInstance3D *surface = Object::cast_to<MeshInstance3D>(tile->get_node_or_null(NodePath("Terrain")));
 	if (surface && surface->get_mesh().is_valid() && surface->get_mesh()->get_surface_count() > 0) {
 		const Ref<ShaderMaterial> material = surface->get_active_material(0);
-		update_crimson_terrain_ground_shader(material);
+		update_crimson_terrain_ground_material(material);
 	}
 	tile->set_position(_tile_position(p_cell, origin_cell));
 	return tile;

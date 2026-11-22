@@ -34,4 +34,4 @@
 inline constexpr const char *CRIMSON_GROUND_MATERIAL_FILE = "ground_material.res";
 
 Ref<ShaderMaterial> create_crimson_terrain_ground_material();
-void update_crimson_terrain_ground_shader(const Ref<ShaderMaterial> &p_material);
+void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_material);
