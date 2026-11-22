@@ -57,6 +57,11 @@
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
 
+#ifdef TOOLS_ENABLED
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
+#endif
+
 namespace {
 constexpr int MAX_WORLD_SIZE = 1'000'000;
 constexpr int MAX_TEST_CELLS = 4096;
@@ -83,6 +88,8 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_load_distance"), &StreamingWorld::get_load_distance);
 	ClassDB::bind_method(D_METHOD("set_show_cell_grid", "show"), &StreamingWorld::set_show_cell_grid);
 	ClassDB::bind_method(D_METHOD("get_show_cell_grid"), &StreamingWorld::get_show_cell_grid);
+	ClassDB::bind_method(D_METHOD("set_show_cell_coordinates", "show"), &StreamingWorld::set_show_cell_coordinates);
+	ClassDB::bind_method(D_METHOD("get_show_cell_coordinates"), &StreamingWorld::get_show_cell_coordinates);
 	ClassDB::bind_method(D_METHOD("set_streaming_source", "path"), &StreamingWorld::set_streaming_source);
 	ClassDB::bind_method(D_METHOD("get_streaming_source"), &StreamingWorld::get_streaming_source);
 	ClassDB::bind_method(D_METHOD("get_cell_count"), &StreamingWorld::get_cell_count);
@@ -103,6 +110,7 @@ void StreamingWorld::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_RANGE, "8,2048,1,suffix:m"), "set_cell_size", "get_cell_size");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "load_distance", PROPERTY_HINT_RANGE, "0,8192,1,suffix:m"), "set_load_distance", "get_load_distance");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_cell_grid"), "set_show_cell_grid", "get_show_cell_grid");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_cell_coordinates"), "set_show_cell_coordinates", "get_show_cell_coordinates");
 	ADD_PROPERTY(PropertyInfo(Variant::NODE_PATH, "streaming_source", PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Node3D"), "set_streaming_source", "get_streaming_source");
 	ADD_PROPERTY(PropertyInfo(Variant::PACKED_INT64_ARRAY, "test_cells", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_cells", "get_test_cells");
 	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "test_terrain_meshes", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_terrain_meshes", "get_test_terrain_meshes");
@@ -127,13 +135,16 @@ void StreamingWorld::_notification(int p_what) {
 			active = true;
 
 			if (_editor_mode()) {
-				if (CrimsonTerrain *terrain = _get_heightfield_terrain()) {
+				if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
 					terrain->connect(SNAME("terrain_cells_changed"), callable_mp(this, &StreamingWorld::_notify_world_layout_changed));
 				}
 				if (Node *terrain_root = get_node_or_null(NodePath("TerrainCells"))) {
 					terrain_root->connect(SNAME("child_order_changed"), callable_mp(this, &StreamingWorld::_index_terrain_cells), CONNECT_DEFERRED);
 				}
 				_update_grid();
+#ifdef TOOLS_ENABLED
+				set_process(show_cell_coordinates);
+#endif
 				_refresh_editor_tiles();
 			} else {
 				graphical = DisplayServer::get_singleton()->get_name() != "headless";
@@ -149,6 +160,11 @@ void StreamingWorld::_notification(int p_what) {
 				_place_runtime_spawn_on_terrain();
 			}
 		} break;
+#ifdef TOOLS_ENABLED
+		case NOTIFICATION_PROCESS: {
+			_update_cell_coordinates();
+		} break;
+#endif
 		case NOTIFICATION_PHYSICS_PROCESS: {
 			if (active && !_editor_mode()) {
 				_update_runtime();
@@ -156,6 +172,9 @@ void StreamingWorld::_notification(int p_what) {
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
 			active = false;
+#ifdef TOOLS_ENABLED
+			set_process(false);
+#endif
 			set_physics_process(false);
 			set_process_input(false);
 			cheats.close();
@@ -192,6 +211,21 @@ void StreamingWorld::set_show_cell_grid(bool p_show) {
 	if (active && _editor_mode()) {
 		_update_grid();
 	}
+}
+
+void StreamingWorld::set_show_cell_coordinates(bool p_show) {
+	show_cell_coordinates = p_show;
+#ifdef TOOLS_ENABLED
+	if (active && _editor_mode()) {
+		set_process(p_show);
+		if (cell_coordinates) {
+			cell_coordinates->set_visible(p_show);
+		}
+		if (p_show) {
+			_update_cell_coordinates();
+		}
+	}
+#endif
 }
 
 void StreamingWorld::set_streaming_source(const NodePath &p_path) {
@@ -249,7 +283,7 @@ void StreamingWorld::_refresh_authored_cells() {
 		}
 	}
 
-	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
 	if (!terrain || terrain->get_cell_size() != cell_size) {
 		return;
 	}
@@ -264,7 +298,7 @@ void StreamingWorld::_refresh_authored_cells() {
 	}
 }
 
-CrimsonTerrain *StreamingWorld::_get_heightfield_terrain() const {
+CrimsonTerrain *StreamingWorld::get_heightfield_terrain() const {
 	for (int i = 0; i < get_child_count(); i++) {
 		if (CrimsonTerrain *terrain = Object::cast_to<CrimsonTerrain>(get_child(i))) {
 			return terrain;
@@ -274,12 +308,12 @@ CrimsonTerrain *StreamingWorld::_get_heightfield_terrain() const {
 }
 
 bool StreamingWorld::_has_heightfield_terrain_cell(Vector2i p_cell) const {
-	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
 	return terrain && terrain->get_cell_size() == cell_size && Rect2i(Vector2i(), terrain->get_cell_count()).has_point(p_cell);
 }
 
 void StreamingWorld::_set_heightfield_preview_visible(const Rect2i &p_region, bool p_visible) {
-	CrimsonTerrain *terrain = _get_heightfield_terrain();
+	CrimsonTerrain *terrain = get_heightfield_terrain();
 	if (!terrain) {
 		return;
 	}
@@ -293,7 +327,7 @@ void StreamingWorld::_set_heightfield_preview_visible(const Rect2i &p_region, bo
 }
 
 Node3D *StreamingWorld::_load_heightfield_terrain_cell(Vector2i p_cell) {
-	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
 	const Ref<PackedScene> packed = ResourceLoader::load(terrain->get_cell_scene_path(p_cell), "PackedScene");
 	ERR_FAIL_COND_V(packed.is_null(), nullptr);
 	Node *root = packed->instantiate();
@@ -385,7 +419,7 @@ void StreamingWorld::fill_test_cells(const Rect2i &p_region) {
 
 bool StreamingWorld::is_editor_cell_loaded(Vector2i p_cell) const {
 	if (_has_heightfield_terrain_cell(p_cell)) {
-		return _get_heightfield_terrain()->is_cell_preview_visible(p_cell);
+		return get_heightfield_terrain()->is_cell_preview_visible(p_cell);
 	}
 	const Node3D *terrain = Object::cast_to<Node3D>(_get_terrain_cell(p_cell));
 	return terrain ? terrain->is_visible_in_tree() : editor_cells.has(p_cell);
@@ -449,6 +483,9 @@ void StreamingWorld::_notify_world_layout_changed() {
 		if (_editor_mode()) {
 			_clear_tiles(editor_cells);
 			_update_grid();
+#ifdef TOOLS_ENABLED
+			coordinate_region = Rect2i();
+#endif
 			_refresh_editor_tiles();
 		} else {
 			_clear_tiles(live_cells);
@@ -475,7 +512,11 @@ void StreamingWorld::_setup_materials() {
 }
 
 void StreamingWorld::_update_grid() {
-	if (!grid && !show_cell_grid) {
+	if (!show_cell_grid) {
+		if (grid) {
+			grid->hide();
+			grid->set_mesh(Ref<Mesh>());
+		}
 		return;
 	}
 	if (!grid) {
@@ -484,10 +525,7 @@ void StreamingWorld::_update_grid() {
 		grid->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
 		add_child(grid, false, INTERNAL_MODE_BACK);
 	}
-	grid->set_visible(show_cell_grid);
-	if (!show_cell_grid) {
-		return;
-	}
+	grid->show();
 
 	const Vector2i count = get_cell_count();
 	const int x_step = MAX(1, (count.x + MAX_GRID_LINES_PER_AXIS - 1) / MAX_GRID_LINES_PER_AXIS);
@@ -517,10 +555,71 @@ void StreamingWorld::_update_grid() {
 	material.instantiate();
 	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	material->set_albedo(Color(0.32, 0.76, 0.85));
-	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty() || !terrain_scene_cells.is_empty() || _get_heightfield_terrain() != nullptr);
+	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty() || !terrain_scene_cells.is_empty() || get_heightfield_terrain() != nullptr);
 	lines->surface_set_material(0, material);
 	grid->set_mesh(lines);
 }
+
+#ifdef TOOLS_ENABLED
+void StreamingWorld::_update_cell_coordinates() {
+	if (!show_cell_coordinates || !is_visible_in_tree()) {
+		return;
+	}
+	Node3DEditor *editor = Node3DEditor::get_singleton();
+	if (!editor) {
+		return;
+	}
+	Node3DEditorViewport *viewport = editor->get_last_used_viewport();
+	if (!viewport || !viewport->is_visible_in_tree()) {
+		return;
+	}
+	const Ref<View3DController> controller = viewport->get_controller();
+	const View3DController::Cursor &cursor = controller->cursor;
+	const Vector3 focus = to_local(Vector3(cursor.pos_x, cursor.pos_y, cursor.pos_z));
+	const Vector2i count = get_cell_count();
+	const Vector2i center = Vector2i(Vector2(focus.x, focus.z) / cell_size).clamp(Vector2i(), count - Vector2i(1, 1));
+	// Keep text readable and bound viewport work even when the world spans millions of cells.
+	const Vector2i region_size = count.min(Vector2i(9, 9));
+	const Vector2i first = (center - region_size / 2).clamp(Vector2i(), count - region_size);
+	const Rect2i region(first, region_size);
+	if (coordinate_region == region) {
+		return;
+	}
+	coordinate_region = region;
+	if (!cell_coordinates) {
+		cell_coordinates = memnew(Node3D);
+		cell_coordinates->set_name(SNAME("WorldCellCoordinates"));
+		add_child(cell_coordinates, false, INTERNAL_MODE_BACK);
+	}
+	int index = 0;
+	const Vector2i end = region.get_end();
+	for (int z = first.y; z < end.y; ++z) {
+		for (int x = first.x; x < end.x; ++x, ++index) {
+			if (index == coordinate_labels.size()) {
+				Label3D *label = memnew(Label3D);
+				label->set_font_size(24);
+				label->set_outline_size(7);
+				label->set_pixel_size(0.0025);
+				label->set_modulate(Color(0.79, 0.95, 1.0));
+				label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+				label->set_draw_flag(Label3D::FLAG_FIXED_SIZE, true);
+				label->set_draw_flag(Label3D::FLAG_DISABLE_DEPTH_TEST, true);
+				cell_coordinates->add_child(label);
+				coordinate_labels.push_back(label);
+			}
+			Label3D *label = coordinate_labels[index];
+			const Vector2i cell(x, z);
+			const Vector2 extent = _cell_extent(cell);
+			label->set_position(_tile_position(cell, Vector2i()) + Vector3(extent.x * 0.5, 1.0, extent.y * 0.5));
+			label->set_text(vformat("%d, %d", x, z));
+			label->show();
+		}
+	}
+	for (; index < coordinate_labels.size(); ++index) {
+		coordinate_labels[index]->hide();
+	}
+}
+#endif
 
 Vector2 StreamingWorld::_cell_extent(Vector2i p_cell) const {
 	return Vector2(MIN(cell_size, world_size.x - p_cell.x * cell_size), MIN(cell_size, world_size.y - p_cell.y * cell_size));
@@ -785,7 +884,7 @@ bool StreamingWorld::_attach_tiles() {
 			break;
 		}
 		Node3D *tile;
-		const CrimsonTerrain *terrain = _get_heightfield_terrain();
+		const CrimsonTerrain *terrain = get_heightfield_terrain();
 		if (_has_heightfield_terrain_cell(best) && FileAccess::exists(terrain->get_cell_scene_path(best))) {
 			tile = _load_heightfield_terrain_cell(best);
 		} else if (terrain_scene_cells.has(best)) {
@@ -876,7 +975,7 @@ Dictionary StreamingWorld::get_diagnostics() const {
 
 PackedStringArray StreamingWorld::get_configuration_warnings() const {
 	PackedStringArray warnings = Node3D::get_configuration_warnings();
-	const CrimsonTerrain *terrain = _get_heightfield_terrain();
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
 	if (terrain && terrain->has_terrain() && terrain->get_cell_size() != cell_size) {
 		warnings.push_back(TTR("The terrain's cell size must match StreamingWorld's Cell Size."));
 	}

@@ -40,6 +40,7 @@
 
 class BoxMesh;
 class CrimsonTerrain;
+class Label3D;
 class Mesh;
 class MeshInstance3D;
 class StandardMaterial3D;
@@ -58,6 +59,7 @@ class StreamingWorld : public Node3D {
 	int cell_size = 125;
 	int load_distance = 250;
 	bool show_cell_grid = true;
+	bool show_cell_coordinates = false;
 	NodePath streaming_source;
 	PackedInt64Array test_cells;
 	Dictionary test_terrain_meshes;
@@ -72,6 +74,11 @@ class StreamingWorld : public Node3D {
 
 	Node3D *cell_container = nullptr;
 	MeshInstance3D *grid = nullptr;
+#ifdef TOOLS_ENABLED
+	Node3D *cell_coordinates = nullptr;
+	Vector<Label3D *> coordinate_labels;
+	Rect2i coordinate_region;
+#endif
 	Ref<BoxMesh> unit_box;
 	Ref<StandardMaterial3D> floor_materials[2];
 	Ref<StandardMaterial3D> marker_material;
@@ -100,9 +107,11 @@ class StreamingWorld : public Node3D {
 	Vector3 _tile_position(Vector2i p_cell, Vector2i p_origin) const;
 	void _setup_materials();
 	void _update_grid();
+#ifdef TOOLS_ENABLED
+	void _update_cell_coordinates();
+#endif
 	void _index_terrain_cells();
 	void _refresh_authored_cells();
-	CrimsonTerrain *_get_heightfield_terrain() const;
 	bool _has_heightfield_terrain_cell(Vector2i p_cell) const;
 	void _set_heightfield_preview_visible(const Rect2i &p_region, bool p_visible);
 	Node3D *_load_heightfield_terrain_cell(Vector2i p_cell);
@@ -139,11 +148,14 @@ public:
 
 	void set_show_cell_grid(bool p_show);
 	bool get_show_cell_grid() const { return show_cell_grid; }
+	void set_show_cell_coordinates(bool p_show);
+	bool get_show_cell_coordinates() const { return show_cell_coordinates; }
 
 	void set_streaming_source(const NodePath &p_path);
 	NodePath get_streaming_source() const { return streaming_source; }
 
 	Vector2i get_cell_count() const;
+	CrimsonTerrain *get_heightfield_terrain() const;
 	bool has_test_cell(Vector2i p_cell) const;
 	bool has_authored_cell(Vector2i p_cell) const;
 	const HashSet<Vector2i> &get_authored_cells() const { return authored_cells; }

@@ -32,6 +32,7 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "crimson_terrain.h"
 #include "streaming_world.h"
 
 #include "core/input/input_event.h"
@@ -46,11 +47,28 @@
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/run/editor_run_bar.h"
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/popup_menu.h"
 #include "scene/main/scene_tree.h"
+#include "scene/resources/font.h"
+
+static int get_axis_label_step(real_t p_min_spacing, real_t p_cell_pixels) {
+	const int min_cells = MAX(1, int(Math::ceil(p_min_spacing / p_cell_pixels)));
+	int power_of_ten = 1;
+	while (10 * power_of_ten < min_cells) {
+		power_of_ten *= 10;
+	}
+	for (int factor : { 1, 2, 5 }) {
+		if (min_cells <= factor * power_of_ten) {
+			return factor * power_of_ten;
+		}
+	}
+	return 10 * power_of_ten;
+}
 
 void StreamingWorldEditorPlugin::_notification(int p_what) {
 	switch (p_what) {
@@ -75,7 +93,7 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			cell_map->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 			cell_map->set_clip_contents(true);
 			cell_map->set_mouse_filter(Control::MOUSE_FILTER_STOP);
-			cell_map->set_tooltip_text(TTRC("Left-drag to select cells. Right-click for cell actions. Scroll to zoom. Middle-drag to pan."));
+			cell_map->set_tooltip_text(TTRC("Left-drag to select cells. Double-click to frame the selection in 3D. Right-click for cell actions. Scroll to zoom. Middle-drag to pan. The map's Y axis is the 3D world's Z axis."));
 			cell_map->connect(SceneStringName(draw), callable_mp(this, &StreamingWorldEditorPlugin::_draw_cell_map));
 			cell_map->connect(SceneStringName(gui_input), callable_mp(this, &StreamingWorldEditorPlugin::_cell_map_input));
 			content->add_child(cell_map);
@@ -93,6 +111,7 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			cell_menu->set_name("WorldCellsContextMenu");
 			cell_menu->add_item(TTRC("Load Selected"), LOAD_CELLS);
 			cell_menu->add_item(TTRC("Unload Selected"), UNLOAD_CELLS);
+			cell_menu->add_item(TTRC("Extend Terrain to Selection"), EXTEND_TERRAIN);
 			cell_menu->add_item(TTRC("Fill Test Cells"), FILL_CELLS);
 			cell_menu->add_separator();
 			cell_menu->add_item(TTRC("Play from Here"), PLAY_FROM_CELL);
@@ -139,6 +158,7 @@ void StreamingWorldEditorPlugin::_update_world_selection() {
 	map_pan = Vector2();
 	map_zoom = 1.0;
 	selecting = false;
+	selection_dragged = false;
 	panning = false;
 
 	EditorDockManager::get_singleton()->set_dock_enabled(dock, next != nullptr);
@@ -166,8 +186,15 @@ void StreamingWorldEditorPlugin::_refresh() {
 	} else {
 		selection_summary->set_text(TTR("Select cells and right-click for actions."));
 	}
+	const CrimsonTerrain *terrain = world ? world->get_heightfield_terrain() : nullptr;
+	cell_menu->set_item_disabled(cell_menu->get_item_index(EXTEND_TERRAIN), !terrain || !terrain->can_extend_to_region(selection));
 	cell_menu->set_item_disabled(cell_menu->get_item_index(PLAY_FROM_CELL), selected_count != 1);
 	cell_map->queue_redraw();
+}
+
+Rect2 StreamingWorldEditorPlugin::_get_map_area() const {
+	const Vector2 axis_margin = Vector2(44, 24) * EDSCALE;
+	return Rect2(axis_margin, (cell_map->get_size() - axis_margin).max(Vector2()));
 }
 
 Rect2 StreamingWorldEditorPlugin::_get_map_rect() const {
@@ -180,11 +207,11 @@ Rect2 StreamingWorldEditorPlugin::_get_map_rect() const {
 		return Rect2();
 	}
 
-	const Size2 canvas = cell_map->get_size();
+	const Rect2 map_area = _get_map_area();
 	const real_t margin = 16.0 * EDSCALE;
-	const real_t fitted_cell_size = MAX(real_t(0.001), MIN((canvas.x - margin) / count.x, (canvas.y - margin) / count.y));
+	const real_t fitted_cell_size = MAX(real_t(0.001), MIN((map_area.size.x - margin) / count.x, (map_area.size.y - margin) / count.y));
 	const Size2 extent = Vector2(count) * (fitted_cell_size * map_zoom);
-	return Rect2((canvas - extent) * 0.5 + map_pan, extent);
+	return Rect2(map_area.position + (map_area.size - extent) * 0.5 + map_pan, extent);
 }
 
 Vector2i StreamingWorldEditorPlugin::_get_cell_at(const Vector2 &p_position) const {
@@ -205,9 +232,10 @@ void StreamingWorldEditorPlugin::_draw_cell_map() {
 	StreamingWorld *world = _get_world();
 	const Rect2 map_rect = _get_map_rect();
 	const Rect2 canvas(Vector2(), cell_map->get_size());
+	const Rect2 map_area = _get_map_area();
 	const Color background = cell_map->get_theme_color(SNAME("dark_color_2"), EditorStringName(Editor));
 	cell_map->draw_rect(canvas, background);
-	if (!world || !map_rect.has_area() || !canvas.intersects(map_rect)) {
+	if (!world || !map_rect.has_area() || !map_area.intersects(map_rect)) {
 		return;
 	}
 
@@ -219,8 +247,8 @@ void StreamingWorldEditorPlugin::_draw_cell_map() {
 	const Color authored_color = Color(0.22, 0.43, 0.68);
 	const Color loaded_color = Color(0.20, 0.57, 0.42);
 	const Color selection_color = cell_map->get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
-	const Vector2i first = _get_cell_at(canvas.position);
-	const Vector2i last = _get_cell_at(canvas.get_end());
+	const Vector2i first = _get_cell_at(map_area.position);
+	const Vector2i last = _get_cell_at(map_area.get_end());
 
 	cell_map->draw_rect(map_rect, empty_color);
 	if (cell_pixels >= 3.0 * EDSCALE) {
@@ -252,6 +280,44 @@ void StreamingWorldEditorPlugin::_draw_cell_map() {
 		cell_map->draw_rect(selected, Color(selection_color, 0.20));
 		cell_map->draw_rect(selected, selection_color, false, MAX(real_t(1), real_t(2) * EDSCALE));
 	}
+	_draw_cell_axes(canvas, map_rect, count, background, foreground);
+}
+
+void StreamingWorldEditorPlugin::_draw_cell_axes(const Rect2 &p_canvas, const Rect2 &p_map_rect, Vector2i p_count, const Color &p_background, const Color &p_foreground) {
+	const Rect2 visible_map = p_map_rect.intersection(_get_map_area());
+	const Vector2i first = _get_cell_at(visible_map.position);
+	const Vector2i last = _get_cell_at(visible_map.get_end());
+	const real_t cell_pixels = p_map_rect.size.x / p_count.x;
+	const Ref<Font> font = cell_map->get_theme_default_font();
+	const int font_size = MAX(1, cell_map->get_theme_default_font_size() - int(Math::round(2 * EDSCALE)));
+	const real_t padding = 6 * EDSCALE;
+	const real_t top_baseline = visible_map.position.y - padding - font->get_descent(font_size);
+	const real_t left_label_offset = (font->get_ascent(font_size) - font->get_descent(font_size)) * 0.5;
+	const real_t max_x_width = font->get_string_size(itos(p_count.x - 1), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x;
+	const int x_step = get_axis_label_step(max_x_width + padding, cell_pixels);
+	const int y_step = get_axis_label_step(font->get_height(font_size) + padding, cell_pixels);
+	const Color axis_text = p_background.lerp(p_foreground, 0.8);
+
+	// Keep the rulers visible outside the grid when its edges are panned offscreen.
+	cell_map->draw_rect(Rect2(0, 0, p_canvas.size.x, visible_map.position.y), p_background);
+	cell_map->draw_rect(Rect2(0, visible_map.position.y, visible_map.position.x, p_canvas.size.y - visible_map.position.y), p_background);
+	const real_t left_band = visible_map.position.x - padding;
+	cell_map->draw_string(font, Point2(left_band - 34 * EDSCALE, top_baseline), TTR("X / Y"), HORIZONTAL_ALIGNMENT_RIGHT, 34 * EDSCALE, font_size, axis_text);
+
+	for (int x = ((first.x + x_step - 1) / x_step) * x_step; x <= last.x; x += x_step) {
+		const real_t center = p_map_rect.position.x + (x + 0.5) * cell_pixels;
+		if (center < visible_map.position.x || center > visible_map.get_end().x) {
+			continue;
+		}
+		cell_map->draw_string(font, Point2(center - max_x_width * 0.5, top_baseline), itos(x), HORIZONTAL_ALIGNMENT_CENTER, max_x_width, font_size, axis_text);
+	}
+	for (int y = ((first.y + y_step - 1) / y_step) * y_step; y <= last.y; y += y_step) {
+		const real_t center = p_map_rect.position.y + (y + 0.5) * cell_pixels;
+		if (center < visible_map.position.y || center > visible_map.get_end().y) {
+			continue;
+		}
+		cell_map->draw_string(font, Point2(0, center + left_label_offset), itos(y), HORIZONTAL_ALIGNMENT_RIGHT, left_band, font_size, axis_text);
+	}
 }
 
 void StreamingWorldEditorPlugin::_select_to(const Vector2i &p_cell) {
@@ -261,8 +327,23 @@ void StreamingWorldEditorPlugin::_select_to(const Vector2i &p_cell) {
 	_refresh();
 }
 
+void StreamingWorldEditorPlugin::_focus_selection(StreamingWorld *p_world) const {
+	const real_t cell_size = p_world->get_cell_size();
+	const Vector2 first = Vector2(selection.position) * cell_size;
+	const Vector2 end = (Vector2(selection.get_end()) * cell_size).min(Vector2(p_world->get_world_size()));
+	AABB terrain_bounds;
+	if (const CrimsonTerrain *terrain = p_world->get_heightfield_terrain()) {
+		terrain_bounds = terrain->get_transform().xform(terrain->get_region_bounds(selection));
+	}
+	const AABB local_bounds(Vector3(first.x, terrain_bounds.position.y, first.y), Vector3(end.x - first.x, terrain_bounds.size.y, end.y - first.y));
+	Node3DEditor *editor_3d = Node3DEditor::get_singleton();
+	EditorDockManager::get_singleton()->force_focus_dock(editor_3d);
+	editor_3d->get_last_used_viewport()->focus_aabb(p_world->get_global_transform().xform(local_bounds));
+}
+
 void StreamingWorldEditorPlugin::_cell_map_input(const Ref<InputEvent> &p_event) {
-	if (!_get_world()) {
+	StreamingWorld *world = _get_world();
+	if (!world) {
 		return;
 	}
 
@@ -270,24 +351,41 @@ void StreamingWorldEditorPlugin::_cell_map_input(const Ref<InputEvent> &p_event)
 	if (button.is_valid()) {
 		switch (button->get_button_index()) {
 			case MouseButton::LEFT: {
+				const Vector2i cell = _get_cell_at(button->get_position());
 				if (button->is_pressed()) {
-					if (!_get_map_rect().has_point(button->get_position())) {
+					if (!_get_map_area().intersection(_get_map_rect()).has_point(button->get_position())) {
 						return;
 					}
-					selecting = true;
-					selection_start = _get_cell_at(button->get_position());
+					if (button->is_double_click()) {
+						selecting = false;
+						if (!selection.has_point(cell)) {
+							selection_start = cell;
+							_select_to(cell);
+						}
+						_focus_selection(world);
+					} else {
+						selecting = true;
+						selection_dragged = false;
+						selection_start = cell;
+						if (!selection.has_point(cell)) {
+							_select_to(cell);
+						}
+					}
 				} else if (selecting) {
 					selecting = false;
-				} else {
-					return;
+					if (selection_dragged || cell != selection_start) {
+						_select_to(cell);
+					}
 				}
-				_select_to(_get_cell_at(button->get_position()));
 			} break;
 			case MouseButton::RIGHT: {
-				if (!button->is_pressed() || !_get_map_rect().has_point(button->get_position())) {
+				if (!_get_map_area().intersection(_get_map_rect()).has_point(button->get_position())) {
 					return;
 				}
-				_popup_cell_menu(button->get_position());
+				// Open after release so the same click cannot act on the new popup.
+				if (!button->is_pressed()) {
+					_popup_cell_menu(button->get_position());
+				}
 			} break;
 			case MouseButton::MIDDLE: {
 				panning = button->is_pressed();
@@ -326,7 +424,11 @@ void StreamingWorldEditorPlugin::_cell_map_input(const Ref<InputEvent> &p_event)
 			cell_map->queue_redraw();
 			cell_map->accept_event();
 		} else if (selecting) {
-			_select_to(_get_cell_at(motion->get_position()));
+			const Vector2i cell = _get_cell_at(motion->get_position());
+			selection_dragged = selection_dragged || cell != selection_start;
+			if (selection_dragged) {
+				_select_to(cell);
+			}
 			cell_map->accept_event();
 		}
 	}
@@ -355,6 +457,9 @@ void StreamingWorldEditorPlugin::_cell_action_pressed(int p_id) {
 		case UNLOAD_CELLS:
 			world->unload_editor_region(selection);
 			break;
+		case EXTEND_TERRAIN:
+			_extend_selection(world);
+			break;
 		case FILL_CELLS:
 			_fill_selection(world);
 			break;
@@ -364,6 +469,25 @@ void StreamingWorldEditorPlugin::_cell_action_pressed(int p_id) {
 			}
 			break;
 	}
+}
+
+void StreamingWorldEditorPlugin::_extend_selection(StreamingWorld *p_world) {
+	CrimsonTerrain *terrain = p_world->get_heightfield_terrain();
+	if (!terrain || !terrain->can_extend_to_region(selection)) {
+		return;
+	}
+	const Vector2i previous_count = terrain->get_cell_count();
+	const PackedFloat32Array previous_heights = terrain->get_heights();
+	if (terrain->extend_to_region(selection) != OK) {
+		EditorNode::get_singleton()->show_warning(TTR("Could not extend terrain to the selected cells."));
+		return;
+	}
+
+	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+	undo_redo->create_action(TTR("Extend Terrain"), UndoRedo::MERGE_DISABLE, terrain);
+	undo_redo->add_do_method(terrain, SNAME("set_terrain_layout"), terrain->get_cell_count(), terrain->get_heights(), selection);
+	undo_redo->add_undo_method(terrain, SNAME("set_terrain_layout"), previous_count, previous_heights, Rect2i());
+	undo_redo->commit_action(false);
 }
 
 void StreamingWorldEditorPlugin::_fill_selection(StreamingWorld *p_world) {

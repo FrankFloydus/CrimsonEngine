@@ -94,7 +94,7 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			strength->set_suffix("m");
 
 			Label *help = memnew(Label);
-			help->set_text(TTRC("Left-drag to raise. Shift + left-drag to lower."));
+			help->set_text(TTRC("Left-drag to raise. Shift + left-drag to lower. Ctrl + Shift + left-drag to flatten to the starting height.\nShift + wheel changes radius. Ctrl + wheel changes strength."));
 			help->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 			sculpt_controls->add_child(help);
 
@@ -285,11 +285,22 @@ void CrimsonTerrainEditorPlugin::_remove_brush_ring() {
 	brush_ring_id = ObjectID();
 }
 
+void CrimsonTerrainEditorPlugin::_apply_brush_stamp(CrimsonTerrain *p_terrain, const Vector3 &p_at) {
+	const real_t brush_radius = radius->get_value();
+	const real_t amount = strength->get_value();
+	if (brush_mode == BrushMode::FLATTEN) {
+		p_terrain->flatten_height_brush(p_at, brush_radius, amount, flatten_height);
+	} else {
+		p_terrain->apply_height_brush(p_at, brush_radius, brush_mode == BrushMode::LOWER ? -amount : amount);
+	}
+}
+
 void CrimsonTerrainEditorPlugin::_finish_stroke() {
 	if (!stroke_active) {
 		return;
 	}
 	stroke_active = false;
+	has_last_stamp = false;
 	if (CrimsonTerrain *terrain = _get_terrain()) {
 		const PackedFloat32Array after = terrain->get_heights();
 		if (heights_before_stroke != after) {
@@ -314,7 +325,8 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 		return AFTER_GUI_INPUT_PASS;
 	}
 	const Ref<InputEventMouseButton> button = p_event;
-	const bool is_left_button = button.is_valid() && button->get_button_index() == MouseButton::LEFT;
+	const MouseButton button_index = button.is_valid() ? button->get_button_index() : MouseButton::NONE;
+	const bool is_left_button = button_index == MouseButton::LEFT;
 	if (is_left_button && !button->is_pressed() && stroke_active) {
 		_finish_stroke();
 		return AFTER_GUI_INPUT_STOP;
@@ -324,7 +336,25 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	if (motion.is_valid() && stroke_active && !motion->get_button_mask().has_flag(MouseButtonMask::LEFT)) {
 		_finish_stroke();
 	}
-	if (mouse->is_alt_pressed() || mouse->is_command_or_control_pressed() || (!is_left_button && motion.is_null())) {
+	const bool shift = mouse->is_shift_pressed();
+	const bool control = mouse->is_command_or_control_pressed();
+	const bool wheel_up = button_index == MouseButton::WHEEL_UP;
+	const bool wheel_down = button_index == MouseButton::WHEEL_DOWN;
+	const bool adjust_brush = (wheel_up || wheel_down) && (shift || control) && !mouse->is_alt_pressed();
+	const bool start_stroke = is_left_button && button->is_pressed() && (!control || shift);
+	if (adjust_brush) {
+		if (!button->is_pressed()) {
+			return AFTER_GUI_INPUT_STOP;
+		}
+		const double steps = MAX(1.0, Math::round(double(button->get_factor()))) * (wheel_up ? 1.0 : -1.0);
+		if (control) {
+			strength->set_value(strength->get_value() + steps * strength->get_step());
+		} else {
+			const double increment = MAX(radius->get_step(), Math::round(radius->get_value() * 0.1));
+			radius->set_value(radius->get_value() + steps * increment);
+		}
+	} else if (mouse->is_alt_pressed() || (!start_stroke && motion.is_null())) {
+		has_last_stamp = false;
 		_hide_brush_ring();
 		return AFTER_GUI_INPUT_PASS;
 	}
@@ -332,33 +362,40 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	const Vector2 pixel = mouse->get_position();
 	Vector3 hit;
 	if (!terrain->raycast_editor(p_camera->project_ray_origin(pixel), p_camera->project_ray_normal(pixel), hit)) {
+		has_last_stamp = false;
 		_hide_brush_ring();
-		return stroke_active ? AFTER_GUI_INPUT_STOP : AFTER_GUI_INPUT_PASS;
+		return adjust_brush || stroke_active ? AFTER_GUI_INPUT_STOP : AFTER_GUI_INPUT_PASS;
 	}
 
 	_show_brush_ring(terrain, hit);
-	const real_t brush_radius = radius->get_value();
-	const real_t amount = strength->get_value() * (mouse->is_shift_pressed() ? -1 : 1);
-	if (is_left_button && button->is_pressed()) {
+	if (adjust_brush) {
+		return AFTER_GUI_INPUT_STOP;
+	}
+	if (start_stroke) {
 		_finish_stroke();
 		stroke_active = true;
 		heights_before_stroke = terrain->get_heights();
-		last_stamp = hit;
-		terrain->apply_height_brush(hit, brush_radius, amount);
-		return AFTER_GUI_INPUT_STOP;
+		brush_mode = shift ? (control ? BrushMode::FLATTEN : BrushMode::LOWER) : BrushMode::RAISE;
+		flatten_height = hit.y;
 	}
-	if (!stroke_active || motion.is_null()) {
+	if (!stroke_active) {
 		return AFTER_GUI_INPUT_PASS;
+	}
+	if (!has_last_stamp) {
+		_apply_brush_stamp(terrain, hit);
+		last_stamp = hit;
+		has_last_stamp = true;
+		return AFTER_GUI_INPUT_STOP;
 	}
 
 	const Vector2 travel(hit.x - last_stamp.x, hit.z - last_stamp.z);
-	const real_t spacing = brush_radius * 0.25;
+	const real_t spacing = radius->get_value() * 0.25;
 	const real_t distance = travel.length();
 	if (distance >= spacing) {
 		const int stamps = MIN(int(distance / spacing), MAX_STROKE_STAMPS);
 		for (int i = 1; i <= stamps; i++) {
 			const real_t t = real_t(i) / stamps;
-			terrain->apply_height_brush(last_stamp.lerp(hit, t), brush_radius, amount);
+			_apply_brush_stamp(terrain, last_stamp.lerp(hit, t));
 		}
 		last_stamp = hit;
 	}

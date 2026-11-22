@@ -30,6 +30,8 @@
 
 #pragma once
 
+#include "core/math/aabb.h"
+#include "core/math/rect2i.h"
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
 #include "scene/3d/node_3d.h"
@@ -42,9 +44,13 @@ class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
 
 	static constexpr int SEGMENTS_PER_CELL = 64;
-	static constexpr int MAX_CELLS_PER_AXIS = 16;
+	static constexpr int MAX_INITIAL_CELLS_PER_AXIS = 16;
+	static constexpr int MAX_CELLS_PER_AXIS = 48;
+	static constexpr int MAX_CELL_PREVIEWS = 256;
+	static constexpr int LARGE_TERRAIN_INITIAL_PREVIEWS = 128;
 
 	Vector2i cell_count;
+	Vector2i saved_cell_count;
 	int cell_size = 125;
 	String storage_path = "res://world/terrain";
 	PackedFloat32Array heights;
@@ -62,7 +68,10 @@ class CrimsonTerrain : public Node3D {
 	void _load_heightfield();
 	void _mark_saved();
 	void _update_changed_samples(Vector2i p_first, Vector2i p_last);
-	void _update_cell_preview(Vector2i p_cell);
+	void _refresh_preview_cell(Vector2i p_cell);
+	void _remove_cell_preview(Vector2i p_cell);
+	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
+	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
 	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell) const;
 
 protected:
@@ -71,6 +80,10 @@ protected:
 
 public:
 	bool create_flat(Vector2i p_cell_count, int p_cell_size);
+	bool can_extend_to_region(const Rect2i &p_region) const;
+	Error extend_to_region(const Rect2i &p_region);
+	void set_terrain_layout(Vector2i p_cell_count, const PackedFloat32Array &p_heights, const Rect2i &p_preview_region);
+	AABB get_region_bounds(const Rect2i &p_region) const;
 	Vector2i get_cell_count() const { return cell_count; }
 	int get_cell_size() const { return cell_size; }
 	bool has_terrain() const;
@@ -79,6 +92,7 @@ public:
 	PackedFloat32Array get_heights() const { return heights; }
 	void set_heights(const PackedFloat32Array &p_heights);
 	void apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount);
+	void flatten_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height);
 	bool raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const;
 
 	void set_storage_path(const String &p_path) { storage_path = p_path; }

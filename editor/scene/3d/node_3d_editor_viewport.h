@@ -490,6 +490,7 @@ private:
 	void _sync_cursor_from_transform(const Transform3D &p_transform);
 	void _update_centered_labels();
 	void _disable_follow_mode();
+	void _frame_bounds(const AABB &p_bounds);
 	void _reset_follow_mode_count();
 	void _toggle_camera_preview(bool);
 	void _toggle_pilot_preview(bool);
@@ -569,6 +570,7 @@ public:
 
 	void focus_selection();
 	void focus_aabb();
+	void focus_aabb(const AABB &p_bounds);
 
 	void assign_pending_data_pointers(
 			Node3D *p_preview_node,

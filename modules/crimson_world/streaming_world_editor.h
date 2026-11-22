@@ -46,6 +46,7 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	enum CellAction {
 		LOAD_CELLS,
 		UNLOAD_CELLS,
+		EXTEND_TERRAIN,
 		FILL_CELLS,
 		PLAY_FROM_CELL,
 	};
@@ -62,18 +63,23 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	Vector2 map_pan;
 	real_t map_zoom = 1.0;
 	bool selecting = false;
+	bool selection_dragged = false;
 	bool panning = false;
 
 	StreamingWorld *_get_world() const;
 	void _update_world_selection();
 	void _refresh();
 	void _draw_cell_map();
+	void _draw_cell_axes(const Rect2 &p_canvas, const Rect2 &p_map_rect, Vector2i p_count, const Color &p_background, const Color &p_foreground);
 	void _cell_map_input(const Ref<InputEvent> &p_event);
+	Rect2 _get_map_area() const;
 	Rect2 _get_map_rect() const;
 	Vector2i _get_cell_at(const Vector2 &p_position) const;
 	void _select_to(const Vector2i &p_cell);
+	void _focus_selection(StreamingWorld *p_world) const;
 	void _popup_cell_menu(const Vector2 &p_position);
 	void _cell_action_pressed(int p_id);
+	void _extend_selection(StreamingWorld *p_world);
 	void _fill_selection(StreamingWorld *p_world);
 	void _play_from_selection(StreamingWorld *p_world);
 

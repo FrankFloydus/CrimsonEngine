@@ -49,6 +49,7 @@ Error bake_cell(const Ref<ArrayMesh> &p_mesh, const Vector2i &p_cell, const Stri
 
 struct TerrainBakeFile {
 	String name;
+	bool remove_only = false;
 	bool backed_up = false;
 	bool installed = false;
 };
@@ -84,6 +85,15 @@ Error CrimsonTerrain::save_terrain() {
 	}
 
 	if (error == OK) {
+		// Undoing a saved extension retires only the previously authored cell scenes
+		// outside the restored footprint, using the same rollback as replaced files.
+		for (int z = 0; z < saved_cell_count.y; ++z) {
+			for (int x = 0; x < saved_cell_count.x; ++x) {
+				if (!_is_valid_cell(Vector2i(x, z))) {
+					files.push_back({ vformat("cell_%d_%d.scn", x, z), true });
+				}
+			}
+		}
 		for (TerrainBakeFile &file : files) {
 			const String destination = storage_path.path_join(file.name);
 			if (FileAccess::exists(destination)) {
@@ -92,6 +102,9 @@ Error CrimsonTerrain::save_terrain() {
 					break;
 				}
 				file.backed_up = true;
+			}
+			if (file.remove_only) {
+				continue;
 			}
 			error = DirAccess::rename_absolute(stage.path_join(file.name), destination);
 			if (error != OK) {

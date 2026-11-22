@@ -30,6 +30,8 @@
 
 #include "crimson_terrain.h"
 
+#include "streaming_world.h"
+
 #include "core/config/engine.h"
 #include "core/io/image.h"
 #include "core/io/resource_loader.h"
@@ -43,6 +45,10 @@
 
 void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("create_flat", "cell_count", "cell_size"), &CrimsonTerrain::create_flat);
+	ClassDB::bind_method(D_METHOD("can_extend_to_region", "region"), &CrimsonTerrain::can_extend_to_region);
+	ClassDB::bind_method(D_METHOD("extend_to_region", "region"), &CrimsonTerrain::extend_to_region);
+	ClassDB::bind_method(D_METHOD("set_terrain_layout", "cell_count", "heights", "preview_region"), &CrimsonTerrain::set_terrain_layout);
+	ClassDB::bind_method(D_METHOD("get_region_bounds", "region"), &CrimsonTerrain::get_region_bounds);
 	ClassDB::bind_method(D_METHOD("_set_cell_count", "cell_count"), &CrimsonTerrain::_set_cell_count);
 	ClassDB::bind_method(D_METHOD("get_cell_count"), &CrimsonTerrain::get_cell_count);
 	ClassDB::bind_method(D_METHOD("_set_cell_size", "cell_size"), &CrimsonTerrain::_set_cell_size);
@@ -52,6 +58,7 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_heights"), &CrimsonTerrain::get_heights);
 	ClassDB::bind_method(D_METHOD("set_heights", "heights"), &CrimsonTerrain::set_heights);
 	ClassDB::bind_method(D_METHOD("apply_height_brush", "global_hit", "radius", "amount"), &CrimsonTerrain::apply_height_brush);
+	ClassDB::bind_method(D_METHOD("flatten_height_brush", "global_hit", "radius", "amount", "global_height"), &CrimsonTerrain::flatten_height_brush);
 	ClassDB::bind_method(D_METHOD("set_storage_path", "path"), &CrimsonTerrain::set_storage_path);
 	ClassDB::bind_method(D_METHOD("get_storage_path"), &CrimsonTerrain::get_storage_path);
 	ClassDB::bind_method(D_METHOD("get_cell_scene_path", "cell"), &CrimsonTerrain::get_cell_scene_path);
@@ -77,10 +84,10 @@ void CrimsonTerrain::_notification(int p_what) {
 			_load_heightfield();
 		}
 		if (_has_height_data()) {
-			for (int z = 0; z < cell_count.y; ++z) {
-				for (int x = 0; x < cell_count.x; ++x) {
-					_update_cell_preview(Vector2i(x, z));
-				}
+			const int total_cells = cell_count.x * cell_count.y;
+			const int initial_previews = total_cells > MAX_CELL_PREVIEWS ? LARGE_TERRAIN_INITIAL_PREVIEWS : total_cells;
+			for (int i = 0; i < initial_previews; ++i) {
+				set_cell_preview_visible(Vector2i(i % cell_count.x, i / cell_count.x), true);
 			}
 		}
 	}
@@ -126,7 +133,7 @@ void CrimsonTerrain::_set_cell_size(int p_cell_size) {
 
 bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	ERR_FAIL_COND_V(has_terrain(), false);
-	ERR_FAIL_COND_V(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_CELLS_PER_AXIS || p_cell_count.y > MAX_CELLS_PER_AXIS || p_cell_size < 1, false);
+	ERR_FAIL_COND_V(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_INITIAL_CELLS_PER_AXIS || p_cell_count.y > MAX_INITIAL_CELLS_PER_AXIS || p_cell_size < 1, false);
 
 	PackedFloat32Array initial_heights;
 	const int width = p_cell_count.x * SEGMENTS_PER_CELL + 1;
@@ -138,8 +145,164 @@ bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	cell_size = p_cell_size;
 	heights = initial_heights;
 	_update_changed_samples(Vector2i(), Vector2i(width - 1, depth - 1));
+	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree()) {
+		for (int z = 0; z < cell_count.y; ++z) {
+			for (int x = 0; x < cell_count.x; ++x) {
+				set_cell_preview_visible(Vector2i(x, z), true);
+			}
+		}
+	}
 	emit_signal(SNAME("terrain_cells_changed"));
 	return true;
+}
+
+bool CrimsonTerrain::_get_extension_size(const Rect2i &p_region, Vector2i &r_count) const {
+	const StreamingWorld *world = Object::cast_to<StreamingWorld>(get_parent());
+	if (!Engine::get_singleton()->is_editor_hint() || !_has_height_data() || !world || world->get_cell_size() != cell_size) {
+		return false;
+	}
+
+	const Vector2i limit = (world->get_world_size() / cell_size).min(Vector2i(MAX_CELLS_PER_AXIS, MAX_CELLS_PER_AXIS));
+	const Vector2i start = p_region.position;
+	if (start.x < 0 || start.y < 0 || p_region.size.x < 1 || p_region.size.y < 1 ||
+			p_region.size.x > limit.x - start.x || p_region.size.y > limit.y - start.y) {
+		return false;
+	}
+	if (start.x > cell_count.x || start.y > cell_count.y || start == cell_count) {
+		return false;
+	}
+
+	r_count = cell_count.max(p_region.get_end());
+	return r_count != cell_count && r_count.x <= limit.x && r_count.y <= limit.y;
+}
+
+bool CrimsonTerrain::can_extend_to_region(const Rect2i &p_region) const {
+	Vector2i count;
+	return _get_extension_size(p_region, count);
+}
+
+Error CrimsonTerrain::extend_to_region(const Rect2i &p_region) {
+	Vector2i new_count;
+	if (!_get_extension_size(p_region, new_count)) {
+		return ERR_INVALID_PARAMETER;
+	}
+
+	const int old_width = _sample_width();
+	const int old_depth = _sample_depth();
+	const int new_width = new_count.x * SEGMENTS_PER_CELL + 1;
+	const int new_depth = new_count.y * SEGMENTS_PER_CELL + 1;
+
+	PackedFloat32Array expanded;
+	const Error resize_error = expanded.resize(new_width * new_depth);
+	if (resize_error != OK) {
+		return resize_error;
+	}
+
+	const float *previous = heights.ptr();
+	float *next = expanded.ptrw();
+	for (int z = 0; z < new_depth; ++z) {
+		const float *edge_row = previous + MIN(z, old_depth - 1) * old_width;
+		float *row = next + z * new_width;
+		int x = 0;
+		if (z < old_depth) {
+			std::memcpy(row, edge_row, old_width * sizeof(float));
+			x = old_width;
+		}
+		// Keep every existing sample. Carry its edge into the new area and taper the
+		// added ground to zero within one cell, including around the outer corner.
+		for (; x < new_width; ++x) {
+			const int from_edge = MAX(x - (old_width - 1), z - (old_depth - 1));
+			const real_t ratio = 1.0 - real_t(MIN(from_edge, SEGMENTS_PER_CELL)) / SEGMENTS_PER_CELL;
+			row[x] = edge_row[MIN(x, old_width - 1)] * ratio * ratio * (3.0 - 2.0 * ratio);
+		}
+	}
+
+	set_terrain_layout(new_count, expanded, p_region);
+	return OK;
+}
+
+void CrimsonTerrain::set_terrain_layout(Vector2i p_cell_count, const PackedFloat32Array &p_heights, const Rect2i &p_preview_region) {
+	ERR_FAIL_COND(!Engine::get_singleton()->is_editor_hint() || !_has_height_data());
+	ERR_FAIL_COND(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_CELLS_PER_AXIS || p_cell_count.y > MAX_CELLS_PER_AXIS);
+	const int next_width = p_cell_count.x * SEGMENTS_PER_CELL + 1;
+	const int next_depth = p_cell_count.y * SEGMENTS_PER_CELL + 1;
+	ERR_FAIL_COND(p_heights.size() != next_width * next_depth);
+	if (p_cell_count == cell_count) {
+		set_heights(p_heights);
+		return;
+	}
+
+	const Vector2i previous_count = cell_count;
+	const Rect2i previous_area(Vector2i(), previous_count);
+	const Vector2i overlap = previous_count.min(p_cell_count);
+	const int previous_width = _sample_width();
+	const size_t shared_row_bytes = (overlap.x * SEGMENTS_PER_CELL + 1) * sizeof(float);
+	bool shared_heights_changed = false;
+	for (int z = 0; z <= overlap.y * SEGMENTS_PER_CELL; ++z) {
+		if (std::memcmp(heights.ptr() + z * previous_width, p_heights.ptr() + z * next_width, shared_row_bytes) != 0) {
+			shared_heights_changed = true;
+			break;
+		}
+	}
+
+	cell_count = p_cell_count;
+	heights = p_heights;
+	// The overlap remains intact in the normal extend/undo path. Its old outer
+	// edges still need to be rebuilt because the normals now sample new neighbors.
+	for (int z = 0; z < MAX(cell_count.y, previous_count.y); ++z) {
+		for (int x = 0; x < MAX(cell_count.x, previous_count.x); ++x) {
+			const Vector2i cell(x, z);
+			if (!_is_valid_cell(cell)) {
+				_remove_cell_preview(cell);
+				dirty_cells.erase(cell);
+				continue;
+			}
+			const bool changed_east_edge = cell_count.x != previous_count.x && x == overlap.x - 1;
+			const bool changed_south_edge = cell_count.y != previous_count.y && z == overlap.y - 1;
+			if (shared_heights_changed || changed_east_edge || changed_south_edge || !previous_area.has_point(cell)) {
+				dirty_cells.insert(cell);
+				if (preview_cells.has(cell)) {
+					_refresh_preview_cell(cell);
+				}
+			}
+		}
+	}
+
+	const Rect2i new_area(Vector2i(), cell_count);
+	const Rect2i preview_area = cell_count.x * cell_count.y <= MAX_CELL_PREVIEWS ? new_area : new_area.intersection(p_preview_region);
+	for (int z = preview_area.position.y; z < preview_area.get_end().y; ++z) {
+		for (int x = preview_area.position.x; x < preview_area.get_end().x; ++x) {
+			const Vector2i cell(x, z);
+			if (!previous_area.has_point(cell)) {
+				set_cell_preview_visible(cell, true);
+			}
+		}
+	}
+	emit_signal(SNAME("terrain_cells_changed"));
+	emit_signal(SNAME("terrain_edited"));
+}
+
+AABB CrimsonTerrain::get_region_bounds(const Rect2i &p_region) const {
+	const Rect2i region = Rect2i(Vector2i(), cell_count).intersection(p_region);
+	if (!_has_height_data() || !region.has_area()) {
+		return AABB();
+	}
+
+	const Vector2i start = region.position * SEGMENTS_PER_CELL;
+	const Vector2i end = region.get_end() * SEGMENTS_PER_CELL;
+	const int width = _sample_width();
+	const float *samples = heights.ptr();
+	float minimum = samples[start.y * width + start.x];
+	float maximum = minimum;
+	for (int z = start.y; z <= end.y; ++z) {
+		for (int x = start.x; x <= end.x; ++x) {
+			const float value = samples[z * width + x];
+			minimum = MIN(minimum, value);
+			maximum = MAX(maximum, value);
+		}
+	}
+	return AABB(Vector3(real_t(region.position.x) * cell_size, minimum, real_t(region.position.y) * cell_size),
+			Vector3(real_t(region.size.x) * cell_size, maximum - minimum, real_t(region.size.y) * cell_size));
 }
 
 String CrimsonTerrain::get_cell_scene_path(Vector2i p_cell) const {
@@ -151,7 +314,7 @@ String CrimsonTerrain::get_cell_scene_path(Vector2i p_cell) const {
 
 void CrimsonTerrain::_load_heightfield() {
 	const String path = storage_path.path_join("heightfield.res");
-	const Ref<Image> heightfield = ResourceLoader::load(path, "Image");
+	const Ref<Image> heightfield = ResourceLoader::load(path, "Image", ResourceFormatLoader::CACHE_MODE_IGNORE);
 	ERR_FAIL_COND_MSG(heightfield.is_null() || heightfield->get_format() != Image::FORMAT_RF ||
 					heightfield->has_mipmaps() || heightfield->get_width() != _sample_width() || heightfield->get_height() != _sample_depth(),
 			vformat("Invalid or missing terrain heightfield at %s.", path));
@@ -161,9 +324,11 @@ void CrimsonTerrain::_load_heightfield() {
 	const Error error = heights.resize(sample_count);
 	ERR_FAIL_COND(error != OK);
 	std::memcpy(heights.ptrw(), bytes.ptr(), bytes.size());
+	saved_cell_count = cell_count;
 }
 
 void CrimsonTerrain::_mark_saved() {
+	saved_cell_count = cell_count;
 	dirty_cells.clear();
 	emit_signal(SNAME("terrain_cells_changed"));
 	emit_signal(SNAME("terrain_edited"));
@@ -191,6 +356,20 @@ void CrimsonTerrain::set_heights(const PackedFloat32Array &p_heights) {
 }
 
 void CrimsonTerrain::apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount) {
+	_apply_height_brush(p_global_hit, p_radius, p_amount, false, 0.0);
+}
+
+void CrimsonTerrain::flatten_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height) {
+	if (p_amount <= 0 || !Math::is_finite(p_global_height)) {
+		return;
+	}
+	const real_t local_height = to_local(Vector3(p_global_hit.x, p_global_height, p_global_hit.z)).y;
+	if (Math::is_finite(local_height)) {
+		_apply_height_brush(p_global_hit, p_radius, p_amount, true, local_height);
+	}
+}
+
+void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height) {
 	if (!_has_height_data() || p_radius <= 0 || p_amount == 0 || !Math::is_finite(p_radius) || !Math::is_finite(p_amount)) {
 		return;
 	}
@@ -221,7 +400,8 @@ void CrimsonTerrain::apply_height_brush(Vector3 p_global_hit, real_t p_radius, r
 				continue;
 			}
 			const int index = z * width + x;
-			const float height = samples[index] + p_amount * weight * weight * (3.0 - 2.0 * weight);
+			const real_t delta = p_amount * weight * weight * (3.0 - 2.0 * weight);
+			const float height = p_flatten ? Math::move_toward(real_t(samples[index]), p_local_height, delta) : real_t(samples[index]) + delta;
 			if (Math::is_finite(height) && height != samples[index]) {
 				samples[index] = height;
 				first = first.min(Vector2i(x, z));
@@ -240,13 +420,12 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 	// even when the brush changes a sample one grid step away from their edge.
 	const Vector2i min_cell = (p_first - Vector2i(2, 2)).max(Vector2i()) / SEGMENTS_PER_CELL;
 	const Vector2i max_cell = ((p_last + Vector2i(1, 1)) / SEGMENTS_PER_CELL).min(cell_count - Vector2i(1, 1));
-	const bool preview = Engine::get_singleton()->is_editor_hint() && is_inside_tree();
 	for (int z = min_cell.y; z <= max_cell.y; ++z) {
 		for (int x = min_cell.x; x <= max_cell.x; ++x) {
 			const Vector2i cell(x, z);
 			dirty_cells.insert(cell);
-			if (preview) {
-				_update_cell_preview(cell);
+			if (preview_cells.has(cell)) {
+				_refresh_preview_cell(cell);
 			}
 		}
 	}
@@ -321,7 +500,7 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	return mesh;
 }
 
-void CrimsonTerrain::_update_cell_preview(Vector2i p_cell) {
+void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 	MeshInstance3D *const *existing = preview_cells.getptr(p_cell);
 	MeshInstance3D *mesh_instance = existing ? *existing : nullptr;
 	if (!mesh_instance) {
@@ -334,9 +513,23 @@ void CrimsonTerrain::_update_cell_preview(Vector2i p_cell) {
 	mesh_instance->set_mesh(_make_tile_mesh(p_cell));
 }
 
+void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {
+	if (MeshInstance3D *const *found = preview_cells.getptr(p_cell)) {
+		MeshInstance3D *cell = *found;
+		preview_cells.erase(p_cell);
+		remove_child(cell);
+		cell->queue_free();
+	}
+}
+
 void CrimsonTerrain::set_cell_preview_visible(Vector2i p_cell, bool p_visible) {
-	if (MeshInstance3D *const *cell = preview_cells.getptr(p_cell)) {
-		(*cell)->set_visible(p_visible);
+	if (!p_visible) {
+		_remove_cell_preview(p_cell);
+		return;
+	}
+	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && _is_valid_cell(p_cell) && _has_height_data() &&
+			!preview_cells.has(p_cell) && preview_cells.size() < MAX_CELL_PREVIEWS) {
+		_refresh_preview_cell(p_cell);
 	}
 }
 

@@ -5434,10 +5434,8 @@ void Node3DEditorViewport::focus_selection() {
 }
 
 void Node3DEditorViewport::focus_aabb() {
-	Vector3 center;
 	AABB combined_aabb;
 	bool aabb_valid = false;
-	float required_distance = 0.0f;
 
 	const List<Node *> &selection = editor_selection->get_top_selected_node_list();
 	if (!selection.is_empty()) {
@@ -5487,21 +5485,30 @@ void Node3DEditorViewport::focus_aabb() {
 	}
 
 	if (aabb_valid) {
-		center = combined_aabb.get_center();
-
-		float aabb_radius = combined_aabb.get_size().length() * 0.5f;
-		float fov_rad = Math::deg_to_rad(get_fov());
-		required_distance = aabb_radius / Math::tan(fov_rad * 0.5f);
-		required_distance *= 1.2f;
-		required_distance = CLAMP(required_distance, get_znear() * 2.0f, get_zfar() * 0.8f);
-
-		view_3d_controller->cursor.pos_x = center.x;
-		view_3d_controller->cursor.pos_y = center.y;
-		view_3d_controller->cursor.pos_z = center.z;
-		view_3d_controller->cursor.distance = required_distance;
+		_frame_bounds(combined_aabb);
 	} else {
 		focus_selection();
 	}
+}
+
+void Node3DEditorViewport::focus_aabb(const AABB &p_bounds) {
+	_disable_follow_mode();
+	focused_node_id = ObjectID();
+	_frame_bounds(p_bounds);
+}
+
+void Node3DEditorViewport::_frame_bounds(const AABB &p_bounds) {
+	const Vector3 center = p_bounds.get_center();
+	const real_t radius = p_bounds.size.length() * 0.5f;
+	const Size2 viewport_size = surface->get_size();
+	const real_t aspect = viewport_size.y > 0 ? CLAMP(viewport_size.aspect(), real_t(0.1), real_t(1.0)) : real_t(1.0);
+	const real_t half_fov_tan = Math::tan(Math::deg_to_rad(get_fov()) * 0.5f) * aspect;
+	const real_t distance = CLAMP(radius / half_fov_tan * 1.2f, real_t(get_znear() * 2.0f), real_t(get_zfar() * 0.8f));
+
+	view_3d_controller->cursor.pos_x = center.x;
+	view_3d_controller->cursor.pos_y = center.y;
+	view_3d_controller->cursor.pos_z = center.z;
+	view_3d_controller->cursor.distance = distance;
 }
 
 void Node3DEditorViewport::assign_pending_data_pointers(Node3D *p_preview_node, AABB *p_preview_bounds, AcceptDialog *p_accept) {
