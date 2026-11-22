@@ -150,7 +150,8 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 				tile.button->set_name(vformat("TerrainPaintLayer%d", layer));
 				tile.button->set_toggle_mode(true);
 				tile.button->set_button_group(palette_group);
-				tile.button->set_custom_minimum_size(Size2(89, 111) * EDSCALE);
+				tile.button->set_custom_minimum_size(Size2(89, 113) * EDSCALE);
+				tile.button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 				tile.button->set_clip_contents(true);
 				tile.button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_select_paint_layer).bind(layer));
 				palette->add_child(tile.button);
@@ -159,6 +160,7 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 				tile_content->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 				tile.button->add_child(tile_content);
 				tile_content->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT, Control::PRESET_MODE_MINSIZE, 4 * EDSCALE);
+				tile_content->set_offset(SIDE_BOTTOM, -12 * EDSCALE);
 
 				tile.thumbnail = memnew(TextureRect);
 				tile.thumbnail->set_name("TerrainPaintThumbnail");
@@ -179,8 +181,12 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 				tile.selection = memnew(ColorRect);
 				tile.selection->set_name("TerrainPaintSelection");
 				tile.selection->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-				tile.selection->set_custom_minimum_size(Size2(0, 3 * EDSCALE));
-				tile_content->add_child(tile.selection);
+				tile.button->add_child(tile.selection);
+				tile.selection->set_anchors_and_offsets_preset(Control::PRESET_BOTTOM_WIDE);
+				tile.selection->set_offset(SIDE_LEFT, 8 * EDSCALE);
+				tile.selection->set_offset(SIDE_RIGHT, -8 * EDSCALE);
+				tile.selection->set_offset(SIDE_TOP, -8 * EDSCALE);
+				tile.selection->set_offset(SIDE_BOTTOM, -5 * EDSCALE);
 				paint_layer_tiles.push_back(tile);
 			}
 

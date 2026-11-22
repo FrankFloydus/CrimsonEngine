@@ -2328,8 +2328,12 @@ void EditorFileSystem::_queue_update_script_class(const String &p_path, const Sc
 #ifdef MODULE_CRIMSON_WORLD_ENABLED
 static bool is_crimson_terrain_cell_bake(const String &p_path, const Vector<String> &p_dependencies) {
 	const String name = p_path.get_file();
-	if (!name.begins_with("cell_") || !name.ends_with(".scn") || p_dependencies.size() != 1 ||
-			p_dependencies[0] != p_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE)) {
+	if (!name.begins_with("cell_") || !name.ends_with(".scn") || p_dependencies.size() != 1) {
+		return false;
+	}
+	const String &dependency = p_dependencies[0];
+	const String dependency_path = dependency.contains("::") ? dependency.get_slice("::", 2) : dependency;
+	if (dependency_path != p_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE)) {
 		return false;
 	}
 	const String x = name.get_slicec('_', 1);
