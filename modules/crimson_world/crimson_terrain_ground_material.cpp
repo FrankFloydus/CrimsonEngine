@@ -46,7 +46,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 soil_color_gain = vec3(0.15, 0.18, 0.15);
+uniform vec3 soil_color_gain = vec3(0.185);
 
 const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 
@@ -89,9 +89,9 @@ void fragment() {
 	float local_light = dot(textureLod(soil_albedo, soil_uv, local_level).rgb, LUMINANCE);
 	soil *= clamp(mean_light / max(local_light, 0.0001), 0.35, 2.8);
 
-	float luminance = dot(soil, LUMINANCE);
+	// A neutral exposure adjustment keeps the scan's material colors distinct.
 	vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
-	ALBEDO = mix(vec3(luminance), soil, 0.25) * gain;
+	ALBEDO = soil * gain;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.24;
 
@@ -142,6 +142,11 @@ void update_crimson_terrain_ground_shader(const Ref<ShaderMaterial> &p_material)
 	const String code = shader->get_code();
 	if (code != GROUND_SHADER && code.contains("uniform vec3 soil_color_gain")) {
 		// A baked stock material keeps its textures and settings when its shader is updated.
+		const StringName gain_uniform = SNAME("soil_color_gain");
+		const Variant saved_gain = p_material->get_shader_parameter(gain_uniform);
 		shader->set_code(GROUND_SHADER);
+		if (saved_gain.get_type() == Variant::VECTOR3 && Vector3(saved_gain).is_equal_approx(Vector3(0.15, 0.18, 0.15))) {
+			p_material->set_shader_parameter(gain_uniform, Variant());
+		}
 	}
 }
