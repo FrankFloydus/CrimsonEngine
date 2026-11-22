@@ -155,8 +155,8 @@ void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_materia
 	if (code == GROUND_SHADER || !code.contains("uniform vec3 soil_color_gain")) {
 		return;
 	}
-	shader->set_code(GROUND_SHADER);
 	if (!code.contains("uniform sampler2D soil_normal : hint_normal")) {
+		shader->set_code(GROUND_SHADER);
 		return;
 	}
 
@@ -164,6 +164,7 @@ void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_materia
 	ERR_FAIL_COND(albedo.is_null());
 	const StringName gain_uniform = SNAME("soil_color_gain");
 	const Variant saved_gain = p_material->get_shader_parameter(gain_uniform);
+	shader->set_code(GROUND_SHADER);
 	p_material->set_shader_parameter(SNAME("soil_albedo"), albedo);
 	p_material->set_shader_parameter(SNAME("soil_normal"), Variant());
 	if (saved_gain.get_type() == Variant::VECTOR3) {

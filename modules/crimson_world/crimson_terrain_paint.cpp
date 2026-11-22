@@ -150,10 +150,10 @@ void CrimsonTerrain::_clip_paint_weights() {
 			continue;
 		}
 		PackedByteArray bytes = entry.value;
-		uint8_t *data = bytes.ptrw();
+		uint8_t *block_data = bytes.ptrw();
 		for (int y = 0; y < PAINT_BLOCK_SIDE; ++y) {
 			const int keep_width = y < keep.size.y ? keep.size.x : 0;
-			std::memset(data + paint_sample_offset(Vector2i(keep_width, y)), 0, (PAINT_BLOCK_SIDE - keep_width) * PAINT_CHANNELS);
+			std::memset(block_data + paint_sample_offset(Vector2i(keep_width, y)), 0, (PAINT_BLOCK_SIDE - keep_width) * PAINT_CHANNELS);
 		}
 		if (std::any_of(bytes.begin(), bytes.end(), [](uint8_t p_weight) { return p_weight != 0; })) {
 			clipped[entry.key] = bytes;
@@ -262,7 +262,7 @@ void CrimsonTerrain::apply_paint_brush(Vector3 p_global_hit, real_t p_radius, re
 			if (bytes.is_empty()) {
 				ERR_CONTINUE(bytes.resize_initialized(PAINT_BLOCK_BYTES) != OK);
 			}
-			uint8_t *data = bytes.ptrw();
+			uint8_t *block_data = bytes.ptrw();
 			bool block_changed = false;
 			for (int y = min_sample.y; y <= max_sample.y; ++y) {
 				for (int x = min_sample.x; x <= max_sample.x; ++x) {
@@ -274,7 +274,7 @@ void CrimsonTerrain::apply_paint_brush(Vector3 p_global_hit, real_t p_radius, re
 					const real_t coverage = falloff > 0 ? Math::smoothstep(real_t(0), falloff, 1 - Math::sqrt(distance_squared) / radius) : real_t(1);
 					const int dab_weight = Math::round(amount * coverage);
 					const int target = Math::round(opacity * coverage);
-					if (paint_sample(data + paint_sample_offset(sample - start), p_layer, dab_weight, target)) {
+					if (paint_sample(block_data + paint_sample_offset(sample - start), p_layer, dab_weight, target)) {
 						block_changed = true;
 						changed_first = changed_first.min(sample);
 						changed_last = changed_last.max(sample);
