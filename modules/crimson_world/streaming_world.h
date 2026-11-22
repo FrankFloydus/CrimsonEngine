@@ -179,7 +179,6 @@ public:
 	void unload_editor_region(const Rect2i &p_region);
 	void fill_test_cells(const Rect2i &p_region);
 
-	Vector3 get_origin_offset() const { return _tile_position(origin_cell, Vector2i()); }
 	Dictionary get_diagnostics() const;
 	PackedStringArray get_configuration_warnings() const override;
 };

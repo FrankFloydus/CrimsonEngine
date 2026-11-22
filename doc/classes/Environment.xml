@@ -105,18 +105,10 @@
 			If [code]true[/code], fog effects are enabled.
 		</member>
 		<member name="fog_height" type="float" setter="set_fog_height" getter="get_fog_height" default="0.0">
-			The height at which the height fog effect begins. When [member fog_height_integrated] is active, this is the world-space Y at which the exponential layer has the density specified by [member fog_density].
+			The height at which the height fog effect begins.
 		</member>
 		<member name="fog_height_density" type="float" setter="set_fog_height_density" getter="get_fog_height_density" default="0.0">
 			The density used to increase fog as height decreases. To make fog increase as height increases, use a negative value.
-			This parameter is ignored by ray-integrated height fog.
-		</member>
-		<member name="fog_height_falloff" type="float" setter="set_fog_height_falloff" getter="get_fog_height_falloff" default="0.01">
-			The rate at which the density of the ray-integrated layer decays with elevation, in inverse world units. A value of [code]0.0[/code] produces a uniform layer. At a height of one divided by the falloff above [member fog_height], the density is approximately 37 percent of [member fog_density].
-		</member>
-		<member name="fog_height_integrated" type="bool" setter="set_fog_height_integrated" getter="is_fog_height_integrated" default="false">
-			If [code]true[/code], exponential fog evaluates the density along each viewing ray through an exponential height layer. Uses [member fog_height], [member fog_height_falloff], and [member fog_start_distance].
-			This affects surfaces in the Forward+ rendering method when [member fog_mode] is [constant FOG_MODE_EXPONENTIAL]. Sky fog and volumetric fog are controlled separately.
 		</member>
 		<member name="fog_light_color" type="Color" setter="set_fog_light_color" getter="get_fog_light_color" default="Color(0.518, 0.553, 0.608, 1)">
 			The fog's color.
@@ -130,9 +122,6 @@
 		<member name="fog_sky_affect" type="float" setter="set_fog_sky_affect" getter="get_fog_sky_affect" default="1.0">
 			The factor to use when affecting the sky with non-volumetric fog. [code]1.0[/code] means that fog can fully obscure the sky. Lower values reduce the impact of fog on sky rendering, with [code]0.0[/code] not affecting sky rendering at all.
 			[b]Note:[/b] [member fog_sky_affect] has no visual effect if [member fog_aerial_perspective] is [code]1.0[/code].
-		</member>
-		<member name="fog_start_distance" type="float" setter="set_fog_start_distance" getter="get_fog_start_distance" default="0.0">
-			The distance along the viewing ray before fog begins accumulating. Only used when ray-integrated height fog is active.
 		</member>
 		<member name="fog_sun_scatter" type="float" setter="set_fog_sun_scatter" getter="get_fog_sun_scatter" default="0.0">
 			If set above [code]0.0[/code], renders the scene's directional light(s) in the fog color depending on the view angle. This can be used to give the impression that the sun is "piercing" through the fog.

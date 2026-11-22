@@ -107,7 +107,6 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("load_editor_region", "region"), &StreamingWorld::load_editor_region);
 	ClassDB::bind_method(D_METHOD("unload_editor_region", "region"), &StreamingWorld::unload_editor_region);
 	ClassDB::bind_method(D_METHOD("fill_test_cells", "region"), &StreamingWorld::fill_test_cells);
-	ClassDB::bind_method(D_METHOD("get_origin_offset"), &StreamingWorld::get_origin_offset);
 	ClassDB::bind_method(D_METHOD("get_diagnostics"), &StreamingWorld::get_diagnostics);
 
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "world_size", PROPERTY_HINT_RANGE, "1,1000000,1,suffix:m"), "set_world_size", "get_world_size");
@@ -120,7 +119,6 @@ void StreamingWorld::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::DICTIONARY, "test_terrain_meshes", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_test_terrain_meshes", "get_test_terrain_meshes");
 
 	ADD_SIGNAL(MethodInfo("world_cells_changed"));
-	ADD_SIGNAL(MethodInfo("origin_shifted", PropertyInfo(Variant::VECTOR3, "origin_offset")));
 }
 
 bool StreamingWorld::_editor_mode() const {
@@ -833,9 +831,6 @@ void StreamingWorld::_apply_playtest_spawn() {
 	const Vector2 extent = _cell_extent(playtest_spawn_cell);
 	source->set_global_position(to_global(Vector3(extent.x * 0.5, 0.6, extent.y * 0.5)));
 	source->reset_physics_interpolation();
-	if (origin_cell != Vector2i()) {
-		emit_signal(SNAME("origin_shifted"), get_origin_offset());
-	}
 }
 
 void StreamingWorld::_place_runtime_spawn_on_terrain() {
@@ -1050,7 +1045,6 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 	p_source->set_global_position(to_global(p_local_position - shift));
 	p_source->reset_physics_interpolation();
 	origin_shifts++;
-	emit_signal(SNAME("origin_shifted"), get_origin_offset());
 	return true;
 }
 
