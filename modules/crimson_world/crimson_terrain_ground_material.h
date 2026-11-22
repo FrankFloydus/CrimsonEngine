@@ -29,9 +29,13 @@
 /**************************************************************************/
 #pragma once
 
+#include "core/variant/typed_array.h"
 #include "scene/resources/material.h"
+
+class Texture2D;
 
 inline constexpr const char *CRIMSON_GROUND_MATERIAL_FILE = "ground_material.res";
 
 Ref<ShaderMaterial> create_crimson_terrain_ground_material();
 void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_material);
+void set_crimson_terrain_ground_paint_palette(const Ref<ShaderMaterial> &p_material, const TypedArray<Texture2D> &p_textures);

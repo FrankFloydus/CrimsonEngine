@@ -101,6 +101,9 @@ Error CrimsonTerrain::_save_distant_heightfield(const String &p_path) const {
 	const Ref<Image> image = Image::create_from_data(width, depth, false, Image::FORMAT_RF, samples.to_byte_array());
 	image->set_meta(SNAME("terrain_edge_x"), edge_x);
 	image->set_meta(SNAME("terrain_edge_z"), edge_z);
+	if (!paint_weights.is_empty()) {
+		image->set_meta(SNAME("terrain_paint_weights"), paint_weights);
+	}
 	return ResourceSaver::save(image, p_path, ResourceSaver::FLAG_COMPRESS);
 }
 
@@ -116,8 +119,10 @@ Error CrimsonTerrain::bake_distant_terrain() {
 Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 	ERR_FAIL_COND_V(!Engine::get_singleton()->is_editor_hint(), ERR_UNAVAILABLE);
 	ERR_FAIL_COND_V(!_has_height_data(), ERR_UNCONFIGURED);
-	const bool save_detailed = !p_distant_only && has_unsaved_changes();
-	if (!p_distant_only && !save_detailed && FileAccess::exists(get_distant_heightfield_path())) {
+	const bool save_detailed = !p_distant_only && !dirty_cells.is_empty();
+	const bool save_ground = !p_distant_only && (save_detailed || paint_palette_dirty);
+	const bool save_distant = p_distant_only || save_detailed || !FileAccess::exists(get_distant_heightfield_path());
+	if (!save_ground && !save_distant) {
 		return OK;
 	}
 	ERR_FAIL_COND_V_MSG(!storage_path.begins_with("res://") || storage_path.length() <= 6 || storage_path.contains(".."),
@@ -131,11 +136,11 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 	Vector<TerrainBakeFile> files;
 	String previous_ground_path;
 	bool staged_ground = false;
-	if (save_detailed) {
+	if (save_ground) {
 		const Ref<ShaderMaterial> &ground_material = _get_ground_material();
 		const String ground_path = storage_path.path_join(CRIMSON_GROUND_MATERIAL_FILE);
 		previous_ground_path = ground_material->get_path();
-		if (previous_ground_path != ground_path || !FileAccess::exists(ground_path)) {
+		if (paint_palette_dirty || previous_ground_path != ground_path || !FileAccess::exists(ground_path)) {
 			// Store one material for the whole terrain instead of copying the
 			// soil texture into every individual packed cell.
 			files.push_back({ CRIMSON_GROUND_MATERIAL_FILE });
@@ -158,6 +163,9 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 		if (error == OK) {
 			files.push_back({ "heightfield.res" });
 			const Ref<Image> source = Image::create_from_data(_sample_width(), _sample_depth(), false, Image::FORMAT_RF, heights.to_byte_array());
+			if (!paint_weights.is_empty()) {
+				source->set_meta(SNAME("terrain_paint_weights"), paint_weights);
+			}
 			error = ResourceSaver::save(source, stage.path_join("heightfield.res"), ResourceSaver::FLAG_COMPRESS);
 		}
 		if (error == OK) {
@@ -172,7 +180,7 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 		}
 	}
 
-	if (error == OK) {
+	if (save_distant && error == OK) {
 		const String name = get_distant_heightfield_path().get_file();
 		files.push_back({ name });
 		error = _save_distant_heightfield(stage.path_join(name));
@@ -230,7 +238,7 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 	}
 	DirAccess::remove_absolute(stage);
 
-	if (error == OK && save_detailed) {
+	if (error == OK && save_ground) {
 		_mark_saved();
 	}
 	return error;

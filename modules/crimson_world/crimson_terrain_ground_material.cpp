@@ -35,6 +35,7 @@
 #include "scene/resources/image_texture.h"
 
 #include <cstring>
+#include <iterator>
 
 namespace {
 constexpr const char *GROUND_SHADER = R"(
@@ -43,6 +44,12 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 soil_color_gain = vec3(1.0);
+uniform sampler2D paint_base_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paint_layer_1_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paint_layer_2_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paint_layer_3_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool paint_base_enabled = false;
+uniform vec3 paint_layers_enabled = vec3(0.0);
 
 const vec3 LUMINANCE = vec3(0.2126, 0.7152, 0.0722);
 
@@ -66,10 +73,30 @@ void fragment() {
 	// A continuous offset breaks up repeats and stays fixed in authored terrain coordinates.
 	vec2 warp = vec2(ground_noise(UV * 0.2 + vec2(13.7, 2.1)), ground_noise(UV * 0.2 + vec2(43.9, 25.3))) - 0.5;
 	vec2 soil_uv = UV * 0.4 + warp * 1.15;
-	vec3 soil = texture(soil_albedo, soil_uv).rgb;
+	// Missing vertex colors read as white, with alpha 1. Native paint data uses alpha 0.
+	vec3 weights = clamp(COLOR.rgb, vec3(0.0), vec3(1.0)) * (1.0 - COLOR.a) * paint_layers_enabled;
+	float weight_sum = dot(weights, vec3(1.0));
+	weights /= max(weight_sum, 1.0);
+	float base_weight = max(0.0, 1.0 - weight_sum);
+	vec2 uv_dx = dFdx(soil_uv);
+	vec2 uv_dy = dFdy(soil_uv);
 
-	vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
-	ALBEDO = soil * gain;
+	vec3 soil = vec3(0.0);
+	if (base_weight > 0.0) {
+		vec3 base = paint_base_enabled ? textureGrad(paint_base_albedo, soil_uv, uv_dx, uv_dy).rgb : textureGrad(soil_albedo, soil_uv, uv_dx, uv_dy).rgb;
+		vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
+		soil += base * (paint_base_enabled ? vec3(1.0) : gain) * base_weight;
+	}
+	if (weights.x > 0.0) {
+		soil += textureGrad(paint_layer_1_albedo, soil_uv, uv_dx, uv_dy).rgb * weights.x;
+	}
+	if (weights.y > 0.0) {
+		soil += textureGrad(paint_layer_2_albedo, soil_uv, uv_dx, uv_dy).rgb * weights.y;
+	}
+	if (weights.z > 0.0) {
+		soil += textureGrad(paint_layer_3_albedo, soil_uv, uv_dx, uv_dy).rgb * weights.z;
+	}
+	ALBEDO = soil;
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.24;
 
@@ -124,7 +151,12 @@ void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_materia
 	if (shader.is_null()) {
 		return;
 	}
-	if (!shader->get_code().contains("uniform sampler2D soil_normal : hint_normal")) {
+	const String code = shader->get_code();
+	if (code == GROUND_SHADER || !code.contains("uniform vec3 soil_color_gain")) {
+		return;
+	}
+	shader->set_code(GROUND_SHADER);
+	if (!code.contains("uniform sampler2D soil_normal : hint_normal")) {
 		return;
 	}
 
@@ -132,7 +164,6 @@ void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_materia
 	ERR_FAIL_COND(albedo.is_null());
 	const StringName gain_uniform = SNAME("soil_color_gain");
 	const Variant saved_gain = p_material->get_shader_parameter(gain_uniform);
-	shader->set_code(GROUND_SHADER);
 	p_material->set_shader_parameter(SNAME("soil_albedo"), albedo);
 	p_material->set_shader_parameter(SNAME("soil_normal"), Variant());
 	if (saved_gain.get_type() == Variant::VECTOR3) {
@@ -141,4 +172,28 @@ void update_crimson_terrain_ground_material(const Ref<ShaderMaterial> &p_materia
 			p_material->set_shader_parameter(gain_uniform, Variant());
 		}
 	}
+}
+
+void set_crimson_terrain_ground_paint_palette(const Ref<ShaderMaterial> &p_material, const TypedArray<Texture2D> &p_textures) {
+	ERR_FAIL_COND(p_material.is_null());
+
+	const StringName paint_albedos[] = {
+		SNAME("paint_base_albedo"),
+		SNAME("paint_layer_1_albedo"),
+		SNAME("paint_layer_2_albedo"),
+		SNAME("paint_layer_3_albedo"),
+	};
+	Vector3 layers_enabled;
+	bool base_enabled = false;
+	for (int slot = 0; slot < int(std::size(paint_albedos)); ++slot) {
+		const Ref<Texture2D> texture = slot < p_textures.size() ? Ref<Texture2D>(p_textures[slot]) : Ref<Texture2D>();
+		p_material->set_shader_parameter(paint_albedos[slot], texture.is_valid() ? Variant(texture) : Variant());
+		if (slot == 0) {
+			base_enabled = texture.is_valid();
+		} else {
+			layers_enabled[slot - 1] = texture.is_valid() ? 1.0 : 0.0;
+		}
+	}
+	p_material->set_shader_parameter(SNAME("paint_base_enabled"), base_enabled);
+	p_material->set_shader_parameter(SNAME("paint_layers_enabled"), layers_enabled);
 }

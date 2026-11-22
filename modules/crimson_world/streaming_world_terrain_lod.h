@@ -32,6 +32,7 @@
 
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
+#include "core/variant/dictionary.h"
 #include "scene/3d/node_3d.h"
 
 class MeshInstance3D;
@@ -57,6 +58,7 @@ class StreamingWorldTerrainLOD {
 	PackedFloat32Array heights;
 	PackedFloat32Array horizontal_edges;
 	PackedFloat32Array vertical_edges;
+	Dictionary paint_weights;
 	HashSet<Vector2i> detailed_cells;
 	Vector<int> cell_strides;
 	HashMap<Vector3i, Patch> patches;

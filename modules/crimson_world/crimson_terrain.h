@@ -34,9 +34,12 @@
 #include "core/math/rect2i.h"
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
+#include "core/variant/typed_array.h"
 #include "scene/3d/node_3d.h"
+#include "scene/resources/texture.h"
 
 class ArrayMesh;
+class Image;
 class MeshInstance3D;
 class ShaderMaterial;
 
@@ -52,6 +55,9 @@ class CrimsonTerrain : public Node3D {
 	String storage_path = "res://world/terrain";
 	PackedFloat32Array heights;
 	HashSet<Vector2i> dirty_cells;
+	Dictionary paint_weights;
+	TypedArray<Texture2D> paint_layer_textures;
+	bool paint_palette_dirty = false;
 
 	HashMap<Vector2i, MeshInstance3D *> preview_cells;
 	mutable Ref<ShaderMaterial> preview_material;
@@ -85,6 +91,13 @@ class CrimsonTerrain : public Node3D {
 	void _load_heightfield();
 	void _mark_saved();
 	void _update_changed_samples(Vector2i p_first, Vector2i p_last);
+	static void _bind_terrain_paint_methods();
+	void _load_paint_weights(const Ref<Image> &p_heightfield);
+	void _clip_paint_weights();
+	void _collect_painted_cells(const Rect2i &p_samples, HashSet<Vector2i> &r_cells) const;
+	void _update_painted_cells(const HashSet<Vector2i> &p_cells);
+	void _set_paint_layer_textures(const TypedArray<Texture2D> &p_textures);
+	TypedArray<Texture2D> _get_paint_layer_textures() const;
 	void _refresh_preview_cell(Vector2i p_cell);
 	void _remove_cell_preview(Vector2i p_cell);
 	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
@@ -102,6 +115,7 @@ public:
 	static constexpr int MAX_CELLS_PER_AXIS = 48;
 	static constexpr int SEGMENTS_PER_CELL = 64;
 	static constexpr int DISTANT_SEGMENTS_PER_CELL = 8;
+	static constexpr int PAINT_LAYER_COUNT = 4;
 
 	bool create_flat(Vector2i p_cell_count, int p_cell_size);
 	bool can_extend_to_region(const Rect2i &p_region) const;
@@ -111,12 +125,20 @@ public:
 	Vector2i get_cell_count() const { return cell_count; }
 	int get_cell_size() const { return cell_size; }
 	bool has_terrain() const;
-	bool has_unsaved_changes() const { return !dirty_cells.is_empty(); }
+	bool has_unsaved_changes() const { return !dirty_cells.is_empty() || paint_palette_dirty; }
 
 	PackedFloat32Array get_heights() const { return heights; }
 	void set_heights(const PackedFloat32Array &p_heights);
 	void apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount);
 	void flatten_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, real_t p_global_height);
+	Dictionary get_paint_weights() const;
+	void set_paint_weights(const Dictionary &p_weights);
+	void apply_paint_brush(Vector3 p_global_hit, real_t p_radius, real_t p_strength, real_t p_falloff, real_t p_opacity, int p_layer);
+	bool has_paint_at_cell(Vector2i p_cell) const;
+	static Color get_paint_vertex_color(const Dictionary &p_weights, Vector2i p_sample);
+	static Color get_filtered_paint_vertex_color(const Dictionary &p_weights, Vector2i p_sample, int p_radius, Vector2i p_sample_limit);
+	Ref<Texture2D> get_paint_layer_texture(int p_layer) const;
+	void set_paint_layer_texture(int p_layer, const Ref<Texture2D> &p_texture);
 	bool raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const;
 
 	void set_storage_path(const String &p_path) { storage_path = p_path; }

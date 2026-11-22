@@ -6,6 +6,7 @@
 #include "streaming_world.h"
 
 #include "core/input/input_event.h"
+#include "core/io/resource_loader.h"
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
 #include "editor/docks/editor_dock.h"
@@ -15,6 +16,7 @@
 #include "editor/editor_node.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
+#include "editor/gui/editor_file_dialog.h"
 #include "editor/plugins/editor_plugin_list.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
@@ -22,9 +24,11 @@
 #include "scene/gui/button.h"
 #include "scene/gui/grid_container.h"
 #include "scene/gui/label.h"
+#include "scene/gui/option_button.h"
 #include "scene/gui/spin_box.h"
 #include "scene/resources/immediate_mesh.h"
 #include "scene/resources/material.h"
+#include "scene/resources/texture.h"
 
 namespace {
 constexpr int MAX_STROKE_STAMPS = 16;
@@ -84,18 +88,31 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			create_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_create_terrain));
 			create_controls->add_child(create_button);
 
-			sculpt_controls = memnew(VBoxContainer);
-			content->add_child(sculpt_controls);
+			terrain_controls = memnew(VBoxContainer);
+			content->add_child(terrain_controls);
+			HBoxContainer *tools = memnew(HBoxContainer);
+			terrain_controls->add_child(tools);
 			sculpt_button = memnew(Button);
 			sculpt_button->set_name("SculptTerrain");
 			sculpt_button->set_text(TTRC("Sculpt"));
 			sculpt_button->set_toggle_mode(true);
-			sculpt_button->connect(SNAME("toggled"), callable_mp(this, &CrimsonTerrainEditorPlugin::_sculpt_toggled));
-			sculpt_controls->add_child(sculpt_button);
+			sculpt_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			sculpt_button->connect(SNAME("toggled"), callable_mp(this, &CrimsonTerrainEditorPlugin::_brush_toggled).bind(false));
+			tools->add_child(sculpt_button);
 
+			paint_button = memnew(Button);
+			paint_button->set_name("PaintTerrain");
+			paint_button->set_text(TTRC("Paint"));
+			paint_button->set_toggle_mode(true);
+			paint_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			paint_button->connect(SNAME("toggled"), callable_mp(this, &CrimsonTerrainEditorPlugin::_brush_toggled).bind(true));
+			tools->add_child(paint_button);
+
+			sculpt_settings = memnew(VBoxContainer);
+			terrain_controls->add_child(sculpt_settings);
 			GridContainer *brush_settings = memnew(GridContainer);
 			brush_settings->set_columns(2);
-			sculpt_controls->add_child(brush_settings);
+			sculpt_settings->add_child(brush_settings);
 			radius = add_terrain_control(brush_settings, TTRC("Radius"), SNAME("TerrainBrushRadius"), 4, 128, 1, 28);
 			radius->set_suffix("m");
 			strength = add_terrain_control(brush_settings, TTRC("Strength"), SNAME("TerrainBrushStrength"), 0.25, 10, 0.25, 2);
@@ -104,13 +121,70 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			Label *help = memnew(Label);
 			help->set_text(TTRC("Left-drag to raise. Shift + left-drag to lower. Ctrl + Shift + left-drag to flatten to the starting height.\nShift + wheel changes radius. Ctrl + wheel changes strength."));
 			help->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
-			sculpt_controls->add_child(help);
+			sculpt_settings->add_child(help);
+
+			paint_settings = memnew(VBoxContainer);
+			paint_settings->hide();
+			terrain_controls->add_child(paint_settings);
+			paint_layer = memnew(OptionButton);
+			paint_layer->set_name("TerrainPaintLayer");
+			paint_layer->set_fit_to_longest_item(false);
+			paint_layer->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
+			paint_settings->add_child(paint_layer);
+
+			HBoxContainer *textures = memnew(HBoxContainer);
+			paint_settings->add_child(textures);
+			add_texture_button = memnew(Button);
+			add_texture_button->set_name("AddTerrainTexture");
+			add_texture_button->set_text(TTRC("Add Texture"));
+			add_texture_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			add_texture_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_choose_paint_texture).bind(false));
+			textures->add_child(add_texture_button);
+			Button *replace_texture = memnew(Button);
+			replace_texture->set_name("ReplaceTerrainTexture");
+			replace_texture->set_text(TTRC("Replace Texture"));
+			replace_texture->set_tooltip_text(TTRC("Change the selected layer everywhere on this terrain, keeping its painted coverage."));
+			replace_texture->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			replace_texture->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_choose_paint_texture).bind(true));
+			textures->add_child(replace_texture);
+
+			GridContainer *paint_brush = memnew(GridContainer);
+			paint_brush->set_columns(2);
+			paint_settings->add_child(paint_brush);
+			paint_radius = add_terrain_control(paint_brush, TTRC("Radius"), SNAME("TerrainPaintRadius"), 4, 128, 1, 28);
+			paint_radius->set_suffix("m");
+			paint_falloff = add_terrain_control(paint_brush, TTRC("Falloff"), SNAME("TerrainPaintFalloff"), 0, 100, 1, 60);
+			paint_falloff->set_suffix("%");
+			paint_falloff->set_tooltip_text(TTRC("Portion of the brush radius that feathers toward the edge."));
+			paint_strength = add_terrain_control(paint_brush, TTRC("Strength"), SNAME("TerrainPaintStrength"), 1, 100, 1, 25);
+			paint_strength->set_suffix("%");
+			paint_strength->set_tooltip_text(TTRC("How quickly each stamp builds the selected layer."));
+			paint_opacity = add_terrain_control(paint_brush, TTRC("Max Opacity"), SNAME("TerrainPaintOpacity"), 1, 100, 1, 100);
+			paint_opacity->set_suffix("%");
+			paint_opacity->set_tooltip_text(TTRC("Maximum coverage the selected layer can reach from this brush."));
+
+			Label *paint_help = memnew(Label);
+			paint_help->set_text(TTRC("Left-drag to paint. Paint the base layer to blend back to it."));
+			paint_help->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+			paint_settings->add_child(paint_help);
+
+			texture_dialog = memnew(EditorFileDialog);
+			texture_dialog->set_name("TerrainTextureFileDialog");
+			texture_dialog->set_access(EditorFileDialog::ACCESS_RESOURCES);
+			texture_dialog->set_file_mode(EditorFileDialog::FILE_MODE_OPEN_FILE);
+			List<String> extensions;
+			ResourceLoader::get_recognized_extensions_for_type("Texture2D", &extensions);
+			for (const String &extension : extensions) {
+				texture_dialog->add_filter("*." + extension, extension.to_upper());
+			}
+			texture_dialog->connect(SNAME("file_selected"), callable_mp(this, &CrimsonTerrainEditorPlugin::_paint_texture_selected));
+			dock->add_child(texture_dialog);
 
 			save_button = memnew(Button);
 			save_button->set_name("SaveTerrain");
 			save_button->set_text(TTRC("Save Terrain"));
 			save_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_save_terrain));
-			sculpt_controls->add_child(save_button);
+			terrain_controls->add_child(save_button);
 
 			status = memnew(Label);
 			status->set_name("TerrainStatus");
@@ -129,6 +203,7 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			if (CrimsonTerrain *terrain = _get_terrain()) {
 				terrain->disconnect(SNAME("terrain_cells_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
 				terrain->disconnect(SNAME("terrain_edited"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
+				terrain->disconnect(SNAME("paint_layers_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh_paint_layers));
 			}
 			_remove_brush_ring();
 			remove_dock(dock);
@@ -154,17 +229,22 @@ void CrimsonTerrainEditorPlugin::_update_selection() {
 	if (CrimsonTerrain *previous = _get_terrain()) {
 		previous->disconnect(SNAME("terrain_cells_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
 		previous->disconnect(SNAME("terrain_edited"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
+		previous->disconnect(SNAME("paint_layers_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh_paint_layers));
 	}
 	_remove_brush_ring();
 	terrain_id = next_id;
 	sculpt_button->set_pressed_no_signal(false);
+	paint_button->set_pressed_no_signal(false);
+	_brush_toggled(false, false);
 	EditorDockManager::get_singleton()->set_dock_enabled(dock, next != nullptr);
 	if (next) {
 		water_level->set_value_no_signal(next->get_water_level());
 		next->connect(SNAME("terrain_cells_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
 		next->connect(SNAME("terrain_edited"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
+		next->connect(SNAME("paint_layers_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh_paint_layers));
 		dock->make_visible();
 	}
+	_refresh_paint_layers();
 	_refresh();
 }
 
@@ -176,7 +256,7 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 	}
 	const bool has_terrain = terrain->has_terrain();
 	create_controls->set_visible(!has_terrain);
-	sculpt_controls->set_visible(has_terrain);
+	terrain_controls->set_visible(has_terrain);
 
 	if (!has_terrain) {
 		const StreamingWorld *world = Object::cast_to<StreamingWorld>(terrain->get_parent());
@@ -203,7 +283,7 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 	save_button->set_disabled(false);
 	String terrain_status = dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path());
 	if (terrain->get_show_terrain_overview()) {
-		terrain_status += "\n" + TTR("Load cells in World Cells to sculpt them.");
+		terrain_status += "\n" + TTR("Load cells in World Cells to sculpt or paint them.");
 	}
 	status->set_text(terrain_status);
 }
@@ -252,11 +332,81 @@ void CrimsonTerrainEditorPlugin::_save_terrain() {
 	_refresh();
 }
 
-void CrimsonTerrainEditorPlugin::_sculpt_toggled(bool p_enabled) {
-	if (!p_enabled) {
-		_finish_stroke();
-		_hide_brush_ring();
+void CrimsonTerrainEditorPlugin::_brush_toggled(bool p_enabled, bool p_paint) {
+	_finish_stroke();
+	if (p_enabled) {
+		(p_paint ? sculpt_button : paint_button)->set_pressed_no_signal(false);
 	}
+	sculpt_settings->set_visible(!paint_button->is_pressed());
+	paint_settings->set_visible(paint_button->is_pressed());
+	_hide_brush_ring();
+}
+
+void CrimsonTerrainEditorPlugin::_refresh_paint_layers() {
+	const CrimsonTerrain *terrain = _get_terrain();
+	const int previous_layer = paint_layer->get_selected() >= 0 ? paint_layer->get_selected_id() : 0;
+	paint_layer->clear();
+	if (!terrain) {
+		return;
+	}
+	const Ref<Texture2D> base = terrain->get_paint_layer_texture(0);
+	paint_layer->add_item(base.is_valid() ? vformat(TTR("Base (%s)"), base->get_path().get_file().get_basename()) : TTR("Base (Forest Floor)"), 0);
+	bool has_free_layer = false;
+	for (int layer = 1; layer < CrimsonTerrain::PAINT_LAYER_COUNT; ++layer) {
+		const Ref<Texture2D> texture = terrain->get_paint_layer_texture(layer);
+		if (texture.is_valid()) {
+			paint_layer->add_item(texture->get_path().get_file().get_basename(), layer);
+		} else {
+			has_free_layer = true;
+		}
+	}
+	paint_layer->select(MAX(0, paint_layer->get_item_index(previous_layer)));
+	add_texture_button->set_disabled(!has_free_layer);
+}
+
+void CrimsonTerrainEditorPlugin::_choose_paint_texture(bool p_replace) {
+	_finish_stroke();
+	const CrimsonTerrain *terrain = _get_terrain();
+	if (!terrain) {
+		return;
+	}
+	int layer = paint_layer->get_selected_id();
+	if (!p_replace) {
+		layer = 1;
+		while (layer < CrimsonTerrain::PAINT_LAYER_COUNT && terrain->get_paint_layer_texture(layer).is_valid()) {
+			++layer;
+		}
+	}
+	if (layer < 0 || layer >= CrimsonTerrain::PAINT_LAYER_COUNT) {
+		return;
+	}
+	texture_dialog_terrain_id = terrain_id;
+	texture_dialog_layer = layer;
+	texture_dialog->set_title(p_replace ? TTR("Replace Terrain Texture") : TTR("Add Terrain Texture"));
+	texture_dialog->popup_file_dialog();
+}
+
+void CrimsonTerrainEditorPlugin::_paint_texture_selected(const String &p_path) {
+	CrimsonTerrain *terrain = _get_terrain();
+	if (!terrain || terrain_id != texture_dialog_terrain_id || !terrain->has_terrain()) {
+		return;
+	}
+	const Ref<Texture2D> texture = ResourceLoader::load(p_path, "Texture2D");
+	if (texture.is_null()) {
+		EditorNode::get_singleton()->show_warning(TTR("Select an imported 2D texture from the project."));
+		return;
+	}
+	const int layer = texture_dialog_layer;
+	const Ref<Texture2D> previous = terrain->get_paint_layer_texture(layer);
+	if (texture == previous) {
+		return;
+	}
+	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+	undo_redo->create_action(previous.is_valid() || layer == 0 ? TTR("Replace Terrain Texture") : TTR("Add Terrain Texture"), UndoRedo::MERGE_DISABLE, terrain);
+	undo_redo->add_do_method(terrain, SNAME("set_paint_layer_texture"), layer, texture);
+	undo_redo->add_undo_method(terrain, SNAME("set_paint_layer_texture"), layer, previous);
+	undo_redo->commit_action();
+	paint_layer->select(paint_layer->get_item_index(layer));
 }
 
 void CrimsonTerrainEditorPlugin::_show_brush_ring(CrimsonTerrain *p_terrain, const Vector3 &p_at) {
@@ -281,17 +431,26 @@ void CrimsonTerrainEditorPlugin::_show_brush_ring(CrimsonTerrain *p_terrain, con
 		ring_radius = 0.0;
 	}
 
-	const real_t brush_radius = radius->get_value();
-	if (brush_radius != ring_radius) {
+	const bool painting = paint_button->is_pressed();
+	const real_t brush_radius = (painting ? paint_radius : radius)->get_value();
+	const real_t inner_radius = painting ? brush_radius * (1.0 - paint_falloff->get_value() * 0.01) : 0.0;
+	if (brush_radius != ring_radius || inner_radius != ring_inner_radius) {
 		Ref<ImmediateMesh> mesh = ring->get_mesh();
 		mesh->clear_surfaces();
-		mesh->surface_begin(Mesh::PRIMITIVE_LINE_STRIP);
-		for (int i = 0; i <= BRUSH_RING_SEGMENTS; i++) {
-			const real_t angle = real_t(Math::TAU) * i / BRUSH_RING_SEGMENTS;
-			mesh->surface_add_vertex(Vector3(Math::cos(angle) * brush_radius, 0.0, Math::sin(angle) * brush_radius));
+		const auto add_ring = [&mesh](real_t p_ring_radius) {
+			mesh->surface_begin(Mesh::PRIMITIVE_LINE_STRIP);
+			for (int i = 0; i <= BRUSH_RING_SEGMENTS; i++) {
+				const real_t angle = real_t(Math::TAU) * i / BRUSH_RING_SEGMENTS;
+				mesh->surface_add_vertex(Vector3(Math::cos(angle) * p_ring_radius, 0.0, Math::sin(angle) * p_ring_radius));
+			}
+			mesh->surface_end();
+		};
+		add_ring(brush_radius);
+		if (inner_radius > 0.0 && inner_radius < brush_radius) {
+			add_ring(inner_radius);
 		}
-		mesh->surface_end();
 		ring_radius = brush_radius;
+		ring_inner_radius = inner_radius;
 	}
 	ring->set_global_transform(Transform3D(Basis(), p_at + Vector3(0, 0.15, 0)));
 	ring->show();
@@ -312,6 +471,10 @@ void CrimsonTerrainEditorPlugin::_remove_brush_ring() {
 }
 
 void CrimsonTerrainEditorPlugin::_apply_brush_stamp(CrimsonTerrain *p_terrain, const Vector3 &p_at) {
+	if (brush_mode == BrushMode::PAINT) {
+		p_terrain->apply_paint_brush(p_at, paint_radius->get_value(), paint_strength->get_value() * 0.01, paint_falloff->get_value() * 0.01, paint_opacity->get_value() * 0.01, paint_layer->get_selected_id());
+		return;
+	}
 	const real_t brush_radius = radius->get_value();
 	const real_t amount = strength->get_value();
 	if (brush_mode == BrushMode::FLATTEN) {
@@ -328,21 +491,33 @@ void CrimsonTerrainEditorPlugin::_finish_stroke() {
 	stroke_active = false;
 	has_last_stamp = false;
 	if (CrimsonTerrain *terrain = _get_terrain()) {
-		const PackedFloat32Array after = terrain->get_heights();
-		if (heights_before_stroke != after) {
-			EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-			undo_redo->create_action(TTR("Sculpt Terrain"), UndoRedo::MERGE_DISABLE, terrain);
-			undo_redo->add_do_method(terrain, SNAME("set_heights"), after);
-			undo_redo->add_undo_method(terrain, SNAME("set_heights"), heights_before_stroke);
-			undo_redo->commit_action(false);
+		EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+		if (brush_mode == BrushMode::PAINT) {
+			const Dictionary after = terrain->get_paint_weights();
+			if (paint_before_stroke != after) {
+				undo_redo->create_action(TTR("Paint Terrain"), UndoRedo::MERGE_DISABLE, terrain);
+				undo_redo->add_do_method(terrain, SNAME("set_paint_weights"), after);
+				undo_redo->add_undo_method(terrain, SNAME("set_paint_weights"), paint_before_stroke);
+				undo_redo->commit_action(false);
+			}
+		} else {
+			const PackedFloat32Array after = terrain->get_heights();
+			if (heights_before_stroke != after) {
+				undo_redo->create_action(TTR("Sculpt Terrain"), UndoRedo::MERGE_DISABLE, terrain);
+				undo_redo->add_do_method(terrain, SNAME("set_heights"), after);
+				undo_redo->add_undo_method(terrain, SNAME("set_heights"), heights_before_stroke);
+				undo_redo->commit_action(false);
+			}
 		}
 	}
 	heights_before_stroke.clear();
+	paint_before_stroke = Dictionary();
 }
 
 EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Camera3D *p_camera, const Ref<InputEvent> &p_event) {
 	CrimsonTerrain *terrain = _get_terrain();
-	if (!terrain || !terrain->has_terrain() || !sculpt_button->is_pressed()) {
+	const bool painting = paint_button->is_pressed();
+	if (!terrain || !terrain->has_terrain() || (!sculpt_button->is_pressed() && !painting)) {
 		return AFTER_GUI_INPUT_PASS;
 	}
 
@@ -367,17 +542,19 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	const bool wheel_up = button_index == MouseButton::WHEEL_UP;
 	const bool wheel_down = button_index == MouseButton::WHEEL_DOWN;
 	const bool adjust_brush = (wheel_up || wheel_down) && (shift || control) && !mouse->is_alt_pressed();
-	const bool start_stroke = is_left_button && button->is_pressed() && (!control || shift);
+	const bool start_stroke = is_left_button && button->is_pressed() && (!control || (!painting && shift));
+	SpinBox *active_radius = painting ? paint_radius : radius;
 	if (adjust_brush) {
 		if (!button->is_pressed()) {
 			return AFTER_GUI_INPUT_STOP;
 		}
 		const double steps = MAX(1.0, Math::round(double(button->get_factor()))) * (wheel_up ? 1.0 : -1.0);
 		if (control) {
-			strength->set_value(strength->get_value() + steps * strength->get_step());
+			SpinBox *active_strength = painting ? paint_strength : strength;
+			active_strength->set_value(active_strength->get_value() + steps * active_strength->get_step());
 		} else {
-			const double increment = MAX(radius->get_step(), Math::round(radius->get_value() * 0.1));
-			radius->set_value(radius->get_value() + steps * increment);
+			const double increment = MAX(active_radius->get_step(), Math::round(active_radius->get_value() * 0.1));
+			active_radius->set_value(active_radius->get_value() + steps * increment);
 		}
 	} else if (mouse->is_alt_pressed() || (!start_stroke && motion.is_null())) {
 		has_last_stamp = false;
@@ -400,9 +577,14 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	if (start_stroke) {
 		_finish_stroke();
 		stroke_active = true;
-		heights_before_stroke = terrain->get_heights();
-		brush_mode = shift ? (control ? BrushMode::FLATTEN : BrushMode::LOWER) : BrushMode::RAISE;
-		flatten_height = hit.y;
+		if (painting) {
+			brush_mode = BrushMode::PAINT;
+			paint_before_stroke = terrain->get_paint_weights();
+		} else {
+			brush_mode = shift ? (control ? BrushMode::FLATTEN : BrushMode::LOWER) : BrushMode::RAISE;
+			heights_before_stroke = terrain->get_heights();
+			flatten_height = hit.y;
+		}
 	}
 	if (!stroke_active) {
 		return AFTER_GUI_INPUT_PASS;
@@ -415,7 +597,7 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	}
 
 	const Vector2 travel(hit.x - last_stamp.x, hit.z - last_stamp.z);
-	const real_t spacing = radius->get_value() * 0.25;
+	const real_t spacing = active_radius->get_value() * 0.25;
 	const real_t distance = travel.length();
 	if (distance >= spacing) {
 		const int stamps = MIN(int(distance / spacing), MAX_STROKE_STAMPS);

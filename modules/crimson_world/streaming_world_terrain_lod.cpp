@@ -92,6 +92,7 @@ bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path,
 
 	horizontal_edges = edge_x;
 	vertical_edges = edge_z;
+	paint_weights = image->get_meta(SNAME("terrain_paint_weights"), Dictionary());
 	cell_count = p_cell_count;
 	cell_size = p_cell_size;
 
@@ -120,6 +121,8 @@ void StreamingWorldTerrainLOD::clear() {
 	heights.clear();
 	horizontal_edges.clear();
 	vertical_edges.clear();
+	paint_weights = Dictionary();
+	material.unref();
 	detailed_cells.clear();
 	cell_strides.clear();
 	partition_dirty = false;
@@ -331,6 +334,7 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 	const int width = cell_count.x * COARSE_SEGMENTS + 1;
 	const int depth = cell_count.y * COARSE_SEGMENTS + 1;
 	const float *samples = heights.ptr();
+	const Vector2i paint_sample_limit = cell_count * FINE_SEGMENTS;
 
 	// Each stitched quad needs a center plus the extra edge vertices. Two
 	// stitched sides can share a quad, so the counted edges give an upper bound.
@@ -339,20 +343,28 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 	PackedVector3Array normals;
 	PackedVector2Array uvs;
 	PackedInt32Array indices;
+	PackedColorArray paint_colors;
 	vertices.resize(cells.size() * vertices_per_side * vertices_per_side + seam_quads * fine_stride);
 	normals.resize(vertices.size());
 	uvs.resize(vertices.size());
+	if (!paint_weights.is_empty()) {
+		paint_colors.resize(vertices.size());
+	}
 	indices.resize(6 * cells.size() * segments * segments + seam_quads * 3 * (fine_stride + 1));
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
 	Vector2 *uv = uvs.ptrw();
+	Color *paint_color = paint_colors.is_empty() ? nullptr : paint_colors.ptrw();
 	int32_t *index = indices.ptrw();
 	int vertex_count = 0;
 	int index_count = 0;
-	const auto put_vertex = [&](Vector3 p_position, Vector3 p_normal) {
+	const auto put_vertex = [&](Vector3 p_position, Vector3 p_normal, Color p_paint) {
 		vertex[vertex_count] = p_position;
 		normal[vertex_count] = p_normal;
 		uv[vertex_count] = Vector2(first.x * cell_size + p_position.x, first.y * cell_size + p_position.z);
+		if (paint_color) {
+			paint_color[vertex_count] = p_paint;
+		}
 		return vertex_count++;
 	};
 	const auto put_triangle = [&](int a, int b, int c) {
@@ -375,8 +387,15 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 				const int east = MIN(gx + 1, width - 1);
 				const real_t dx = (samples[gz * width + west] - samples[gz * width + east]) / ((east - west) * coarse_step);
 				const real_t dz = (samples[north * width + gx] - samples[south * width + gx]) / ((south - north) * coarse_step);
+				Color paint;
+				if (paint_color) {
+					const Vector2i point(gx * STITCH_STRIDE, gz * STITCH_STRIDE);
+					const bool on_cell_edge = x == 0 || x == segments || z == 0 || z == segments;
+					paint = on_cell_edge ? CrimsonTerrain::get_paint_vertex_color(paint_weights, point) :
+										   CrimsonTerrain::get_filtered_paint_vertex_color(paint_weights, point, fine_stride / 2, paint_sample_limit);
+				}
 				put_vertex(Vector3(cell_offset.x + x * stride * coarse_step, samples[gz * width + gx], cell_offset.y + z * stride * coarse_step),
-						Vector3(dx, 1, dz).normalized());
+						Vector3(dx, 1, dz).normalized(), paint);
 			}
 		}
 
@@ -407,8 +426,9 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 					Vector2i(x + 1, z + 1),
 					Vector2i(x, z + 1),
 				};
+				const Color center_paint = paint_color ? (paint_color[nw] + paint_color[ne] + paint_color[se] + paint_color[sw]) * 0.25f : Color();
 				const int center = put_vertex((vertex[nw] + vertex[ne] + vertex[se] + vertex[sw]) * 0.25f,
-						(normal[nw] + normal[ne] + normal[se] + normal[sw]).normalized());
+						(normal[nw] + normal[ne] + normal[se] + normal[sw]).normalized(), center_paint);
 				for (int edge = 0; edge < EDGE_COUNT; ++edge) {
 					const int next = (edge + 1) % EDGE_COUNT;
 					int previous = corners[edge];
@@ -421,8 +441,9 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 							const real_t fraction = real_t(segment) / fine_stride;
 							const Vector2i local = sample - first * FINE_SEGMENTS;
 							const float height = edge_step == 1 ? _edge_height(sample) : samples[(sample.y / STITCH_STRIDE) * width + sample.x / STITCH_STRIDE];
+							const Color edge_paint = paint_color ? CrimsonTerrain::get_paint_vertex_color(paint_weights, sample) : Color();
 							const int added = put_vertex(Vector3(local.x * fine_step, height, local.y * fine_step),
-									normal[corners[edge]].lerp(normal[corners[next]], fraction).normalized());
+									normal[corners[edge]].lerp(normal[corners[next]], fraction).normalized(), edge_paint);
 							put_triangle(previous, added, center);
 							previous = added;
 						}
@@ -443,6 +464,10 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 	arrays[Mesh::ARRAY_NORMAL] = normals;
 	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
+	if (paint_color) {
+		paint_colors.resize(vertex_count);
+		arrays[Mesh::ARRAY_COLOR] = paint_colors;
+	}
 
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();

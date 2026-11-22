@@ -75,6 +75,21 @@ void fragment() {
 	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058));
 	vec2 ripples = sample_wave(ripple_normals, mat2(vec2(0.669, -0.743), vec2(0.743, 0.669)), 5.3, vec2(-0.082, -0.029));
 	vec2 surface_normal = swell * 0.58 + crosswind * 0.35 + ripples * 0.23;
+
+	// A finer sample only contributes where the eye can resolve capillary waves.
+	vec2 footprint_x = dFdx(surface_xz);
+	vec2 footprint_y = dFdy(surface_xz);
+	float footprint = sqrt(abs(footprint_x.x * footprint_y.y - footprint_x.y * footprint_y.x));
+	float capillary_weight = (1.0 - smoothstep(0.007, 0.032, footprint)) *
+			(1.0 - smoothstep(6.0, 17.0, length(VERTEX)));
+	if (capillary_weight > 0.0) {
+		mat2 rotation = mat2(vec2(0.966, -0.259), vec2(0.259, 0.966));
+		vec2 uv = rotation * surface_xz / 0.93 + vec2(0.43, 0.71) + TIME * vec2(0.137, -0.043);
+		// Explicit gradients keep anisotropic mip selection well defined inside this branch.
+		vec2 capillary = textureGrad(ripple_normals, uv, rotation * footprint_x / 0.93, rotation * footprint_y / 0.93).xy;
+		surface_normal += transpose(rotation) * (capillary * 2.0 - 1.0) * (0.30 * capillary_weight);
+	}
+
 	mat3 modelview = mat3(VIEW_MATRIX * MODEL_MATRIX);
 	vec3 up = normalize(modelview * vec3(0.0, 1.0, 0.0));
 	NORMAL = normalize(modelview * vec3(surface_normal.x, 1.0, surface_normal.y));
@@ -109,15 +124,18 @@ void fragment() {
 	vec3 color = mix(mix(transmission, sky, fresnel), vec3(0.64, 0.82, 0.80), foam);
 
 	ALBEDO = vec3(0.011, 0.037, 0.042) + vec3(0.04) * foam;
-	ROUGHNESS = mix(0.17, 0.27, shore);
+	// Broaden specular highlights only where unresolved normals would flicker.
+	vec2 dx = dFdx(surface_normal);
+	vec2 dy = dFdy(surface_normal);
+	float base_roughness = mix(0.17, 0.27, shore);
+	float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
+	ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
 	SPECULAR = 0.43;
 	// The opaque scene is already composited into transmission above.
 	EMISSION = color * 0.91;
 	ALPHA = 1.0;
 }
 )CRIMSON_WATER";
-
-constexpr int WAVE_TEXTURE_SIZE = 128;
 
 float lattice_height(int p_x, int p_y, const Vector2i &p_period, uint32_t p_seed) {
 	uint32_t value = uint32_t(p_x % p_period.x) * 0x8da6b343u;
@@ -139,8 +157,8 @@ float periodic_wave_height(const Vector2 &p_uv, const Vector2i &p_period, uint32
 	return Math::lerp(top, bottom, float(blend.y));
 }
 
-Ref<ImageTexture> make_wave_normals(const Vector2i &p_period, uint32_t p_seed) {
-	constexpr int size = WAVE_TEXTURE_SIZE;
+Ref<ImageTexture> make_wave_normals(int p_size, const Vector2i &p_period, uint32_t p_seed) {
+	const int size = p_size;
 	PackedFloat32Array heights;
 	ERR_FAIL_COND_V(heights.resize(size * size) != OK, Ref<ImageTexture>());
 	float *values = heights.ptrw();
@@ -229,9 +247,9 @@ void CrimsonTerrain::_refresh_water_surface() {
 		material.instantiate();
 		material->set_name("Crimson Water");
 		material->set_shader(shader);
-		material->set_shader_parameter(SNAME("swell_normals"), make_wave_normals(Vector2i(6, 10), 127));
-		material->set_shader_parameter(SNAME("crosswind_normals"), make_wave_normals(Vector2i(9, 7), 293));
-		material->set_shader_parameter(SNAME("ripple_normals"), make_wave_normals(Vector2i(11, 13), 467));
+		material->set_shader_parameter(SNAME("swell_normals"), make_wave_normals(256, Vector2i(6, 10), 127));
+		material->set_shader_parameter(SNAME("crosswind_normals"), make_wave_normals(256, Vector2i(9, 7), 293));
+		material->set_shader_parameter(SNAME("ripple_normals"), make_wave_normals(512, Vector2i(11, 13), 467));
 		water_surface->set_material_override(material);
 		add_child(water_surface, false, INTERNAL_MODE_BACK);
 	}

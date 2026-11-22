@@ -148,13 +148,18 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 	PackedVector3Array normals;
 	PackedVector2Array uvs;
 	PackedInt32Array indices;
+	PackedColorArray paint_colors;
 	vertices.resize(cells.size() * vertex_count);
 	normals.resize(vertices.size());
 	uvs.resize(vertices.size());
+	if (!paint_weights.is_empty()) {
+		paint_colors.resize(vertices.size());
+	}
 	indices.resize(cells.size() * index_count);
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
 	Vector2 *uv = uvs.ptrw();
+	Color *paint_color = paint_colors.is_empty() ? nullptr : paint_colors.ptrw();
 	int32_t *index = indices.ptrw();
 
 	int offset = 0;
@@ -174,6 +179,12 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 				*vertex++ = Vector3(gx * step, y, gz * step);
 				*normal++ = Vector3(dx, 1, dz).normalized();
 				*uv++ = Vector2(gx * step, gz * step);
+				if (paint_color) {
+					const Vector2i point(gx, gz);
+					const bool on_cell_edge = x == 0 || x == side - 1 || z == 0 || z == side - 1;
+					*paint_color++ = on_cell_edge ? get_paint_vertex_color(paint_weights, point) :
+												  get_filtered_paint_vertex_color(paint_weights, point, stride / 2, Vector2i(width - 1, depth - 1));
+				}
 			}
 		}
 
@@ -200,6 +211,9 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 	arrays[Mesh::ARRAY_NORMAL] = normals;
 	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
+	if (!paint_colors.is_empty()) {
+		arrays[Mesh::ARRAY_COLOR] = paint_colors;
+	}
 
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();

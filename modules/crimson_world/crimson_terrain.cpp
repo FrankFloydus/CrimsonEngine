@@ -85,6 +85,7 @@ void CrimsonTerrain::_bind_methods() {
 
 	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
 	ADD_SIGNAL(MethodInfo("terrain_edited"));
+	_bind_terrain_paint_methods();
 }
 
 void CrimsonTerrain::_notification(int p_what) {
@@ -272,6 +273,9 @@ void CrimsonTerrain::set_terrain_layout(Vector2i p_cell_count, const PackedFloat
 
 	cell_count = p_cell_count;
 	heights = p_heights;
+	if (p_cell_count.x < previous_count.x || p_cell_count.y < previous_count.y) {
+		_clip_paint_weights();
+	}
 	_refresh_water_surface();
 	// The overlap remains intact in the normal extend/undo path. Its old outer
 	// edges still need to be rebuilt because the normals now sample new neighbors.
@@ -363,12 +367,14 @@ void CrimsonTerrain::_load_heightfield() {
 	const Error error = heights.resize(sample_count);
 	ERR_FAIL_COND(error != OK);
 	std::memcpy(heights.ptrw(), bytes.ptr(), bytes.size());
+	_load_paint_weights(heightfield);
 	saved_cell_count = cell_count;
 }
 
 void CrimsonTerrain::_mark_saved() {
 	saved_cell_count = cell_count;
 	dirty_cells.clear();
+	paint_palette_dirty = false;
 	emit_signal(SNAME("terrain_cells_changed"));
 	emit_signal(SNAME("terrain_edited"));
 }
@@ -477,6 +483,7 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 const Ref<ShaderMaterial> &CrimsonTerrain::_get_ground_material() const {
 	if (preview_material.is_null()) {
 		preview_material = create_crimson_terrain_ground_material();
+		set_crimson_terrain_ground_paint_palette(preview_material, paint_layer_textures);
 	}
 	return preview_material;
 }
@@ -497,11 +504,16 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	normals.resize(vertices.size());
 	PackedVector2Array uvs;
 	uvs.resize(vertices.size());
+	PackedColorArray paint_colors;
+	if (has_paint_at_cell(p_cell)) {
+		paint_colors.resize(vertices.size());
+	}
 	PackedInt32Array indices;
 	indices.resize(SEGMENTS_PER_CELL * SEGMENTS_PER_CELL * 6);
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
 	Vector2 *uv = uvs.ptrw();
+	Color *paint_color = paint_colors.is_empty() ? nullptr : paint_colors.ptrw();
 	int32_t *index = indices.ptrw();
 
 	for (int z = 0; z < vertices_per_side; ++z) {
@@ -518,6 +530,9 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 			*vertex++ = Vector3(x * step, height, z * step);
 			*normal++ = Vector3(dx, 1, dz).normalized();
 			*uv++ = Vector2(global_x * step, global_z * step);
+			if (paint_color) {
+				*paint_color++ = get_paint_vertex_color(paint_weights, Vector2i(global_x, global_z));
+			}
 		}
 	}
 
@@ -542,6 +557,9 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	arrays[Mesh::ARRAY_NORMAL] = normals;
 	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
+	if (!paint_colors.is_empty()) {
+		arrays[Mesh::ARRAY_COLOR] = paint_colors;
+	}
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);

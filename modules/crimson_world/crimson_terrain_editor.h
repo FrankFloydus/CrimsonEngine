@@ -7,8 +7,10 @@
 class Button;
 class CrimsonTerrain;
 class EditorDock;
+class EditorFileDialog;
 class Label;
 class MeshInstance3D;
+class OptionButton;
 class SpinBox;
 class VBoxContainer;
 
@@ -19,27 +21,42 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 		RAISE,
 		LOWER,
 		FLATTEN,
+		PAINT,
 	};
 
 	EditorDock *dock = nullptr;
 	VBoxContainer *create_controls = nullptr;
-	VBoxContainer *sculpt_controls = nullptr;
+	VBoxContainer *terrain_controls = nullptr;
+	VBoxContainer *sculpt_settings = nullptr;
+	VBoxContainer *paint_settings = nullptr;
 	SpinBox *cells_x = nullptr;
 	SpinBox *cells_z = nullptr;
 	SpinBox *water_level = nullptr;
 	SpinBox *radius = nullptr;
 	SpinBox *strength = nullptr;
+	SpinBox *paint_radius = nullptr;
+	SpinBox *paint_strength = nullptr;
+	SpinBox *paint_falloff = nullptr;
+	SpinBox *paint_opacity = nullptr;
 	Button *world_size_button = nullptr;
 	Button *create_button = nullptr;
 	Button *sculpt_button = nullptr;
+	Button *paint_button = nullptr;
+	Button *add_texture_button = nullptr;
 	Button *save_button = nullptr;
+	OptionButton *paint_layer = nullptr;
+	EditorFileDialog *texture_dialog = nullptr;
 	Label *status = nullptr;
 
 	ObjectID terrain_id;
 	ObjectID brush_ring_id;
+	ObjectID texture_dialog_terrain_id;
+	int texture_dialog_layer = 0;
 	PackedFloat32Array heights_before_stroke;
+	Dictionary paint_before_stroke;
 	Vector3 last_stamp;
 	real_t ring_radius = 0.0;
+	real_t ring_inner_radius = 0.0;
 	real_t flatten_height = 0.0;
 	BrushMode brush_mode = BrushMode::RAISE;
 	bool stroke_active = false;
@@ -51,7 +68,10 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	void _use_world_size();
 	void _create_terrain();
 	void _save_terrain();
-	void _sculpt_toggled(bool p_enabled);
+	void _brush_toggled(bool p_enabled, bool p_paint);
+	void _refresh_paint_layers();
+	void _choose_paint_texture(bool p_replace);
+	void _paint_texture_selected(const String &p_path);
 	void _show_brush_ring(CrimsonTerrain *p_terrain, const Vector3 &p_at);
 	void _hide_brush_ring();
 	void _remove_brush_ring();
