@@ -155,10 +155,10 @@ void StreamingWorldEditorPlugin::_refresh() {
 	selection = selection.intersection(Rect2i(Vector2i(), count));
 	const int64_t selected_count = int64_t(selection.size.x) * selection.size.y;
 	if (world) {
-		world_summary->set_text(vformat(TTR("%d x %d cells   |   %d authored"), count.x, count.y, world->get_test_cells().size() / 2));
+		world_summary->set_text(vformat(TTR("%d x %d cells   |   %d authored"), count.x, count.y, world->get_authored_cells().size()));
 	}
 	if (selected_count == 1) {
-		const String state = world->is_editor_cell_loaded(selection.position) ? TTR("Loaded") : (world->has_test_cell(selection.position) ? TTR("Authored") : TTR("Empty"));
+		const String state = world->is_editor_cell_loaded(selection.position) ? TTR("Loaded") : (world->has_authored_cell(selection.position) ? TTR("Authored") : TTR("Empty"));
 		selection_summary->set_text(vformat(TTR("Cell (%d, %d)   |   %s"), selection.position.x, selection.position.y, state));
 	} else if (selected_count > 0) {
 		const Vector2i last = selection.get_end() - Vector2i(1, 1);
@@ -231,16 +231,14 @@ void StreamingWorldEditorPlugin::_draw_cell_map() {
 				const Rect2 tile(map_rect.position + Vector2(cell) * cell_pixels, Size2(cell_pixels, cell_pixels));
 				if (world->is_editor_cell_loaded(cell)) {
 					cell_map->draw_rect(tile, loaded_color);
-				} else if (world->has_test_cell(cell)) {
+				} else if (world->has_authored_cell(cell)) {
 					cell_map->draw_rect(tile, authored_color);
 				}
 				cell_map->draw_rect(tile, grid_color, false, line_width);
 			}
 		}
 	} else {
-		const PackedInt64Array test_cells = world->get_test_cells();
-		for (int i = 0; i + 1 < test_cells.size(); i += 2) {
-			const Vector2i cell(test_cells[i], test_cells[i + 1]);
+		for (const Vector2i &cell : world->get_authored_cells()) {
 			if (cell.x < first.x || cell.x > last.x || cell.y < first.y || cell.y > last.y) {
 				continue;
 			}

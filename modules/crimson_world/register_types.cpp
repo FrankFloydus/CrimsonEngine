@@ -41,6 +41,7 @@
 
 void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(StreamingWorldCell);
 		GDREGISTER_CLASS(StreamingWorld);
 		GDREGISTER_CLASS(PlayerCharacter);
 	}

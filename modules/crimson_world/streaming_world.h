@@ -43,6 +43,13 @@ class Mesh;
 class MeshInstance3D;
 class StandardMaterial3D;
 
+class StreamingWorldCell : public Node3D {
+	GDCLASS(StreamingWorldCell, Node3D);
+
+protected:
+	void _validate_property(PropertyInfo &p_property) const;
+};
+
 class StreamingWorld : public Node3D {
 	GDCLASS(StreamingWorld, Node3D);
 
@@ -54,7 +61,9 @@ class StreamingWorld : public Node3D {
 	PackedInt64Array test_cells;
 	Dictionary test_terrain_meshes;
 
+	HashSet<Vector2i> test_cell_positions;
 	HashSet<Vector2i> authored_cells;
+	HashMap<Vector2i, ObjectID> terrain_scene_cells;
 	HashSet<Vector2i> editor_requested;
 	HashSet<Vector2i> desired_cells;
 	HashMap<Vector2i, Node3D *> editor_cells;
@@ -90,6 +99,10 @@ class StreamingWorld : public Node3D {
 	Vector3 _tile_position(Vector2i p_cell, Vector2i p_origin) const;
 	void _setup_materials();
 	void _update_grid();
+	void _index_terrain_cells();
+	void _refresh_authored_cells();
+	Node *_get_terrain_cell(Vector2i p_cell) const;
+	Node3D *_instantiate_terrain_cell(Vector2i p_cell);
 	Ref<Mesh> _get_test_terrain_mesh(Vector2i p_cell) const;
 	Node3D *_make_test_tile(Vector2i p_cell, bool p_collision);
 	void _clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles);
@@ -97,6 +110,7 @@ class StreamingWorld : public Node3D {
 	void _notify_world_layout_changed();
 	Node3D *_get_streaming_source() const;
 	void _apply_playtest_spawn();
+	void _place_playtest_spawn_on_terrain();
 	void _update_runtime();
 	void _rebuild_desired();
 	bool _retire_tiles();
@@ -126,6 +140,8 @@ public:
 
 	Vector2i get_cell_count() const;
 	bool has_test_cell(Vector2i p_cell) const;
+	bool has_authored_cell(Vector2i p_cell) const;
+	const HashSet<Vector2i> &get_authored_cells() const { return authored_cells; }
 	PackedInt64Array get_test_cells() const { return test_cells; }
 	void set_test_cells(const PackedInt64Array &p_cells);
 	void set_test_terrain_meshes(const Dictionary &p_meshes);

@@ -35,13 +35,16 @@
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
 #include "core/io/json.h"
+#include "core/io/resource_loader.h"
 #include "core/math/triangle_mesh.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "scene/3d/label_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/3d/physics/collision_shape_3d.h"
 #include "scene/3d/physics/static_body_3d.h"
+#include "scene/main/instance_placeholder.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/resources/3d/box_shape_3d.h"
@@ -49,6 +52,7 @@
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
+#include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
 
 namespace {
@@ -60,6 +64,13 @@ constexpr int MAX_CHANGES_PER_TICK = 8;
 constexpr int REBASE_AFTER_CELLS = 4;
 constexpr real_t TILE_THICKNESS = 0.35;
 } // namespace
+
+void StreamingWorldCell::_validate_property(PropertyInfo &p_property) const {
+	if (p_property.name == SNAME("visible")) {
+		// Cell visibility controls the editor preview. Saving must keep the cell loaded on reopen.
+		p_property.usage &= ~PROPERTY_USAGE_STORAGE;
+	}
+}
 
 void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_world_size", "size"), &StreamingWorld::set_world_size);
@@ -78,6 +89,7 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_test_terrain_meshes", "meshes"), &StreamingWorld::set_test_terrain_meshes);
 	ClassDB::bind_method(D_METHOD("get_test_terrain_meshes"), &StreamingWorld::get_test_terrain_meshes);
 	ClassDB::bind_method(D_METHOD("has_test_cell", "cell"), &StreamingWorld::has_test_cell);
+	ClassDB::bind_method(D_METHOD("has_authored_cell", "cell"), &StreamingWorld::has_authored_cell);
 	ClassDB::bind_method(D_METHOD("get_test_cells_with_region", "region"), &StreamingWorld::get_test_cells_with_region);
 	ClassDB::bind_method(D_METHOD("is_editor_cell_loaded", "cell"), &StreamingWorld::is_editor_cell_loaded);
 	ClassDB::bind_method(D_METHOD("load_editor_region", "region"), &StreamingWorld::load_editor_region);
@@ -109,9 +121,13 @@ void StreamingWorld::_notification(int p_what) {
 				cell_container->set_name(_editor_mode() ? "EditorCells" : "LiveCells");
 				add_child(cell_container, false, INTERNAL_MODE_BACK);
 			}
+			_index_terrain_cells();
 			active = true;
 
 			if (_editor_mode()) {
+				if (Node *terrain_root = get_node_or_null(NodePath("TerrainCells"))) {
+					terrain_root->connect(SNAME("child_order_changed"), callable_mp(this, &StreamingWorld::_index_terrain_cells), CONNECT_DEFERRED);
+				}
 				_update_grid();
 				_refresh_editor_tiles();
 			} else {
@@ -125,6 +141,7 @@ void StreamingWorld::_notification(int p_what) {
 				set_process_input(graphical);
 				_apply_playtest_spawn();
 				_update_runtime();
+				_place_playtest_spawn_on_terrain();
 			}
 		} break;
 		case NOTIFICATION_PHYSICS_PROCESS: {
@@ -188,7 +205,74 @@ bool StreamingWorld::_in_bounds(Vector2i p_cell) const {
 }
 
 bool StreamingWorld::has_test_cell(Vector2i p_cell) const {
-	return _in_bounds(p_cell) && authored_cells.has(p_cell);
+	return _in_bounds(p_cell) && test_cell_positions.has(p_cell);
+}
+
+bool StreamingWorld::has_authored_cell(Vector2i p_cell) const {
+	return authored_cells.has(p_cell);
+}
+
+void StreamingWorld::_index_terrain_cells() {
+	terrain_scene_cells.clear();
+	if (Node *terrain_root = get_node_or_null(NodePath("TerrainCells"))) {
+		for (int i = 0; i < terrain_root->get_child_count(); i++) {
+			Node *child = terrain_root->get_child(i);
+			const Variant coordinate = child->get_meta(SNAME("streaming_cell"), Vector2i(-1, -1));
+			if (coordinate.get_type() == Variant::VECTOR2I && child->get_scene_instance_load_placeholder()) {
+				terrain_scene_cells.insert(Vector2i(coordinate), child->get_instance_id());
+			}
+		}
+	}
+	_refresh_authored_cells();
+	desired_dirty = true;
+	if (active && _editor_mode()) {
+		_refresh_editor_tiles();
+		emit_signal(SNAME("world_cells_changed"));
+	}
+}
+
+void StreamingWorld::_refresh_authored_cells() {
+	authored_cells.clear();
+	for (const Vector2i &cell : test_cell_positions) {
+		if (_in_bounds(cell)) {
+			authored_cells.insert(cell);
+		}
+	}
+	for (const KeyValue<Vector2i, ObjectID> &entry : terrain_scene_cells) {
+		if (_in_bounds(entry.key)) {
+			authored_cells.insert(entry.key);
+		}
+	}
+}
+
+Node *StreamingWorld::_get_terrain_cell(Vector2i p_cell) const {
+	const ObjectID *id = terrain_scene_cells.getptr(p_cell);
+	return id ? ObjectDB::get_instance<Node>(*id) : nullptr;
+}
+
+Node3D *StreamingWorld::_instantiate_terrain_cell(Vector2i p_cell) {
+	InstancePlaceholder *placeholder = Object::cast_to<InstancePlaceholder>(_get_terrain_cell(p_cell));
+	ERR_FAIL_NULL_V(placeholder, nullptr);
+	const Ref<PackedScene> scene = ResourceLoader::load(placeholder->get_instance_path(), "PackedScene");
+	ERR_FAIL_COND_V(scene.is_null(), nullptr);
+	Node *node = scene->instantiate();
+	ERR_FAIL_NULL_V(node, nullptr);
+	Node3D *cell = Object::cast_to<Node3D>(node);
+	if (!cell) {
+		memdelete(node);
+		ERR_FAIL_V_MSG(nullptr, "A streaming terrain cell requires a Node3D root.");
+	}
+	const Dictionary overrides = placeholder->get_stored_values();
+	for (const KeyValue<Variant, Variant> &entry : overrides) {
+		cell->set(entry.key, entry.value);
+	}
+	cell->set_name(placeholder->get_name());
+	const Node3D *terrain_root = Object::cast_to<Node3D>(placeholder->get_parent());
+	if (terrain_root) {
+		cell->set_transform(terrain_root->get_transform() * cell->get_transform());
+	}
+	cell->set_position(cell->get_position() - _tile_position(origin_cell, Vector2i()));
+	return cell;
 }
 
 void StreamingWorld::set_test_cells(const PackedInt64Array &p_cells) {
@@ -209,7 +293,8 @@ void StreamingWorld::set_test_cells(const PackedInt64Array &p_cells) {
 		}
 	}
 	test_cells = normalized;
-	authored_cells = authored;
+	test_cell_positions = authored;
+	_refresh_authored_cells();
 	desired_dirty = true;
 	if (active && _editor_mode()) {
 		_refresh_editor_tiles();
@@ -223,7 +308,7 @@ PackedInt64Array StreamingWorld::get_test_cells_with_region(const Rect2i &p_regi
 	const Vector2i end = region.get_end();
 	for (int z = region.position.y; z < end.y && result.size() / 2 < MAX_TEST_CELLS; z++) {
 		for (int x = region.position.x; x < end.x && result.size() / 2 < MAX_TEST_CELLS; x++) {
-			if (!authored_cells.has(Vector2i(x, z))) {
+			if (!test_cell_positions.has(Vector2i(x, z)) && !terrain_scene_cells.has(Vector2i(x, z))) {
 				result.push_back(x);
 				result.push_back(z);
 			}
@@ -237,7 +322,8 @@ void StreamingWorld::fill_test_cells(const Rect2i &p_region) {
 }
 
 bool StreamingWorld::is_editor_cell_loaded(Vector2i p_cell) const {
-	return editor_cells.has(p_cell);
+	const Node3D *terrain = Object::cast_to<Node3D>(_get_terrain_cell(p_cell));
+	return terrain ? terrain->is_visible_in_tree() : editor_cells.has(p_cell);
 }
 
 void StreamingWorld::load_editor_region(const Rect2i &p_region) {
@@ -248,7 +334,12 @@ void StreamingWorld::load_editor_region(const Rect2i &p_region) {
 	const Vector2i end = region.get_end();
 	for (int z = region.position.y; z < end.y && editor_requested.size() < MAX_PREVIEW_CELLS; z++) {
 		for (int x = region.position.x; x < end.x && editor_requested.size() < MAX_PREVIEW_CELLS; x++) {
-			editor_requested.insert(Vector2i(x, z));
+			const Vector2i cell(x, z);
+			if (Node3D *terrain = Object::cast_to<Node3D>(_get_terrain_cell(cell))) {
+				terrain->show();
+			} else {
+				editor_requested.insert(cell);
+			}
 		}
 	}
 	_refresh_editor_tiles();
@@ -258,6 +349,13 @@ void StreamingWorld::load_editor_region(const Rect2i &p_region) {
 void StreamingWorld::unload_editor_region(const Rect2i &p_region) {
 	if (!active || !_editor_mode()) {
 		return;
+	}
+	for (const KeyValue<Vector2i, ObjectID> &entry : terrain_scene_cells) {
+		if (p_region.has_point(entry.key)) {
+			if (Node3D *terrain = ObjectDB::get_instance<Node3D>(entry.value)) {
+				terrain->hide();
+			}
+		}
 	}
 	Vector<Vector2i> removed;
 	for (const Vector2i &cell : editor_requested) {
@@ -278,6 +376,7 @@ void StreamingWorld::set_test_terrain_meshes(const Dictionary &p_meshes) {
 }
 
 void StreamingWorld::_notify_world_layout_changed() {
+	_refresh_authored_cells();
 	desired_dirty = true;
 	if (active) {
 		if (_editor_mode()) {
@@ -351,7 +450,7 @@ void StreamingWorld::_update_grid() {
 	material.instantiate();
 	material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
 	material->set_albedo(Color(0.32, 0.76, 0.85));
-	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty());
+	material->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, !test_terrain_meshes.is_empty() || !terrain_scene_cells.is_empty());
 	lines->surface_set_material(0, material);
 	grid->set_mesh(lines);
 }
@@ -452,7 +551,7 @@ void StreamingWorld::_clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles) {
 void StreamingWorld::_refresh_editor_tiles() {
 	Vector<Vector2i> removed;
 	for (const KeyValue<Vector2i, Node3D *> &entry : editor_cells) {
-		if (!editor_requested.has(entry.key) || !has_test_cell(entry.key)) {
+		if (!editor_requested.has(entry.key) || !has_test_cell(entry.key) || terrain_scene_cells.has(entry.key)) {
 			cell_container->remove_child(entry.value);
 			entry.value->queue_free();
 			removed.push_back(entry.key);
@@ -462,7 +561,7 @@ void StreamingWorld::_refresh_editor_tiles() {
 		editor_cells.erase(cell);
 	}
 	for (const Vector2i &cell : editor_requested) {
-		if (has_test_cell(cell) && !editor_cells.has(cell)) {
+		if (has_test_cell(cell) && !editor_cells.has(cell) && !terrain_scene_cells.has(cell)) {
 			Node3D *tile = _make_test_tile(cell, false);
 			tile->set_position(_tile_position(cell, Vector2i()));
 			cell_container->add_child(tile);
@@ -508,19 +607,37 @@ void StreamingWorld::_apply_playtest_spawn() {
 	playtest_spawn_cell = Vector2i(int(x), int(z));
 	origin_cell = playtest_spawn_cell;
 	const Vector2 extent = _cell_extent(playtest_spawn_cell);
-	Vector3 spawn(extent.x * 0.5, 0.6, extent.y * 0.5);
-	const Ref<Mesh> terrain = _get_test_terrain_mesh(playtest_spawn_cell);
-	if (terrain.is_valid()) {
-		const Ref<TriangleMesh> triangles = terrain->generate_triangle_mesh();
-		const Vector3 ray_start(spawn.x, terrain->get_aabb().get_end().y + 1.0, spawn.z);
-		Vector3 hit;
-		Vector3 normal;
-		if (triangles.is_valid() && triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
-			spawn.y += hit.y;
-		}
-	}
-	source->set_global_position(to_global(spawn));
+	source->set_global_position(to_global(Vector3(extent.x * 0.5, 0.6, extent.y * 0.5)));
 	source->reset_physics_interpolation();
+}
+
+void StreamingWorld::_place_playtest_spawn_on_terrain() {
+	Node3D *const *cell = live_cells.getptr(playtest_spawn_cell);
+	if (!cell) {
+		return;
+	}
+	const MeshInstance3D *terrain = Object::cast_to<MeshInstance3D>((*cell)->get_node_or_null(NodePath("Terrain")));
+	Node3D *source = _get_streaming_source();
+	if (!terrain || !source) {
+		return;
+	}
+	const Ref<Mesh> mesh = terrain->get_mesh();
+	if (mesh.is_null()) {
+		return;
+	}
+	const Ref<TriangleMesh> triangles = mesh->generate_triangle_mesh();
+	if (triangles.is_null()) {
+		return;
+	}
+	Vector3 ray_start = terrain->to_local(source->get_global_position());
+	ray_start.y = mesh->get_aabb().get_end().y + 1.0;
+	Vector3 hit;
+	Vector3 normal;
+	if (triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
+		source->set_global_position(terrain->to_global(hit) + Vector3(0, 0.6, 0));
+		source->reset_physics_interpolation();
+		get_tree()->flush_transform_notifications();
+	}
 }
 
 void StreamingWorld::_update_runtime() {
@@ -591,8 +708,17 @@ bool StreamingWorld::_attach_tiles() {
 		if (best_distance == INT64_MAX) {
 			break;
 		}
-		Node3D *tile = _make_test_tile(best, true);
-		tile->set_position(_tile_position(best, origin_cell));
+		Node3D *tile;
+		if (terrain_scene_cells.has(best)) {
+			tile = _instantiate_terrain_cell(best);
+			if (!tile) {
+				desired_cells.erase(best);
+				continue;
+			}
+		} else {
+			tile = _make_test_tile(best, true);
+			tile->set_position(_tile_position(best, origin_cell));
+		}
 		cell_container->add_child(tile);
 		live_cells.insert(best, tile);
 		loads++;
@@ -628,7 +754,7 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 	const Vector3 shift = _tile_position(new_origin, origin_cell);
 	origin_cell = new_origin;
 	for (const KeyValue<Vector2i, Node3D *> &entry : live_cells) {
-		entry.value->set_position(_tile_position(entry.key, origin_cell));
+		entry.value->set_position(entry.value->get_position() - shift);
 		entry.value->reset_physics_interpolation();
 	}
 	p_source->set_global_position(to_global(p_local_position - shift));
