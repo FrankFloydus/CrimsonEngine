@@ -66,9 +66,10 @@ class StreamingWorld : public Node3D {
 
 	Vector2i last_cell;
 	Vector2i origin_cell;
+	Vector2i playtest_spawn_cell = Vector2i(-1, -1);
+	Rect2i streaming_area;
 	double world_x = 0.0;
 	double world_z = 0.0;
-	double debug_refresh = 0.0;
 	int64_t origin_shifts = 0;
 	int64_t loads = 0;
 	int64_t unloads = 0;
@@ -88,7 +89,9 @@ class StreamingWorld : public Node3D {
 	void _clear_tiles(HashMap<Vector2i, Node3D *> &r_tiles);
 	void _refresh_editor_tiles();
 	void _notify_world_layout_changed();
-	void _update_runtime(double p_delta);
+	Node3D *_get_streaming_source() const;
+	void _apply_playtest_spawn();
+	void _update_runtime();
 	void _rebuild_desired();
 	bool _retire_tiles();
 	bool _attach_tiles();

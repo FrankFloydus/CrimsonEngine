@@ -1,51 +1,49 @@
 #pragma once
 
-#include "core/math/vector2i.h"
-#include "core/variant/dictionary.h"
+#include "core/math/rect2.h"
+#include "core/math/rect2i.h"
+#include "core/templates/hash_map.h"
+#include "core/templates/hash_set.h"
 
 #include <array>
 
 class Control;
 class Label;
 class Node;
+class Node3D;
 class PanelContainer;
 
 class StreamingWorldDebug {
-	// Keep the most recent transitions, including those recorded while the HUD is hidden.
-	static constexpr int HISTORY_SIZE = 6;
+	class MapSurface;
 
-	struct CellEvent {
-		Vector2i cell;
-		uint64_t milliseconds = 0;
-		bool loaded = false;
-	};
+	static constexpr int MAP_CELLS_PER_AXIS = 16;
 
-	struct EventLabels {
-		Control *row = nullptr;
-		Label *time = nullptr;
-		Label *action = nullptr;
-		Label *cell = nullptr;
+	enum class CellState : uint8_t {
+		EMPTY,
+		AUTHORED,
+		LOADED,
 	};
 
 	PanelContainer *panel = nullptr;
 	Label *position_label = nullptr;
-	Label *cell_label = nullptr;
-	Label *count_label = nullptr;
-	Label *transition_label = nullptr;
-	Label *no_events_label = nullptr;
+	Control *map = nullptr;
+	Control *marker = nullptr;
 
-	std::array<CellEvent, HISTORY_SIZE> events = {};
-	std::array<EventLabels, HISTORY_SIZE> event_labels = {};
-	uint64_t start_time = 0;
-	int next_event = 0;
-	int event_count = 0;
-	bool events_dirty = false;
+	Rect2i visible_cells;
+	Rect2i streaming_area;
+	std::array<CellState, MAP_CELLS_PER_AXIS * MAP_CELLS_PER_AXIS> cell_states = {};
+	Vector2 player_in_map;
+	int64_t x_decimeters = 0;
+	int64_t z_decimeters = 0;
+	real_t playtest_speed = 1.0;
+	bool has_position = false;
 
-	void _refresh_events();
+	Rect2 _map_rect() const;
+	void _draw_map();
+	void _draw_player();
 
 public:
 	void setup(Node *p_parent);
-	void update(const Dictionary &p_diagnostics);
-	void record_cell(Vector2i p_cell, bool p_loaded);
+	void update(Vector2i p_cell_count, int p_cell_size, double p_world_x, double p_world_z, const Rect2i &p_streaming_area, const HashSet<Vector2i> &p_authored_cells, const HashMap<Vector2i, Node3D *> &p_live_cells, real_t p_playtest_speed = 1.0);
 	void toggle();
 };

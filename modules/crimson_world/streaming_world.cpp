@@ -30,9 +30,13 @@
 
 #include "streaming_world.h"
 
+#include "player_character.h"
+
 #include "core/config/engine.h"
 #include "core/input/input_event.h"
+#include "core/io/json.h"
 #include "core/object/class_db.h"
+#include "core/os/os.h"
 #include "scene/3d/label_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/3d/physics/collision_shape_3d.h"
@@ -44,8 +48,6 @@
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
 #include "servers/display/display_server.h"
-
-#include <cstdlib>
 
 namespace {
 constexpr int MAX_WORLD_SIZE = 1'000'000;
@@ -115,12 +117,13 @@ void StreamingWorld::_notification(int p_what) {
 				set_physics_process_priority(-100);
 				set_physics_process(true);
 				set_process_unhandled_key_input(graphical);
-				_update_runtime(0.0);
+				_apply_playtest_spawn();
+				_update_runtime();
 			}
 		} break;
 		case NOTIFICATION_PHYSICS_PROCESS: {
 			if (active && !_editor_mode()) {
-				_update_runtime(get_physics_process_delta_time());
+				_update_runtime();
 			}
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
@@ -421,8 +424,45 @@ Vector2i StreamingWorld::_source_cell() const {
 	return Vector2i(int(Math::floor(world_x / cell_size)), int(Math::floor(world_z / cell_size)));
 }
 
-void StreamingWorld::_update_runtime(double p_delta) {
-	Node3D *source = streaming_source.is_empty() ? nullptr : Object::cast_to<Node3D>(get_node_or_null(streaming_source));
+Node3D *StreamingWorld::_get_streaming_source() const {
+	return streaming_source.is_empty() ? nullptr : Object::cast_to<Node3D>(get_node_or_null(streaming_source));
+}
+
+void StreamingWorld::_apply_playtest_spawn() {
+	const String request_json = OS::get_singleton()->get_environment("CRIMSON_PLAY_FROM_CELL");
+	if (request_json.is_empty()) {
+		return;
+	}
+	const Variant parsed = JSON::parse_string(request_json);
+	if (parsed.get_type() != Variant::DICTIONARY) {
+		return;
+	}
+	const Dictionary request = parsed;
+	Node *scene_root = get_tree()->get_current_scene();
+	if (!scene_root || (scene_root != this && !scene_root->is_ancestor_of(this)) ||
+			scene_root->get_scene_file_path() != String(request.get("scene", "")) ||
+			String(scene_root->get_path_to(this)) != String(request.get("world", ""))) {
+		return;
+	}
+	const double x = request.get("x", -1);
+	const double z = request.get("z", -1);
+	const Vector2i count = get_cell_count();
+	if (!(x >= 0 && z >= 0 && x < count.x && z < count.y) || x != Math::floor(x) || z != Math::floor(z)) {
+		return;
+	}
+	Node3D *source = _get_streaming_source();
+	if (!source) {
+		return;
+	}
+	playtest_spawn_cell = Vector2i(int(x), int(z));
+	origin_cell = playtest_spawn_cell;
+	const Vector2 extent = _cell_extent(playtest_spawn_cell);
+	source->set_global_position(to_global(Vector3(extent.x * 0.5, 0.6, extent.y * 0.5)));
+	source->reset_physics_interpolation();
+}
+
+void StreamingWorld::_update_runtime() {
+	Node3D *source = _get_streaming_source();
 	if (source) {
 		const Vector3 local = to_local(source->get_global_position());
 		world_x = double(origin_cell.x) * cell_size + local.x;
@@ -447,21 +487,24 @@ void StreamingWorld::_update_runtime(double p_delta) {
 	}
 
 	if (graphical) {
-		debug_refresh -= p_delta;
-		if (debug_refresh <= 0) {
-			debug.update(get_diagnostics());
-			debug_refresh = 0.1;
-		}
+		const PlayerCharacter *player = Object::cast_to<PlayerCharacter>(source);
+		debug.update(get_cell_count(), cell_size, world_x, world_z, streaming_area, authored_cells, live_cells,
+				player ? player->get_playtest_speed_scale() : real_t(1));
 	}
 }
 
 void StreamingWorld::_rebuild_desired() {
 	desired_cells.clear();
 	const int radius = (load_distance + cell_size - 1) / cell_size;
+	const Rect2i radius_area(last_cell - Vector2i(radius, radius), Vector2i(2 * radius + 1, 2 * radius + 1));
+	streaming_area = Rect2i(Vector2i(), get_cell_count()).intersection(radius_area);
 	for (const Vector2i &cell : authored_cells) {
-		if (_in_bounds(cell) && std::abs(last_cell.x - cell.x) <= radius && std::abs(last_cell.y - cell.y) <= radius) {
+		if (streaming_area.has_point(cell)) {
 			desired_cells.insert(cell);
 		}
+	}
+	if (streaming_area.has_point(playtest_spawn_cell)) {
+		desired_cells.insert(playtest_spawn_cell);
 	}
 	desired_dirty = false;
 	tiles_pending = true;
@@ -492,9 +535,6 @@ bool StreamingWorld::_attach_tiles() {
 		live_cells.insert(best, tile);
 		loads++;
 		changed = true;
-		if (graphical) {
-			debug.record_cell(best, true);
-		}
 	}
 	return changed;
 }
@@ -507,9 +547,6 @@ bool StreamingWorld::_retire_tiles() {
 			entry.value->queue_free();
 			unloads++;
 			removed.push_back(entry.key);
-			if (graphical) {
-				debug.record_cell(entry.key, false);
-			}
 			if (removed.size() >= MAX_CHANGES_PER_TICK) {
 				break;
 			}
@@ -540,9 +577,24 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 
 void StreamingWorld::unhandled_key_input(const Ref<InputEvent> &p_event) {
 	const Ref<InputEventKey> key = p_event;
-	if (key.is_valid() && key->is_pressed() && !key->is_echo() && (key->get_physical_keycode() == Key::F3 || key->get_keycode() == Key::F3)) {
+	if (key.is_null() || !key->is_pressed() || key->is_echo()) {
+		return;
+	}
+	const Key code = key->get_physical_keycode();
+	const Key symbol = key->get_keycode();
+	if (code == Key::F3 || symbol == Key::F3) {
 		debug.toggle();
 		get_viewport()->set_input_as_handled();
+		return;
+	}
+
+	const bool slower = code == Key::MINUS || code == Key::KP_SUBTRACT || symbol == Key::MINUS || symbol == Key::KP_SUBTRACT;
+	const bool faster = code == Key::EQUAL || code == Key::KP_ADD || symbol == Key::PLUS || symbol == Key::EQUAL || symbol == Key::KP_ADD;
+	if (slower || faster) {
+		if (PlayerCharacter *player = Object::cast_to<PlayerCharacter>(_get_streaming_source())) {
+			player->set_playtest_speed_scale(player->get_playtest_speed_scale() * (slower ? real_t(0.5) : real_t(2)));
+			get_viewport()->set_input_as_handled();
+		}
 	}
 }
 

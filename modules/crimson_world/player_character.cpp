@@ -361,7 +361,7 @@ void PlayerCharacter::_physics_tick(real_t p_delta) {
 				int(input->is_physical_key_pressed(Key::D)) - int(input->is_physical_key_pressed(Key::A)),
 				0,
 				int(input->is_physical_key_pressed(Key::S)) - int(input->is_physical_key_pressed(Key::W)));
-		const real_t speed = move_speed * (input->is_physical_key_pressed(Key::CTRL) ? slow_walk_scale : real_t(1));
+		const real_t speed = move_speed * playtest_speed_scale * (input->is_physical_key_pressed(Key::CTRL) ? slow_walk_scale : real_t(1));
 		target = get_global_basis().orthonormalized().xform(direction.limit_length()) * speed;
 	}
 

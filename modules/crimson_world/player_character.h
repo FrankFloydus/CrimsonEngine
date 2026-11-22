@@ -31,6 +31,7 @@ class PlayerCharacter : public CharacterBody3D {
 	real_t stair_velocity = 0.0;
 
 	real_t move_speed = 6.0;
+	real_t playtest_speed_scale = 1.0;
 	real_t slow_walk_scale = 0.5;
 	real_t mouse_sensitivity = 0.002;
 	real_t pitch_limit = 89.0;
@@ -68,6 +69,8 @@ public:
 
 	void set_move_speed(real_t p_value) { move_speed = CLAMP(p_value, real_t(0), real_t(1000)); }
 	real_t get_move_speed() const { return move_speed; }
+	void set_playtest_speed_scale(real_t p_value) { playtest_speed_scale = CLAMP(p_value, real_t(0.25), real_t(16)); }
+	real_t get_playtest_speed_scale() const { return playtest_speed_scale; }
 	void set_slow_walk_scale(real_t p_value) { slow_walk_scale = CLAMP(p_value, real_t(0), real_t(1)); }
 	real_t get_slow_walk_scale() const { return slow_walk_scale; }
 	void set_acceleration(real_t p_value) { mover.acceleration = CLAMP(p_value, real_t(0), real_t(1000)); }

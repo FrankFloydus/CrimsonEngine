@@ -35,21 +35,26 @@
 #include "core/math/rect2.h"
 #include "editor/plugins/editor_plugin.h"
 
-class Button;
 class EditorDock;
 class Label;
+class PopupMenu;
 class StreamingWorld;
 
 class StreamingWorldEditorPlugin : public EditorPlugin {
 	GDCLASS(StreamingWorldEditorPlugin, EditorPlugin);
 
+	enum CellAction {
+		LOAD_CELLS,
+		UNLOAD_CELLS,
+		FILL_CELLS,
+		PLAY_FROM_CELL,
+	};
+
 	EditorDock *dock = nullptr;
 	Control *cell_map = nullptr;
 	Label *world_summary = nullptr;
 	Label *selection_summary = nullptr;
-	Button *fill_button = nullptr;
-	Button *load_button = nullptr;
-	Button *unload_button = nullptr;
+	PopupMenu *cell_menu = nullptr;
 	ObjectID world_id;
 
 	Rect2i selection;
@@ -67,9 +72,10 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	Rect2 _get_map_rect() const;
 	Vector2i _get_cell_at(const Vector2 &p_position) const;
 	void _select_to(const Vector2i &p_cell);
-	void _fill_selection();
-	void _load_selection();
-	void _unload_selection();
+	void _popup_cell_menu(const Vector2 &p_position);
+	void _cell_action_pressed(int p_id);
+	void _fill_selection(StreamingWorld *p_world);
+	void _play_from_selection(StreamingWorld *p_world);
 
 protected:
 	void _notification(int p_what);

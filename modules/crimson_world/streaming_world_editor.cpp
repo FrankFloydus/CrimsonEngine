@@ -35,19 +35,22 @@
 #include "streaming_world.h"
 
 #include "core/input/input_event.h"
+#include "core/io/json.h"
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
+#include "core/os/os.h"
 #include "editor/docks/editor_dock.h"
 #include "editor/docks/editor_dock_manager.h"
 #include "editor/editor_data.h"
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/run/editor_run_bar.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
-#include "scene/gui/button.h"
 #include "scene/gui/label.h"
-#include "scene/resources/font.h"
+#include "scene/gui/popup_menu.h"
+#include "scene/main/scene_tree.h"
 
 void StreamingWorldEditorPlugin::_notification(int p_what) {
 	switch (p_what) {
@@ -72,7 +75,7 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			cell_map->set_v_size_flags(Control::SIZE_EXPAND_FILL);
 			cell_map->set_clip_contents(true);
 			cell_map->set_mouse_filter(Control::MOUSE_FILTER_STOP);
-			cell_map->set_tooltip_text(TTRC("Drag with the left mouse button to select cells. Scroll to zoom. Drag with the middle mouse button to pan."));
+			cell_map->set_tooltip_text(TTRC("Left-drag to select cells. Right-click for cell actions. Scroll to zoom. Middle-drag to pan."));
 			cell_map->connect(SceneStringName(draw), callable_mp(this, &StreamingWorldEditorPlugin::_draw_cell_map));
 			cell_map->connect(SceneStringName(gui_input), callable_mp(this, &StreamingWorldEditorPlugin::_cell_map_input));
 			content->add_child(cell_map);
@@ -86,28 +89,15 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			selection_summary->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
 			content->add_child(selection_summary);
 
-			fill_button = memnew(Button);
-			fill_button->set_name("FillTestCells");
-			fill_button->set_text(TTRC("Fill Test Cells"));
-			fill_button->connect(SceneStringName(pressed), callable_mp(this, &StreamingWorldEditorPlugin::_fill_selection));
-			content->add_child(fill_button);
-
-			HBoxContainer *actions = memnew(HBoxContainer);
-			content->add_child(actions);
-
-			load_button = memnew(Button);
-			load_button->set_name("LoadSelected");
-			load_button->set_text(TTRC("Load Selected"));
-			load_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			load_button->connect(SceneStringName(pressed), callable_mp(this, &StreamingWorldEditorPlugin::_load_selection));
-			actions->add_child(load_button);
-
-			unload_button = memnew(Button);
-			unload_button->set_name("UnloadSelected");
-			unload_button->set_text(TTRC("Unload Selected"));
-			unload_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			unload_button->connect(SceneStringName(pressed), callable_mp(this, &StreamingWorldEditorPlugin::_unload_selection));
-			actions->add_child(unload_button);
+			cell_menu = memnew(PopupMenu);
+			cell_menu->set_name("WorldCellsContextMenu");
+			cell_menu->add_item(TTRC("Load Selected"), LOAD_CELLS);
+			cell_menu->add_item(TTRC("Unload Selected"), UNLOAD_CELLS);
+			cell_menu->add_item(TTRC("Fill Test Cells"), FILL_CELLS);
+			cell_menu->add_separator();
+			cell_menu->add_item(TTRC("Play from Here"), PLAY_FROM_CELL);
+			cell_menu->connect(SceneStringName(id_pressed), callable_mp(this, &StreamingWorldEditorPlugin::_cell_action_pressed));
+			cell_map->add_child(cell_menu);
 
 			add_dock(dock);
 			EditorDockManager::get_singleton()->set_dock_enabled(dock, false);
@@ -143,6 +133,7 @@ void StreamingWorldEditorPlugin::_update_world_selection() {
 	if (StreamingWorld *previous = _get_world()) {
 		previous->disconnect(SNAME("world_cells_changed"), callable_mp(this, &StreamingWorldEditorPlugin::_refresh));
 	}
+	cell_menu->hide();
 	world_id = next_id;
 	selection = Rect2i();
 	map_pan = Vector2();
@@ -173,11 +164,9 @@ void StreamingWorldEditorPlugin::_refresh() {
 		const Vector2i last = selection.get_end() - Vector2i(1, 1);
 		selection_summary->set_text(vformat(TTR("%d selected   |   (%d, %d) to (%d, %d)"), selected_count, selection.position.x, selection.position.y, last.x, last.y));
 	} else {
-		selection_summary->set_text(TTR("Select a cell or drag to select an area."));
+		selection_summary->set_text(TTR("Select cells and right-click for actions."));
 	}
-	fill_button->set_disabled(selected_count == 0);
-	load_button->set_disabled(selected_count == 0);
-	unload_button->set_disabled(selected_count == 0);
+	cell_menu->set_item_disabled(cell_menu->get_item_index(PLAY_FROM_CELL), selected_count != 1);
 	cell_map->queue_redraw();
 }
 
@@ -296,6 +285,12 @@ void StreamingWorldEditorPlugin::_cell_map_input(const Ref<InputEvent> &p_event)
 				}
 				_select_to(_get_cell_at(button->get_position()));
 			} break;
+			case MouseButton::RIGHT: {
+				if (!button->is_pressed() || !_get_map_rect().has_point(button->get_position())) {
+					return;
+				}
+				_popup_cell_menu(button->get_position());
+			} break;
 			case MouseButton::MIDDLE: {
 				panning = button->is_pressed();
 			} break;
@@ -339,34 +334,82 @@ void StreamingWorldEditorPlugin::_cell_map_input(const Ref<InputEvent> &p_event)
 	}
 }
 
-void StreamingWorldEditorPlugin::_fill_selection() {
+void StreamingWorldEditorPlugin::_popup_cell_menu(const Vector2 &p_position) {
+	const Vector2i cell = _get_cell_at(p_position);
+	if (!selection.has_point(cell)) {
+		selection_start = cell;
+		_select_to(cell);
+	}
+	cell_menu->set_position(cell_map->get_screen_transform().xform(p_position));
+	cell_menu->reset_size();
+	cell_menu->popup();
+}
+
+void StreamingWorldEditorPlugin::_cell_action_pressed(int p_id) {
 	StreamingWorld *world = _get_world();
 	if (!world || !selection.has_area()) {
 		return;
 	}
+	switch (p_id) {
+		case LOAD_CELLS:
+			world->load_editor_region(selection);
+			break;
+		case UNLOAD_CELLS:
+			world->unload_editor_region(selection);
+			break;
+		case FILL_CELLS:
+			_fill_selection(world);
+			break;
+		case PLAY_FROM_CELL:
+			if (selection.size == Vector2i(1, 1)) {
+				_play_from_selection(world);
+			}
+			break;
+	}
+}
 
-	const PackedInt64Array before = world->get_test_cells();
-	const PackedInt64Array after = world->get_test_cells_with_region(selection);
+void StreamingWorldEditorPlugin::_fill_selection(StreamingWorld *p_world) {
+	const PackedInt64Array before = p_world->get_test_cells();
+	const PackedInt64Array after = p_world->get_test_cells_with_region(selection);
 	if (before == after) {
 		return;
 	}
 
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
-	undo_redo->create_action(TTR("Fill Test Cells"), UndoRedo::MERGE_DISABLE, world);
-	undo_redo->add_do_method(world, SNAME("set_test_cells"), after);
-	undo_redo->add_undo_method(world, SNAME("set_test_cells"), before);
+	undo_redo->create_action(TTR("Fill Test Cells"), UndoRedo::MERGE_DISABLE, p_world);
+	undo_redo->add_do_method(p_world, SNAME("set_test_cells"), after);
+	undo_redo->add_undo_method(p_world, SNAME("set_test_cells"), before);
 	undo_redo->commit_action();
 }
 
-void StreamingWorldEditorPlugin::_load_selection() {
-	if (StreamingWorld *world = _get_world()) {
-		world->load_editor_region(selection);
+void StreamingWorldEditorPlugin::_play_from_selection(StreamingWorld *p_world) {
+	Node *scene_root = get_tree()->get_edited_scene_root();
+	if (!scene_root || scene_root->get_scene_file_path().is_empty()) {
+		EditorNode::get_singleton()->show_warning(TTR("Save the scene before playing from a cell."));
+		return;
 	}
-}
+	if (p_world->get_streaming_source().is_empty() || !Object::cast_to<Node3D>(p_world->get_node_or_null(p_world->get_streaming_source()))) {
+		EditorNode::get_singleton()->show_warning(TTR("Assign a Streaming Source before playing from a cell."));
+		return;
+	}
 
-void StreamingWorldEditorPlugin::_unload_selection() {
-	if (StreamingWorld *world = _get_world()) {
-		world->unload_editor_region(selection);
+	Dictionary request;
+	request["scene"] = scene_root->get_scene_file_path();
+	request["world"] = String(scene_root->get_path_to(p_world));
+	request["x"] = selection.position.x;
+	request["z"] = selection.position.y;
+
+	// The run bar spawns the game synchronously, so the override only reaches this launch.
+	OS *os = OS::get_singleton();
+	const String environment_key = "CRIMSON_PLAY_FROM_CELL";
+	const bool had_override = os->has_environment(environment_key);
+	const String previous = os->get_environment(environment_key);
+	os->set_environment(environment_key, JSON::stringify(request));
+	EditorRunBar::get_singleton()->play_current_scene();
+	if (had_override) {
+		os->set_environment(environment_key, previous);
+	} else {
+		os->unset_environment(environment_key);
 	}
 }
 

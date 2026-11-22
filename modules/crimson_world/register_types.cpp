@@ -30,7 +30,6 @@
 
 #include "register_types.h"
 
-#include "crimson_streaming_valley.h"
 #include "player_character.h"
 #include "streaming_world.h"
 
@@ -42,7 +41,6 @@
 
 void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
-		GDREGISTER_CLASS(CrimsonStreamingValley);
 		GDREGISTER_CLASS(StreamingWorld);
 		GDREGISTER_CLASS(PlayerCharacter);
 	}
