@@ -414,6 +414,21 @@ void CrimsonTerrain::flatten_height_brush(Vector3 p_global_hit, real_t p_radius,
 	}
 }
 
+Rect2i CrimsonTerrain::_get_brush_samples(const Vector2 &p_center, real_t p_radius, bool &r_single_sample) const {
+	const Vector2 limit(_sample_width() - 1, _sample_depth() - 1);
+	const Vector2 nearest = p_center.round();
+	r_single_sample = p_center.x >= 0.0 && p_center.y >= 0.0 && p_center.x <= limit.x && p_center.y <= limit.y &&
+			p_center.distance_to(nearest) >= p_radius;
+	if (r_single_sample) {
+		// A positive brush smaller than the sample grid can still edit one vertex.
+		return Rect2i(Vector2i(nearest), Vector2i(1, 1));
+	}
+	const Vector2 offset(p_radius, p_radius);
+	const Vector2i first = Vector2i((p_center - offset).floor().clamp(Vector2(), limit));
+	const Vector2i last = Vector2i((p_center + offset).ceil().clamp(Vector2(), limit));
+	return Rect2i(first, last - first + Vector2i(1, 1));
+}
+
 void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height) {
 	if (!_has_height_data() || p_radius <= 0 || p_amount == 0 || !Math::is_finite(p_radius) || !Math::is_finite(p_amount)) {
 		return;
@@ -428,19 +443,19 @@ void CrimsonTerrain::_apply_height_brush(Vector3 p_global_hit, real_t p_radius, 
 	const int depth = _sample_depth();
 	const Vector2 center(local_hit.x / step, local_hit.z / step);
 	const real_t sample_radius = p_radius / step;
-	const Vector2i min_sample(
-			int(CLAMP(Math::floor(center.x - sample_radius), real_t(0), real_t(width - 1))),
-			int(CLAMP(Math::floor(center.y - sample_radius), real_t(0), real_t(depth - 1))));
-	const Vector2i max_sample(
-			int(CLAMP(Math::ceil(center.x + sample_radius), real_t(0), real_t(width - 1))),
-			int(CLAMP(Math::ceil(center.y + sample_radius), real_t(0), real_t(depth - 1))));
+	if (!center.is_finite() || sample_radius <= 0.0) {
+		return;
+	}
+	bool single_sample;
+	const Rect2i bounds = _get_brush_samples(center, sample_radius, single_sample);
+	const Vector2i end = bounds.get_end();
 	Vector2i first(width, depth);
 	Vector2i last(-1, -1);
 	float *samples = heights.ptrw();
 
-	for (int z = min_sample.y; z <= max_sample.y; ++z) {
-		for (int x = min_sample.x; x <= max_sample.x; ++x) {
-			const real_t weight = 1.0 - center.distance_to(Vector2(x, z)) / sample_radius;
+	for (int z = bounds.position.y; z < end.y; ++z) {
+		for (int x = bounds.position.x; x < end.x; ++x) {
+			const real_t weight = single_sample ? 1.0 : 1.0 - center.distance_to(Vector2(x, z)) / sample_radius;
 			if (weight <= 0.0) {
 				continue;
 			}

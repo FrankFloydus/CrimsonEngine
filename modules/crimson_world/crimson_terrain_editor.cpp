@@ -124,12 +124,14 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			GridContainer *brush_settings = memnew(GridContainer);
 			brush_settings->set_columns(2);
 			sculpt_settings->add_child(brush_settings);
-			radius = add_terrain_control(brush_settings, TTRC("Radius"), SNAME("TerrainBrushRadius"), 0.01, 128, 0.01, 28);
+			radius = add_terrain_control(brush_settings, TTRC("Radius"), SNAME("TerrainBrushRadius"), 0, 128, 0, 28);
 			radius->set_suffix("m");
 			radius->set_allow_greater(true);
-			strength = add_terrain_control(brush_settings, TTRC("Strength"), SNAME("TerrainBrushStrength"), 0, 10, 0.01, 2);
+			radius->set_custom_arrow_step(1.0);
+			strength = add_terrain_control(brush_settings, TTRC("Strength"), SNAME("TerrainBrushStrength"), 0, 10, 0, 2);
 			strength->set_suffix("m");
 			strength->set_allow_greater(true);
+			strength->set_custom_arrow_step(0.25);
 
 			Label *help = memnew(Label);
 			help->set_text(TTRC("Left-drag to raise. Shift + left-drag to lower. Ctrl + Shift + left-drag to flatten to the starting height.\nShift + wheel changes radius. Ctrl + wheel changes strength."));
@@ -211,16 +213,21 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			GridContainer *paint_brush = memnew(GridContainer);
 			paint_brush->set_columns(2);
 			paint_settings->add_child(paint_brush);
-			paint_radius = add_terrain_control(paint_brush, TTRC("Radius"), SNAME("TerrainPaintRadius"), 4, 128, 1, 28);
+			paint_radius = add_terrain_control(paint_brush, TTRC("Radius"), SNAME("TerrainPaintRadius"), 0, 128, 0, 28);
 			paint_radius->set_suffix("m");
-			paint_falloff = add_terrain_control(paint_brush, TTRC("Falloff"), SNAME("TerrainPaintFalloff"), 0, 100, 1, 60);
+			paint_radius->set_allow_greater(true);
+			paint_radius->set_custom_arrow_step(1.0);
+			paint_falloff = add_terrain_control(paint_brush, TTRC("Falloff"), SNAME("TerrainPaintFalloff"), 0, 100, 0, 60);
 			paint_falloff->set_suffix("%");
+			paint_falloff->set_custom_arrow_step(1.0);
 			paint_falloff->set_tooltip_text(TTRC("Portion of the brush radius that feathers toward the edge."));
-			paint_strength = add_terrain_control(paint_brush, TTRC("Strength"), SNAME("TerrainPaintStrength"), 1, 100, 1, 25);
+			paint_strength = add_terrain_control(paint_brush, TTRC("Strength"), SNAME("TerrainPaintStrength"), 0, 100, 0, 25);
 			paint_strength->set_suffix("%");
+			paint_strength->set_custom_arrow_step(1.0);
 			paint_strength->set_tooltip_text(TTRC("How quickly each stamp builds the selected layer."));
-			paint_opacity = add_terrain_control(paint_brush, TTRC("Max Opacity"), SNAME("TerrainPaintOpacity"), 1, 100, 1, 100);
+			paint_opacity = add_terrain_control(paint_brush, TTRC("Max Opacity"), SNAME("TerrainPaintOpacity"), 0, 100, 0, 100);
 			paint_opacity->set_suffix("%");
+			paint_opacity->set_custom_arrow_step(1.0);
 			paint_opacity->set_tooltip_text(TTRC("Maximum coverage the selected layer can reach from this brush."));
 
 			Label *paint_help = memnew(Label);
@@ -623,14 +630,14 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	const bool adjust_brush = (wheel_up || wheel_down) && (shift || control) && !mouse->is_alt_pressed();
 	const bool start_stroke = is_left_button && button->is_pressed() && (!control || (!painting && shift));
 	SpinBox *active_radius = painting ? paint_radius : radius;
+	SpinBox *active_strength = painting ? paint_strength : strength;
 	if (adjust_brush) {
 		if (!button->is_pressed()) {
 			return AFTER_GUI_INPUT_STOP;
 		}
 		const double steps = MAX(1.0, Math::round(double(button->get_factor()))) * (wheel_up ? 1.0 : -1.0);
 		if (control) {
-			SpinBox *active_strength = painting ? paint_strength : strength;
-			active_strength->set_value(active_strength->get_value() + steps * (painting ? active_strength->get_step() : 0.25));
+			active_strength->set_value(active_strength->get_value() + steps * active_strength->get_custom_arrow_step());
 		} else {
 			const double increment = MAX(1.0, Math::round(active_radius->get_value() * 0.1));
 			active_radius->set_value(active_radius->get_value() + steps * increment);
@@ -639,6 +646,15 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 		has_last_stamp = false;
 		_hide_brush_ring();
 		return AFTER_GUI_INPUT_PASS;
+	}
+
+	const real_t brush_radius = active_radius->get_value();
+	const real_t brush_strength = active_strength->get_value();
+	if (brush_radius <= 0.0 || brush_strength <= 0.0 || !Math::is_finite(brush_radius) || !Math::is_finite(brush_strength) ||
+			(painting && paint_opacity->get_value() <= 0.0)) {
+		_finish_stroke();
+		_hide_brush_ring();
+		return adjust_brush || start_stroke ? AFTER_GUI_INPUT_STOP : AFTER_GUI_INPUT_PASS;
 	}
 
 	const Vector2 pixel = mouse->get_position();
@@ -651,7 +667,6 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 		return adjust_brush || stroke_active ? AFTER_GUI_INPUT_STOP : AFTER_GUI_INPUT_PASS;
 	}
 
-	const real_t brush_radius = active_radius->get_value();
 	if (start_stroke && terrain->ensure_editor_brush_detail(hit, brush_radius)) {
 		Vector3 detailed_hit;
 		if (terrain->raycast_editor(origin, direction, detailed_hit) && hit.distance_squared_to(detailed_hit) <= brush_radius * brush_radius) {
@@ -685,10 +700,11 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	}
 
 	const Vector2 travel(hit.x - last_stamp.x, hit.z - last_stamp.z);
-	const real_t spacing = active_radius->get_value() * 0.25;
+	const real_t sample_spacing = real_t(terrain->get_cell_size()) / CrimsonTerrain::SEGMENTS_PER_CELL;
+	const real_t spacing = MAX(brush_radius, sample_spacing) * 0.25;
 	const real_t distance = travel.length();
 	if (distance >= spacing) {
-		const int stamps = MIN(int(distance / spacing), MAX_STROKE_STAMPS);
+		const int stamps = int(MIN(distance / spacing, real_t(MAX_STROKE_STAMPS)));
 		for (int i = 1; i <= stamps; i++) {
 			const real_t t = real_t(i) / stamps;
 			_apply_brush_stamp(terrain, last_stamp.lerp(hit, t));

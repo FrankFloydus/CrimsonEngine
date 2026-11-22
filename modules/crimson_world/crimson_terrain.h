@@ -102,6 +102,7 @@ class CrimsonTerrain : public Node3D {
 	TypedArray<Texture2D> _get_paint_layer_textures() const;
 	void _refresh_preview_cell(Vector2i p_cell);
 	void _remove_cell_preview(Vector2i p_cell);
+	Rect2i _get_brush_samples(const Vector2 &p_center, real_t p_radius, bool &r_single_sample) const;
 	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
 	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
 	const Ref<ShaderMaterial> &_get_ground_material() const;

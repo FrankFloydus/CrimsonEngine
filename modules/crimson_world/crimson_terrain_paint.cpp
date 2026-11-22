@@ -240,14 +240,16 @@ void CrimsonTerrain::apply_paint_brush(Vector3 p_global_hit, real_t p_radius, re
 		return;
 	}
 	const Vector2i limit(_sample_width() - 1, _sample_depth() - 1);
-	const Vector2i first(int(CLAMP(Math::floor(center.x - radius), real_t(0), real_t(limit.x))),
-			int(CLAMP(Math::floor(center.y - radius), real_t(0), real_t(limit.y))));
-	const Vector2i last(int(CLAMP(Math::ceil(center.x + radius), real_t(0), real_t(limit.x))),
-			int(CLAMP(Math::ceil(center.y + radius), real_t(0), real_t(limit.y))));
+	bool single_sample;
+	const Rect2i bounds = _get_brush_samples(center, radius, single_sample);
+	const Vector2i first = bounds.position;
+	const Vector2i last = bounds.get_end() - Vector2i(1, 1);
 	const Vector2i first_block = first / PAINT_BLOCK_SIDE;
 	const Vector2i last_block = last / PAINT_BLOCK_SIDE;
-	const real_t opacity = MIN(p_opacity, real_t(1)) * MAX_WEIGHT;
-	const real_t amount = MIN(p_strength, real_t(1)) * MAX_WEIGHT;
+	// Paint weights are stored as bytes. A positive setting can lay down one
+	// representable level at the brush center.
+	const real_t opacity = CLAMP(p_opacity * MAX_WEIGHT, real_t(1), real_t(MAX_WEIGHT));
+	const real_t amount = CLAMP(p_strength * MAX_WEIGHT, real_t(1), real_t(MAX_WEIGHT));
 	const real_t falloff = CLAMP(p_falloff, real_t(0), real_t(1));
 	const real_t radius_squared = radius * radius;
 	Vector2i changed_first = limit;
@@ -267,7 +269,7 @@ void CrimsonTerrain::apply_paint_brush(Vector3 p_global_hit, real_t p_radius, re
 			for (int y = min_sample.y; y <= max_sample.y; ++y) {
 				for (int x = min_sample.x; x <= max_sample.x; ++x) {
 					const Vector2i sample(x, y);
-					const real_t distance_squared = center.distance_squared_to(Vector2(sample));
+					const real_t distance_squared = single_sample ? 0.0 : center.distance_squared_to(Vector2(sample));
 					if (distance_squared > radius_squared) {
 						continue;
 					}
