@@ -69,6 +69,9 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			create_controls->add_child(dimensions);
 			cells_x = add_terrain_control(dimensions, TTRC("X cells"), SNAME("TerrainCellsX"), 1, MAX_CREATION_CELLS, 1, 4);
 			cells_z = add_terrain_control(dimensions, TTRC("Z cells"), SNAME("TerrainCellsZ"), 1, MAX_CREATION_CELLS, 1, 4);
+			water_level = add_terrain_control(dimensions, TTRC("Water Level"), SNAME("TerrainWaterLevel"), -10000, 10000, 0.1, -1.0);
+			water_level->set_suffix("m");
+			water_level->set_tooltip_text(TTRC("Water surface elevation. Flat ground starts at Y = 0 m."));
 
 			create_button = memnew(Button);
 			create_button->set_name("CreateTerrain");
@@ -152,6 +155,7 @@ void CrimsonTerrainEditorPlugin::_update_selection() {
 	sculpt_button->set_pressed_no_signal(false);
 	EditorDockManager::get_singleton()->set_dock_enabled(dock, next != nullptr);
 	if (next) {
+		water_level->set_value_no_signal(next->get_water_level());
 		next->connect(SNAME("terrain_cells_changed"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
 		next->connect(SNAME("terrain_edited"), callable_mp(this, &CrimsonTerrainEditorPlugin::_refresh));
 		dock->make_visible();
@@ -179,13 +183,13 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 		cells_z->set_max(MAX(max_cells.y, 1));
 		const bool can_create = max_cells.x > 0 && max_cells.y > 0;
 		create_button->set_disabled(!can_create);
-		status->set_text(can_create ? vformat(TTR("Each cell is %d m wide."), world->get_cell_size()) : TTR("Place Terrain inside a StreamingWorld with at least one full cell."));
+		status->set_text(can_create ? vformat(TTR("Cells are %d m wide. Water shows where the ground is below the water level."), world->get_cell_size()) : TTR("Place Terrain inside a StreamingWorld with at least one full cell."));
 		return;
 	}
 
 	const Vector2i count = terrain->get_cell_count();
 	const bool dirty = terrain->has_unsaved_changes();
-	save_button->set_disabled(!dirty);
+	save_button->set_disabled(false);
 	status->set_text(dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path()));
 }
 
@@ -200,6 +204,8 @@ void CrimsonTerrainEditorPlugin::_create_terrain() {
 	}
 	const Vector2i count(int(cells_x->get_value()), int(cells_z->get_value()));
 	if (terrain->create_flat(count, world->get_cell_size())) {
+		terrain->set_water_level(water_level->get_value());
+		terrain->set_water_enabled(true);
 		get_editor_interface()->mark_scene_as_unsaved();
 		_refresh();
 	}

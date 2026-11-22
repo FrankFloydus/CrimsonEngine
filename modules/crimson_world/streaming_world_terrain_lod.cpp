@@ -31,6 +31,7 @@
 #include "streaming_world_terrain_lod.h"
 
 #include "crimson_terrain.h"
+#include "crimson_terrain_ground_material.h"
 
 #include "core/io/file_access.h"
 #include "core/io/image.h"
@@ -100,10 +101,7 @@ bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path,
 		p_parent->add_child(container, false, Node::INTERNAL_MODE_BACK);
 	}
 	if (material.is_null()) {
-		material.instantiate();
-		// Match the material on the baked detailed terrain cells.
-		material->set_albedo(Color(0.34, 0.43, 0.23));
-		material->set_roughness(1.0);
+		material = create_crimson_terrain_ground_material();
 	}
 
 	container->show();
@@ -334,18 +332,22 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 	const int seam_quads = stitched_edges * segments;
 	PackedVector3Array vertices;
 	PackedVector3Array normals;
+	PackedVector2Array uvs;
 	PackedInt32Array indices;
 	vertices.resize(cells.size() * vertices_per_side * vertices_per_side + seam_quads * fine_stride);
 	normals.resize(vertices.size());
+	uvs.resize(vertices.size());
 	indices.resize(6 * cells.size() * segments * segments + seam_quads * 3 * (fine_stride + 1));
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
+	Vector2 *uv = uvs.ptrw();
 	int32_t *index = indices.ptrw();
 	int vertex_count = 0;
 	int index_count = 0;
 	const auto put_vertex = [&](Vector3 p_position, Vector3 p_normal) {
 		vertex[vertex_count] = p_position;
 		normal[vertex_count] = p_normal;
+		uv[vertex_count] = Vector2(first.x * cell_size + p_position.x, first.y * cell_size + p_position.z);
 		return vertex_count++;
 	};
 	const auto put_triangle = [&](int a, int b, int c) {
@@ -428,11 +430,13 @@ void StreamingWorldTerrainLOD::_rebuild_patch(Vector3i p_patch) {
 
 	vertices.resize(vertex_count);
 	normals.resize(vertex_count);
+	uvs.resize(vertex_count);
 	indices.resize(index_count);
 	Array arrays;
 	arrays.resize(Mesh::ARRAY_MAX);
 	arrays[Mesh::ARRAY_VERTEX] = vertices;
 	arrays[Mesh::ARRAY_NORMAL] = normals;
+	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
 
 	Ref<ArrayMesh> mesh;

@@ -26,6 +26,7 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	VBoxContainer *sculpt_controls = nullptr;
 	SpinBox *cells_x = nullptr;
 	SpinBox *cells_z = nullptr;
+	SpinBox *water_level = nullptr;
 	SpinBox *radius = nullptr;
 	SpinBox *strength = nullptr;
 	Button *create_button = nullptr;

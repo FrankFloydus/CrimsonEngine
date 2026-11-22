@@ -35,7 +35,7 @@
 #include "scene/3d/node_3d.h"
 
 class MeshInstance3D;
-class StandardMaterial3D;
+class ShaderMaterial;
 
 class StreamingWorldTerrainLOD {
 	static constexpr int NEAR_PATCH_CELLS = 4;
@@ -49,7 +49,7 @@ class StreamingWorldTerrainLOD {
 	};
 
 	Node3D *container = nullptr;
-	Ref<StandardMaterial3D> material;
+	Ref<ShaderMaterial> material;
 	Vector2i cell_count;
 	Vector2i origin_cell;
 	Vector2i center_cell;

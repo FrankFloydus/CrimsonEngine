@@ -157,6 +157,9 @@ void StreamingWorld::_notification(int p_what) {
 				set_physics_process(true);
 				set_process_input(graphical);
 				_apply_playtest_spawn();
+				if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
+					terrain->set_water_origin_cell(origin_cell);
+				}
 				_setup_distant_terrain();
 				_index_distant_scenes();
 				_update_runtime();
@@ -983,6 +986,9 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 	const Vector3 shift = _tile_position(new_origin, origin_cell);
 	origin_cell = new_origin;
 	distant_terrain.set_origin(origin_cell);
+	if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
+		terrain->set_water_origin_cell(origin_cell);
+	}
 	for (const KeyValue<Vector2i, Node3D *> &entry : live_cells) {
 		entry.value->set_position(entry.value->get_position() - shift);
 		entry.value->reset_physics_interpolation();

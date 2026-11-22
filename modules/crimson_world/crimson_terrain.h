@@ -39,6 +39,7 @@
 class ArrayMesh;
 class MeshInstance3D;
 class StandardMaterial3D;
+class ShaderMaterial;
 
 class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
@@ -56,8 +57,14 @@ class CrimsonTerrain : public Node3D {
 	HashSet<Vector2i> dirty_cells;
 
 	HashMap<Vector2i, MeshInstance3D *> preview_cells;
-	mutable Ref<StandardMaterial3D> preview_material;
+	mutable Ref<ShaderMaterial> preview_material;
 	bool show_terrain_overview = false;
+	bool water_enabled = false;
+	real_t water_level = -1.0;
+	Vector2i water_origin_cell;
+	MeshInstance3D *water_surface = nullptr;
+
+	void _refresh_water_surface();
 
 #ifdef TOOLS_ENABLED
 	Node3D *terrain_overview = nullptr;
@@ -127,4 +134,9 @@ public:
 	bool is_cell_preview_visible(Vector2i p_cell) const;
 	void set_show_terrain_overview(bool p_enabled);
 	bool get_show_terrain_overview() const { return show_terrain_overview; }
+	void set_water_enabled(bool p_enabled);
+	bool get_water_enabled() const { return water_enabled; }
+	void set_water_level(real_t p_level);
+	real_t get_water_level() const { return water_level; }
+	void set_water_origin_cell(Vector2i p_origin);
 };

@@ -30,6 +30,7 @@
 
 #include "crimson_terrain.h"
 
+#include "crimson_terrain_ground_material.h"
 #include "streaming_world.h"
 
 #include "core/config/engine.h"
@@ -69,17 +70,27 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_cell_preview_visible", "cell"), &CrimsonTerrain::is_cell_preview_visible);
 	ClassDB::bind_method(D_METHOD("set_show_terrain_overview", "enabled"), &CrimsonTerrain::set_show_terrain_overview);
 	ClassDB::bind_method(D_METHOD("get_show_terrain_overview"), &CrimsonTerrain::get_show_terrain_overview);
+	ClassDB::bind_method(D_METHOD("set_water_enabled", "enabled"), &CrimsonTerrain::set_water_enabled);
+	ClassDB::bind_method(D_METHOD("get_water_enabled"), &CrimsonTerrain::get_water_enabled);
+	ClassDB::bind_method(D_METHOD("set_water_level", "level"), &CrimsonTerrain::set_water_level);
+	ClassDB::bind_method(D_METHOD("get_water_level"), &CrimsonTerrain::get_water_level);
 
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "cell_count", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_count", "get_cell_count");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_size", "get_cell_size");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "storage_path", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_storage_path", "get_storage_path");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_terrain_overview"), "set_show_terrain_overview", "get_show_terrain_overview");
+	ADD_GROUP("Water", "water_");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "water_enabled"), "set_water_enabled", "get_water_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_level", PROPERTY_HINT_RANGE, "-1000,1000,0.1,or_less,or_greater,suffix:m"), "set_water_level", "get_water_level");
 
 	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
 	ADD_SIGNAL(MethodInfo("terrain_edited"));
 }
 
 void CrimsonTerrain::_notification(int p_what) {
+	if (p_what == NOTIFICATION_READY) {
+		_refresh_water_surface();
+	}
 	if (!Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
@@ -155,6 +166,7 @@ bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	cell_count = p_cell_count;
 	cell_size = p_cell_size;
 	heights = initial_heights;
+	_refresh_water_surface();
 	_update_changed_samples(Vector2i(), Vector2i(width - 1, depth - 1));
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree()) {
 		for (int z = 0; z < cell_count.y; ++z) {
@@ -258,6 +270,7 @@ void CrimsonTerrain::set_terrain_layout(Vector2i p_cell_count, const PackedFloat
 
 	cell_count = p_cell_count;
 	heights = p_heights;
+	_refresh_water_surface();
 	// The overlap remains intact in the normal extend/undo path. Its old outer
 	// edges still need to be rebuilt because the normals now sample new neighbors.
 	for (int z = 0; z < MAX(cell_count.y, previous_count.y); ++z) {
@@ -473,10 +486,13 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 	vertices.resize(vertices_per_side * vertices_per_side);
 	PackedVector3Array normals;
 	normals.resize(vertices.size());
+	PackedVector2Array uvs;
+	uvs.resize(vertices.size());
 	PackedInt32Array indices;
 	indices.resize(SEGMENTS_PER_CELL * SEGMENTS_PER_CELL * 6);
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
+	Vector2 *uv = uvs.ptrw();
 	int32_t *index = indices.ptrw();
 #ifdef TOOLS_ENABLED
 	const bool tint = p_editor_preview && show_terrain_overview;
@@ -500,6 +516,7 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 			const real_t dz = (samples[north * width + global_x] - samples[south * width + global_x]) / ((south - north) * step);
 			*vertex++ = Vector3(x * step, height, z * step);
 			*normal++ = Vector3(dx, 1, dz).normalized();
+			*uv++ = Vector2(global_x * step, global_z * step);
 #ifdef TOOLS_ENABLED
 			if (color) {
 				*color++ = _overview_color(height);
@@ -527,6 +544,7 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 	arrays.resize(Mesh::ARRAY_MAX);
 	arrays[Mesh::ARRAY_VERTEX] = vertices;
 	arrays[Mesh::ARRAY_NORMAL] = normals;
+	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
 #ifdef TOOLS_ENABLED
 	if (tint) {
@@ -543,9 +561,7 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 	}
 #endif
 	if (preview_material.is_null()) {
-		preview_material.instantiate();
-		preview_material->set_albedo(Color(0.34, 0.43, 0.23));
-		preview_material->set_roughness(1.0);
+		preview_material = create_crimson_terrain_ground_material();
 	}
 	mesh->surface_set_material(0, preview_material);
 	return mesh;
