@@ -65,10 +65,13 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("save_terrain"), &CrimsonTerrain::save_terrain);
 	ClassDB::bind_method(D_METHOD("set_cell_preview_visible", "cell", "visible"), &CrimsonTerrain::set_cell_preview_visible);
 	ClassDB::bind_method(D_METHOD("is_cell_preview_visible", "cell"), &CrimsonTerrain::is_cell_preview_visible);
+	ClassDB::bind_method(D_METHOD("set_show_terrain_overview", "enabled"), &CrimsonTerrain::set_show_terrain_overview);
+	ClassDB::bind_method(D_METHOD("get_show_terrain_overview"), &CrimsonTerrain::get_show_terrain_overview);
 
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "cell_count", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_count", "get_cell_count");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_size", "get_cell_size");
 	ADD_PROPERTY(PropertyInfo(Variant::STRING, "storage_path", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "set_storage_path", "get_storage_path");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_terrain_overview"), "set_show_terrain_overview", "get_show_terrain_overview");
 
 	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
 	ADD_SIGNAL(MethodInfo("terrain_edited"));
@@ -84,6 +87,12 @@ void CrimsonTerrain::_notification(int p_what) {
 			_load_heightfield();
 		}
 		if (_has_height_data()) {
+			if (show_terrain_overview) {
+#ifdef TOOLS_ENABLED
+				_queue_overview_update(Rect2i(Vector2i(), cell_count));
+#endif
+				return;
+			}
 			const int total_cells = cell_count.x * cell_count.y;
 			const int initial_previews = total_cells > MAX_CELL_PREVIEWS ? LARGE_TERRAIN_INITIAL_PREVIEWS : total_cells;
 			for (int i = 0; i < initial_previews; ++i) {
@@ -255,6 +264,9 @@ void CrimsonTerrain::set_terrain_layout(Vector2i p_cell_count, const PackedFloat
 			if (!_is_valid_cell(cell)) {
 				_remove_cell_preview(cell);
 				dirty_cells.erase(cell);
+#ifdef TOOLS_ENABLED
+				hidden_overview_cells.erase(cell);
+#endif
 				continue;
 			}
 			const bool changed_east_edge = cell_count.x != previous_count.x && x == overlap.x - 1;
@@ -269,6 +281,12 @@ void CrimsonTerrain::set_terrain_layout(Vector2i p_cell_count, const PackedFloat
 	}
 
 	const Rect2i new_area(Vector2i(), cell_count);
+#ifdef TOOLS_ENABLED
+	if (show_terrain_overview) {
+		_clear_overview();
+		_queue_overview_update(new_area);
+	}
+#endif
 	const Rect2i preview_area = cell_count.x * cell_count.y <= MAX_CELL_PREVIEWS ? new_area : new_area.intersection(p_preview_region);
 	for (int z = preview_area.position.y; z < preview_area.get_end().y; ++z) {
 		for (int x = preview_area.position.x; x < preview_area.get_end().x; ++x) {
@@ -429,10 +447,13 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 			}
 		}
 	}
+#ifdef TOOLS_ENABLED
+	_queue_overview_update(Rect2i(min_cell, max_cell - min_cell + Vector2i(1, 1)));
+#endif
 	emit_signal(SNAME("terrain_edited"));
 }
 
-Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
+Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_preview) const {
 	ERR_FAIL_COND_V(!_has_height_data() || !_is_valid_cell(p_cell), Ref<ArrayMesh>());
 
 	constexpr int vertices_per_side = SEGMENTS_PER_CELL + 1;
@@ -451,6 +472,14 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
 	int32_t *index = indices.ptrw();
+#ifdef TOOLS_ENABLED
+	const bool tint = p_editor_preview && show_terrain_overview;
+	PackedColorArray colors;
+	if (tint) {
+		colors.resize(vertices.size());
+	}
+	Color *color = tint ? colors.ptrw() : nullptr;
+#endif
 
 	for (int z = 0; z < vertices_per_side; ++z) {
 		const int global_z = start.y + z;
@@ -465,6 +494,11 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 			const real_t dz = (samples[north * width + global_x] - samples[south * width + global_x]) / ((south - north) * step);
 			*vertex++ = Vector3(x * step, height, z * step);
 			*normal++ = Vector3(dx, 1, dz).normalized();
+#ifdef TOOLS_ENABLED
+			if (color) {
+				*color++ = _overview_color(height);
+			}
+#endif
 		}
 	}
 
@@ -488,9 +522,20 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	arrays[Mesh::ARRAY_VERTEX] = vertices;
 	arrays[Mesh::ARRAY_NORMAL] = normals;
 	arrays[Mesh::ARRAY_INDEX] = indices;
+#ifdef TOOLS_ENABLED
+	if (tint) {
+		arrays[Mesh::ARRAY_COLOR] = colors;
+	}
+#endif
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+#ifdef TOOLS_ENABLED
+	if (tint) {
+		mesh->surface_set_material(0, _get_overview_material());
+		return mesh;
+	}
+#endif
 	if (preview_material.is_null()) {
 		preview_material.instantiate();
 		preview_material->set_albedo(Color(0.34, 0.43, 0.23));
@@ -510,7 +555,7 @@ void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 		add_child(mesh_instance, false, INTERNAL_MODE_BACK);
 		preview_cells.insert(p_cell, mesh_instance);
 	}
-	mesh_instance->set_mesh(_make_tile_mesh(p_cell));
+	mesh_instance->set_mesh(_make_tile_mesh(p_cell, true));
 }
 
 void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {
@@ -525,11 +570,21 @@ void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {
 void CrimsonTerrain::set_cell_preview_visible(Vector2i p_cell, bool p_visible) {
 	if (!p_visible) {
 		_remove_cell_preview(p_cell);
+#ifdef TOOLS_ENABLED
+		if (show_terrain_overview && _is_valid_cell(p_cell)) {
+			hidden_overview_cells.insert(p_cell);
+			_queue_overview_update(Rect2i(p_cell, Vector2i(1, 1)));
+		}
+#endif
 		return;
 	}
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && _is_valid_cell(p_cell) && _has_height_data() &&
 			!preview_cells.has(p_cell) && preview_cells.size() < MAX_CELL_PREVIEWS) {
 		_refresh_preview_cell(p_cell);
+#ifdef TOOLS_ENABLED
+		hidden_overview_cells.erase(p_cell);
+		_queue_overview_update(Rect2i(p_cell, Vector2i(1, 1)));
+#endif
 	}
 }
 

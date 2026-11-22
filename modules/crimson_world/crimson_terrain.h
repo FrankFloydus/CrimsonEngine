@@ -58,6 +58,23 @@ class CrimsonTerrain : public Node3D {
 
 	HashMap<Vector2i, MeshInstance3D *> preview_cells;
 	mutable Ref<StandardMaterial3D> preview_material;
+	bool show_terrain_overview = false;
+
+#ifdef TOOLS_ENABLED
+	Node3D *terrain_overview = nullptr;
+	HashMap<Vector2i, MeshInstance3D *> overview_patches;
+	HashSet<Vector2i> dirty_overview_patches;
+	HashSet<Vector2i> hidden_overview_cells;
+	mutable Ref<StandardMaterial3D> overview_material;
+	bool overview_update_queued = false;
+
+	void _queue_overview_update(const Rect2i &p_cells);
+	void _update_overview();
+	void _clear_overview();
+	void _rebuild_overview_patch(Vector2i p_patch);
+	static Color _overview_color(real_t p_height);
+	Ref<StandardMaterial3D> _get_overview_material() const;
+#endif
 
 	int _sample_width() const;
 	int _sample_depth() const;
@@ -72,7 +89,7 @@ class CrimsonTerrain : public Node3D {
 	void _remove_cell_preview(Vector2i p_cell);
 	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
 	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
-	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell) const;
+	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell, bool p_editor_preview = false) const;
 
 protected:
 	static void _bind_methods();
@@ -102,4 +119,6 @@ public:
 
 	void set_cell_preview_visible(Vector2i p_cell, bool p_visible);
 	bool is_cell_preview_visible(Vector2i p_cell) const;
+	void set_show_terrain_overview(bool p_enabled);
+	bool get_show_terrain_overview() const { return show_terrain_overview; }
 };
