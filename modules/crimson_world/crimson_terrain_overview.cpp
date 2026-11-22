@@ -31,7 +31,10 @@
 #include "crimson_terrain.h"
 
 #ifdef TOOLS_ENABLED
+#include "streaming_world.h"
+
 #include "core/config/engine.h"
+#include "core/math/geometry_3d.h"
 #include "core/object/callable_mp.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/resources/material.h"
@@ -40,6 +43,7 @@
 namespace {
 constexpr int OVERVIEW_PATCH_CELLS = 8;
 constexpr int OVERVIEW_SEGMENTS_PER_CELL = 8;
+constexpr int MAX_BRUSH_PREVIEWS = 24;
 } // namespace
 #endif
 
@@ -65,6 +69,133 @@ void CrimsonTerrain::set_show_terrain_overview(bool p_enabled) {
 }
 
 #ifdef TOOLS_ENABLED
+bool CrimsonTerrain::_raycast_overview(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_max_distance, Vector3 &r_hit) const {
+	if (!show_terrain_overview || !terrain_overview || !terrain_overview->is_visible_in_tree()) {
+		return false;
+	}
+	const Vector2 origin(p_origin.x, p_origin.z);
+	const Vector2 direction(p_direction.x, p_direction.z);
+	const Vector2 extent = Vector2(cell_count) * cell_size;
+	real_t entry = 0.0;
+	real_t end = p_max_distance;
+	for (int axis = 0; axis < 2; ++axis) {
+		if (direction[axis] == 0.0) {
+			if (origin[axis] < 0.0 || origin[axis] > extent[axis]) {
+				return false;
+			}
+			continue;
+		}
+		const real_t start_edge = -origin[axis] / direction[axis];
+		const real_t end_edge = (extent[axis] - origin[axis]) / direction[axis];
+		entry = MAX(entry, MIN(start_edge, end_edge));
+		end = MIN(end, MAX(start_edge, end_edge));
+	}
+	if (entry > end) {
+		return false;
+	}
+
+	// Walk the overview quads front to back, using the same samples and diagonal
+	// as the rendered mesh. This also works while overview meshes are rebuilding.
+	constexpr int stride = SEGMENTS_PER_CELL / OVERVIEW_SEGMENTS_PER_CELL;
+	const real_t step = real_t(cell_size) / OVERVIEW_SEGMENTS_PER_CELL;
+	const Vector2i count = cell_count * OVERVIEW_SEGMENTS_PER_CELL;
+	const Vector2 start = origin + direction * entry;
+	Vector2i quad = Vector2i((start / step).floor()).clamp(Vector2i(), count - Vector2i(1, 1));
+	const Vector2i offset(int(SIGN(direction.x)), int(SIGN(direction.y)));
+	const int width = _sample_width();
+	const float *samples = heights.ptr();
+	while (Rect2i(Vector2i(), count).has_point(quad) && entry <= end) {
+		const real_t next_x = offset.x == 0 ? real_t(Math::INF) : ((quad.x + (offset.x > 0)) * step - origin.x) / direction.x;
+		const real_t next_z = offset.y == 0 ? real_t(Math::INF) : ((quad.y + (offset.y > 0)) * step - origin.y) / direction.y;
+		const real_t next = MIN(next_x, next_z);
+		const Vector2i cell = quad / OVERVIEW_SEGMENTS_PER_CELL;
+		if (!preview_cells.has(cell) && !hidden_overview_cells.has(cell)) {
+			const int index = (quad.y * width + quad.x) * stride;
+			const real_t x0 = quad.x * step;
+			const real_t z0 = quad.y * step;
+			const real_t x1 = (quad.x + 1) * step;
+			const real_t z1 = (quad.y + 1) * step;
+			const Vector3 northwest(x0, samples[index], z0);
+			const Vector3 northeast(x1, samples[index + stride], z0);
+			const Vector3 southwest(x0, samples[index + stride * width], z1);
+			const Vector3 southeast(x1, samples[index + stride * (width + 1)], z1);
+			real_t closest = MIN(end, next);
+			bool found = false;
+			const auto intersect = [&](const Vector3 &p_a, const Vector3 &p_b, const Vector3 &p_c) {
+				Vector3 hit;
+				if (Geometry3D::ray_intersects_triangle(p_origin, p_direction, p_a, p_b, p_c, &hit)) {
+					const real_t distance = (hit - p_origin).dot(p_direction);
+					if (distance >= entry - CMP_EPSILON && distance <= closest + CMP_EPSILON) {
+						closest = distance;
+						r_hit = hit;
+						found = true;
+					}
+				}
+			};
+			intersect(northwest, northeast, southwest);
+			intersect(northeast, southeast, southwest);
+			if (found) {
+				return true;
+			}
+		}
+		if (next >= end) {
+			break;
+		}
+		if (next_x <= next_z) {
+			quad.x += offset.x;
+		}
+		if (next_z <= next_x) {
+			quad.y += offset.y;
+		}
+		entry = next;
+	}
+	return false;
+}
+
+bool CrimsonTerrain::ensure_editor_brush_detail(const Vector3 &p_global_hit, real_t p_radius) {
+	if (!show_terrain_overview || !_has_height_data()) {
+		return false;
+	}
+	const Vector3 local_hit = to_local(p_global_hit);
+	const Vector2 center(local_hit.x, local_hit.z);
+	const Vector2i hit_cell = Vector2i((center / cell_size).floor()).clamp(Vector2i(), cell_count - Vector2i(1, 1));
+	const Rect2i nearby = Rect2i(hit_cell - Vector2i(1, 1), Vector2i(3, 3)).intersection(Rect2i(Vector2i(), cell_count));
+	const Vector2i end = nearby.get_end();
+	bool changed = false;
+	for (int z = nearby.position.y; z < end.y; ++z) {
+		for (int x = nearby.position.x; x < end.x; ++x) {
+			const Vector2i cell(x, z);
+			const Vector2 corner = Vector2(cell) * cell_size;
+			const Vector2 nearest = center.clamp(corner, corner + Vector2(cell_size, cell_size));
+			if (hidden_overview_cells.has(cell) || center.distance_squared_to(nearest) > p_radius * p_radius) {
+				continue;
+			}
+			if (preview_cells.has(cell)) {
+				// Keep recently brushed cells in detail, without affecting manually loaded cells.
+				if (brush_preview_cells.erase(cell)) {
+					brush_preview_cells.push_back(cell);
+				}
+				continue;
+			}
+			if (brush_preview_cells.size() == MAX_BRUSH_PREVIEWS) {
+				const Vector2i oldest = brush_preview_cells[0];
+				_remove_cell_preview(oldest);
+				_queue_overview_update(Rect2i(oldest, Vector2i(1, 1)));
+			}
+			_refresh_preview_cell(cell);
+			brush_preview_cells.push_back(cell);
+			_queue_overview_update(Rect2i(cell, Vector2i(1, 1)));
+			changed = true;
+		}
+	}
+	if (changed) {
+		if (StreamingWorld *world = Object::cast_to<StreamingWorld>(get_parent())) {
+			world->emit_signal(SNAME("world_cells_changed"));
+		}
+	}
+	return changed;
+}
+
 void CrimsonTerrain::_queue_overview_update(const Rect2i &p_cells) {
 	if (!show_terrain_overview || !Engine::get_singleton()->is_editor_hint() || !is_inside_tree()) {
 		return;
@@ -182,8 +313,7 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 				if (paint_color) {
 					const Vector2i point(gx, gz);
 					const bool on_cell_edge = x == 0 || x == side - 1 || z == 0 || z == side - 1;
-					*paint_color++ = on_cell_edge ? get_paint_vertex_color(paint_weights, point) :
-												  get_filtered_paint_vertex_color(paint_weights, point, stride / 2, Vector2i(width - 1, depth - 1));
+					*paint_color++ = on_cell_edge ? get_paint_vertex_color(paint_weights, point) : get_filtered_paint_vertex_color(paint_weights, point, stride / 2, Vector2i(width - 1, depth - 1));
 				}
 			}
 		}

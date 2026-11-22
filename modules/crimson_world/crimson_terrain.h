@@ -74,12 +74,14 @@ class CrimsonTerrain : public Node3D {
 	HashMap<Vector2i, MeshInstance3D *> overview_patches;
 	HashSet<Vector2i> dirty_overview_patches;
 	HashSet<Vector2i> hidden_overview_cells;
+	Vector<Vector2i> brush_preview_cells;
 	bool overview_update_queued = false;
 
 	void _queue_overview_update(const Rect2i &p_cells);
 	void _update_overview();
 	void _clear_overview();
 	void _rebuild_overview_patch(Vector2i p_patch);
+	bool _raycast_overview(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_max_distance, Vector3 &r_hit) const;
 #endif
 
 	int _sample_width() const;
@@ -140,6 +142,10 @@ public:
 	Ref<Texture2D> get_paint_layer_texture(int p_layer) const;
 	void set_paint_layer_texture(int p_layer, const Ref<Texture2D> &p_texture);
 	bool raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const;
+#ifdef TOOLS_ENABLED
+	bool ensure_editor_brush_detail(const Vector3 &p_global_hit, real_t p_radius);
+	Ref<Texture2D> get_paint_layer_preview_texture(int p_layer) const;
+#endif
 
 	void set_storage_path(const String &p_path) { storage_path = p_path; }
 	String get_storage_path() const { return storage_path; }

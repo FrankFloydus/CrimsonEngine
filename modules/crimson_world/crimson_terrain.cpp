@@ -581,6 +581,9 @@ void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 }
 
 void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {
+#ifdef TOOLS_ENABLED
+	brush_preview_cells.erase(p_cell);
+#endif
 	if (MeshInstance3D *const *found = preview_cells.getptr(p_cell)) {
 		MeshInstance3D *cell = *found;
 		preview_cells.erase(p_cell);
@@ -593,15 +596,22 @@ void CrimsonTerrain::set_cell_preview_visible(Vector2i p_cell, bool p_visible) {
 	if (!p_visible) {
 		_remove_cell_preview(p_cell);
 #ifdef TOOLS_ENABLED
-		if (show_terrain_overview && _is_valid_cell(p_cell)) {
+		if (_is_valid_cell(p_cell)) {
 			hidden_overview_cells.insert(p_cell);
 			_queue_overview_update(Rect2i(p_cell, Vector2i(1, 1)));
 		}
 #endif
 		return;
 	}
+	int manual_preview_count = preview_cells.size();
+#ifdef TOOLS_ENABLED
+	manual_preview_count -= brush_preview_cells.size();
+	if (manual_preview_count < MAX_CELL_PREVIEWS) {
+		brush_preview_cells.erase(p_cell);
+	}
+#endif
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && _is_valid_cell(p_cell) && _has_height_data() &&
-			!preview_cells.has(p_cell) && preview_cells.size() < MAX_CELL_PREVIEWS) {
+			!preview_cells.has(p_cell) && manual_preview_count < MAX_CELL_PREVIEWS) {
 		_refresh_preview_cell(p_cell);
 #ifdef TOOLS_ENABLED
 		hidden_overview_cells.erase(p_cell);
@@ -616,6 +626,9 @@ bool CrimsonTerrain::is_cell_preview_visible(Vector2i p_cell) const {
 }
 
 bool CrimsonTerrain::raycast_editor(const Vector3 &p_global_from, const Vector3 &p_global_dir, Vector3 &r_global_hit) const {
+	if (!is_visible_in_tree() || !_has_height_data()) {
+		return false;
+	}
 	const Transform3D inverse = get_global_transform().affine_inverse();
 	const Vector3 origin = inverse.xform(p_global_from);
 	const Vector3 direction = inverse.basis.xform(p_global_dir).normalized();
@@ -647,5 +660,12 @@ bool CrimsonTerrain::raycast_editor(const Vector3 &p_global_from, const Vector3 
 			}
 		}
 	}
+#ifdef TOOLS_ENABLED
+	Vector3 overview_hit;
+	if (_raycast_overview(origin, direction, Math::sqrt(best_distance), overview_hit)) {
+		r_global_hit = to_global(overview_hit);
+		return true;
+	}
+#endif
 	return found;
 }

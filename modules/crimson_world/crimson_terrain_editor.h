@@ -2,16 +2,18 @@
 
 #ifdef TOOLS_ENABLED
 
+#include "core/templates/vector.h"
 #include "editor/plugins/editor_plugin.h"
 
 class Button;
+class ColorRect;
 class CrimsonTerrain;
 class EditorDock;
 class EditorFileDialog;
 class Label;
 class MeshInstance3D;
-class OptionButton;
 class SpinBox;
+class TextureRect;
 class VBoxContainer;
 
 class CrimsonTerrainEditorPlugin : public EditorPlugin {
@@ -22,6 +24,13 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 		LOWER,
 		FLATTEN,
 		PAINT,
+	};
+
+	struct PaintLayerTile {
+		Button *button = nullptr;
+		TextureRect *thumbnail = nullptr;
+		Label *caption = nullptr;
+		ColorRect *selection = nullptr;
 	};
 
 	EditorDock *dock = nullptr;
@@ -43,8 +52,9 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	Button *sculpt_button = nullptr;
 	Button *paint_button = nullptr;
 	Button *add_texture_button = nullptr;
+	Button *replace_texture_button = nullptr;
 	Button *save_button = nullptr;
-	OptionButton *paint_layer = nullptr;
+	Vector<PaintLayerTile> paint_layer_tiles;
 	EditorFileDialog *texture_dialog = nullptr;
 	Label *status = nullptr;
 
@@ -52,6 +62,7 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	ObjectID brush_ring_id;
 	ObjectID texture_dialog_terrain_id;
 	int texture_dialog_layer = 0;
+	int selected_paint_layer = 0;
 	PackedFloat32Array heights_before_stroke;
 	Dictionary paint_before_stroke;
 	Vector3 last_stamp;
@@ -70,6 +81,7 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	void _save_terrain();
 	void _brush_toggled(bool p_enabled, bool p_paint);
 	void _refresh_paint_layers();
+	void _select_paint_layer(int p_layer);
 	void _choose_paint_texture(bool p_replace);
 	void _paint_texture_selected(const String &p_path);
 	void _show_brush_ring(CrimsonTerrain *p_terrain, const Vector3 &p_at);

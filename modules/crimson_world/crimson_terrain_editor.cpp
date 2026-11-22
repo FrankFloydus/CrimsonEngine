@@ -14,18 +14,22 @@
 #include "editor/editor_data.h"
 #include "editor/editor_interface.h"
 #include "editor/editor_node.h"
+#include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/plugins/editor_plugin_list.h"
+#include "editor/themes/editor_scale.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/button.h"
+#include "scene/gui/color_rect.h"
 #include "scene/gui/grid_container.h"
 #include "scene/gui/label.h"
-#include "scene/gui/option_button.h"
+#include "scene/gui/scroll_container.h"
 #include "scene/gui/spin_box.h"
+#include "scene/gui/texture_rect.h"
 #include "scene/resources/immediate_mesh.h"
 #include "scene/resources/material.h"
 #include "scene/resources/texture.h"
@@ -62,8 +66,15 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			dock->set_default_slot(EditorDock::DOCK_SLOT_LEFT_BR);
 			dock->set_transient(true);
 
+			ScrollContainer *scroll = memnew(ScrollContainer);
+			scroll->set_name("TerrainAuthoringScroll");
+			scroll->set_horizontal_scroll_mode(ScrollContainer::SCROLL_MODE_DISABLED);
+			scroll->set_follow_focus(true);
+			dock->add_child(scroll);
+
 			VBoxContainer *content = memnew(VBoxContainer);
-			dock->add_child(content);
+			content->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			scroll->add_child(content);
 			create_controls = memnew(VBoxContainer);
 			content->add_child(create_controls);
 
@@ -126,11 +137,52 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			paint_settings = memnew(VBoxContainer);
 			paint_settings->hide();
 			terrain_controls->add_child(paint_settings);
-			paint_layer = memnew(OptionButton);
-			paint_layer->set_name("TerrainPaintLayer");
-			paint_layer->set_fit_to_longest_item(false);
-			paint_layer->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
-			paint_settings->add_child(paint_layer);
+			GridContainer *palette = memnew(GridContainer);
+			palette->set_name("TerrainPaintPalette");
+			palette->set_columns(2);
+			paint_settings->add_child(palette);
+
+			Ref<ButtonGroup> palette_group;
+			palette_group.instantiate();
+			for (int layer = 0; layer < CrimsonTerrain::PAINT_LAYER_COUNT; ++layer) {
+				PaintLayerTile tile;
+				tile.button = memnew(Button);
+				tile.button->set_name(vformat("TerrainPaintLayer%d", layer));
+				tile.button->set_toggle_mode(true);
+				tile.button->set_button_group(palette_group);
+				tile.button->set_custom_minimum_size(Size2(89, 111) * EDSCALE);
+				tile.button->set_clip_contents(true);
+				tile.button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_select_paint_layer).bind(layer));
+				palette->add_child(tile.button);
+
+				VBoxContainer *tile_content = memnew(VBoxContainer);
+				tile_content->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+				tile.button->add_child(tile_content);
+				tile_content->set_anchors_and_offsets_preset(Control::PRESET_FULL_RECT, Control::PRESET_MODE_MINSIZE, 4 * EDSCALE);
+
+				tile.thumbnail = memnew(TextureRect);
+				tile.thumbnail->set_name("TerrainPaintThumbnail");
+				tile.thumbnail->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+				tile.thumbnail->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+				tile.thumbnail->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_COVERED);
+				tile.thumbnail->set_custom_minimum_size(Size2(72, 72) * EDSCALE);
+				tile.thumbnail->set_h_size_flags(Control::SIZE_SHRINK_CENTER);
+				tile_content->add_child(tile.thumbnail);
+
+				tile.caption = memnew(Label);
+				tile.caption->set_name("TerrainPaintCaption");
+				tile.caption->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+				tile.caption->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
+				tile.caption->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
+				tile_content->add_child(tile.caption);
+
+				tile.selection = memnew(ColorRect);
+				tile.selection->set_name("TerrainPaintSelection");
+				tile.selection->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+				tile.selection->set_custom_minimum_size(Size2(0, 3 * EDSCALE));
+				tile_content->add_child(tile.selection);
+				paint_layer_tiles.push_back(tile);
+			}
 
 			HBoxContainer *textures = memnew(HBoxContainer);
 			paint_settings->add_child(textures);
@@ -140,13 +192,13 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			add_texture_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
 			add_texture_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_choose_paint_texture).bind(false));
 			textures->add_child(add_texture_button);
-			Button *replace_texture = memnew(Button);
-			replace_texture->set_name("ReplaceTerrainTexture");
-			replace_texture->set_text(TTRC("Replace Texture"));
-			replace_texture->set_tooltip_text(TTRC("Change the selected layer everywhere on this terrain, keeping its painted coverage."));
-			replace_texture->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-			replace_texture->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_choose_paint_texture).bind(true));
-			textures->add_child(replace_texture);
+			replace_texture_button = memnew(Button);
+			replace_texture_button->set_name("ReplaceTerrainTexture");
+			replace_texture_button->set_text(TTRC("Replace Texture"));
+			replace_texture_button->set_tooltip_text(TTRC("Change the selected layer everywhere on this terrain, keeping its painted coverage."));
+			replace_texture_button->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+			replace_texture_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_choose_paint_texture).bind(true));
+			textures->add_child(replace_texture_button);
 
 			GridContainer *paint_brush = memnew(GridContainer);
 			paint_brush->set_columns(2);
@@ -209,6 +261,7 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			remove_dock(dock);
 			memdelete(dock);
 			dock = nullptr;
+			paint_layer_tiles.clear();
 		} break;
 	}
 }
@@ -281,11 +334,7 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 	const Vector2i count = terrain->get_cell_count();
 	const bool dirty = terrain->has_unsaved_changes();
 	save_button->set_disabled(false);
-	String terrain_status = dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path());
-	if (terrain->get_show_terrain_overview()) {
-		terrain_status += "\n" + TTR("Load cells in World Cells to sculpt or paint them.");
-	}
-	status->set_text(terrain_status);
+	status->set_text(dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path()));
 }
 
 void CrimsonTerrainEditorPlugin::_use_world_size() {
@@ -343,25 +392,45 @@ void CrimsonTerrainEditorPlugin::_brush_toggled(bool p_enabled, bool p_paint) {
 }
 
 void CrimsonTerrainEditorPlugin::_refresh_paint_layers() {
-	const CrimsonTerrain *terrain = _get_terrain();
-	const int previous_layer = paint_layer->get_selected() >= 0 ? paint_layer->get_selected_id() : 0;
-	paint_layer->clear();
-	if (!terrain) {
-		return;
-	}
-	const Ref<Texture2D> base = terrain->get_paint_layer_texture(0);
-	paint_layer->add_item(base.is_valid() ? vformat(TTR("Base (%s)"), base->get_path().get_file().get_basename()) : TTR("Base (Forest Floor)"), 0);
+	CrimsonTerrain *terrain = _get_terrain();
 	bool has_free_layer = false;
-	for (int layer = 1; layer < CrimsonTerrain::PAINT_LAYER_COUNT; ++layer) {
-		const Ref<Texture2D> texture = terrain->get_paint_layer_texture(layer);
-		if (texture.is_valid()) {
-			paint_layer->add_item(texture->get_path().get_file().get_basename(), layer);
-		} else {
-			has_free_layer = true;
+	for (int layer = 0; layer < paint_layer_tiles.size(); ++layer) {
+		const PaintLayerTile &tile = paint_layer_tiles[layer];
+		const Ref<Texture2D> assigned = terrain ? terrain->get_paint_layer_texture(layer) : Ref<Texture2D>();
+		const bool populated = terrain && (layer == 0 || assigned.is_valid());
+		tile.button->set_visible(populated);
+		tile.thumbnail->set_texture(populated ? terrain->get_paint_layer_preview_texture(layer) : Ref<Texture2D>());
+		if (!populated) {
+			has_free_layer = has_free_layer || layer > 0;
+			continue;
 		}
+		String caption = assigned.is_valid() ? assigned->get_path().get_file().get_basename() : TTR("Forest Floor");
+		if (caption.is_empty()) {
+			caption = vformat(TTR("Layer %d"), layer);
+		}
+		const String title = layer == 0 ? vformat(TTR("Base (%s)"), caption) : caption;
+		tile.caption->set_text(layer == 0 && assigned.is_null() ? TTR("Base") : caption);
+		tile.button->set_tooltip_text(title);
+		tile.button->set_accessibility_name(title);
 	}
-	paint_layer->select(MAX(0, paint_layer->get_item_index(previous_layer)));
-	add_texture_button->set_disabled(!has_free_layer);
+	add_texture_button->set_disabled(!terrain || !has_free_layer);
+	replace_texture_button->set_disabled(!terrain);
+	const int visible_layer = terrain && paint_layer_tiles[selected_paint_layer].button->is_visible() ? selected_paint_layer : 0;
+	_select_paint_layer(visible_layer);
+}
+
+void CrimsonTerrainEditorPlugin::_select_paint_layer(int p_layer) {
+	if (p_layer != selected_paint_layer) {
+		_finish_stroke();
+		selected_paint_layer = p_layer;
+	}
+	for (int index = 0; index < paint_layer_tiles.size(); ++index) {
+		const PaintLayerTile &tile = paint_layer_tiles[index];
+		const bool selected = index == selected_paint_layer;
+		tile.button->set_pressed_no_signal(selected);
+		const Color accent = tile.button->get_theme_color(SNAME("accent_color"), EditorStringName(Editor));
+		tile.selection->set_color(selected ? accent : Color(0, 0, 0, 0));
+	}
 }
 
 void CrimsonTerrainEditorPlugin::_choose_paint_texture(bool p_replace) {
@@ -370,7 +439,7 @@ void CrimsonTerrainEditorPlugin::_choose_paint_texture(bool p_replace) {
 	if (!terrain) {
 		return;
 	}
-	int layer = paint_layer->get_selected_id();
+	int layer = selected_paint_layer;
 	if (!p_replace) {
 		layer = 1;
 		while (layer < CrimsonTerrain::PAINT_LAYER_COUNT && terrain->get_paint_layer_texture(layer).is_valid()) {
@@ -406,7 +475,7 @@ void CrimsonTerrainEditorPlugin::_paint_texture_selected(const String &p_path) {
 	undo_redo->add_do_method(terrain, SNAME("set_paint_layer_texture"), layer, texture);
 	undo_redo->add_undo_method(terrain, SNAME("set_paint_layer_texture"), layer, previous);
 	undo_redo->commit_action();
-	paint_layer->select(paint_layer->get_item_index(layer));
+	_select_paint_layer(layer);
 }
 
 void CrimsonTerrainEditorPlugin::_show_brush_ring(CrimsonTerrain *p_terrain, const Vector3 &p_at) {
@@ -471,11 +540,13 @@ void CrimsonTerrainEditorPlugin::_remove_brush_ring() {
 }
 
 void CrimsonTerrainEditorPlugin::_apply_brush_stamp(CrimsonTerrain *p_terrain, const Vector3 &p_at) {
-	if (brush_mode == BrushMode::PAINT) {
-		p_terrain->apply_paint_brush(p_at, paint_radius->get_value(), paint_strength->get_value() * 0.01, paint_falloff->get_value() * 0.01, paint_opacity->get_value() * 0.01, paint_layer->get_selected_id());
+	const bool painting = brush_mode == BrushMode::PAINT;
+	const real_t brush_radius = (painting ? paint_radius : radius)->get_value();
+	p_terrain->ensure_editor_brush_detail(p_at, brush_radius);
+	if (painting) {
+		p_terrain->apply_paint_brush(p_at, brush_radius, paint_strength->get_value() * 0.01, paint_falloff->get_value() * 0.01, paint_opacity->get_value() * 0.01, selected_paint_layer);
 		return;
 	}
-	const real_t brush_radius = radius->get_value();
 	const real_t amount = strength->get_value();
 	if (brush_mode == BrushMode::FLATTEN) {
 		p_terrain->flatten_height_brush(p_at, brush_radius, amount, flatten_height);
@@ -563,13 +634,22 @@ EditorPlugin::AfterGUIInput CrimsonTerrainEditorPlugin::forward_3d_gui_input(Cam
 	}
 
 	const Vector2 pixel = mouse->get_position();
+	const Vector3 origin = p_camera->project_ray_origin(pixel);
+	const Vector3 direction = p_camera->project_ray_normal(pixel);
 	Vector3 hit;
-	if (!terrain->raycast_editor(p_camera->project_ray_origin(pixel), p_camera->project_ray_normal(pixel), hit)) {
+	if (!terrain->raycast_editor(origin, direction, hit)) {
 		has_last_stamp = false;
 		_hide_brush_ring();
 		return adjust_brush || stroke_active ? AFTER_GUI_INPUT_STOP : AFTER_GUI_INPUT_PASS;
 	}
 
+	const real_t brush_radius = active_radius->get_value();
+	if (start_stroke && terrain->ensure_editor_brush_detail(hit, brush_radius)) {
+		Vector3 detailed_hit;
+		if (terrain->raycast_editor(origin, direction, detailed_hit) && hit.distance_squared_to(detailed_hit) <= brush_radius * brush_radius) {
+			hit = detailed_hit;
+		}
+	}
 	_show_brush_ring(terrain, hit);
 	if (adjust_brush) {
 		return AFTER_GUI_INPUT_STOP;

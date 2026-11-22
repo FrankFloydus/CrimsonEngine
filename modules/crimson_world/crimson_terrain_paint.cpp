@@ -353,6 +353,16 @@ Ref<Texture2D> CrimsonTerrain::get_paint_layer_texture(int p_layer) const {
 	return p_layer < paint_layer_textures.size() ? Ref<Texture2D>(paint_layer_textures[p_layer]) : Ref<Texture2D>();
 }
 
+#ifdef TOOLS_ENABLED
+Ref<Texture2D> CrimsonTerrain::get_paint_layer_preview_texture(int p_layer) const {
+	const Ref<Texture2D> texture = get_paint_layer_texture(p_layer);
+	if (p_layer == 0 && texture.is_null()) {
+		return _get_ground_material()->get_shader_parameter(SNAME("soil_albedo"));
+	}
+	return texture;
+}
+#endif
+
 void CrimsonTerrain::set_paint_layer_texture(int p_layer, const Ref<Texture2D> &p_texture) {
 	ERR_FAIL_INDEX(p_layer, PAINT_LAYER_COUNT);
 	if (get_paint_layer_texture(p_layer) == p_texture) {
