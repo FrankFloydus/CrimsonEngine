@@ -38,14 +38,11 @@
 
 class ArrayMesh;
 class MeshInstance3D;
-class StandardMaterial3D;
 class ShaderMaterial;
 
 class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
 
-	static constexpr int MAX_INITIAL_CELLS_PER_AXIS = 16;
-	static constexpr int MAX_CELLS_PER_AXIS = 48;
 	static constexpr int MAX_CELL_PREVIEWS = 256;
 	static constexpr int LARGE_TERRAIN_INITIAL_PREVIEWS = 128;
 
@@ -71,15 +68,12 @@ class CrimsonTerrain : public Node3D {
 	HashMap<Vector2i, MeshInstance3D *> overview_patches;
 	HashSet<Vector2i> dirty_overview_patches;
 	HashSet<Vector2i> hidden_overview_cells;
-	mutable Ref<StandardMaterial3D> overview_material;
 	bool overview_update_queued = false;
 
 	void _queue_overview_update(const Rect2i &p_cells);
 	void _update_overview();
 	void _clear_overview();
 	void _rebuild_overview_patch(Vector2i p_patch);
-	static Color _overview_color(real_t p_height);
-	Ref<StandardMaterial3D> _get_overview_material() const;
 #endif
 
 	int _sample_width() const;
@@ -95,7 +89,8 @@ class CrimsonTerrain : public Node3D {
 	void _remove_cell_preview(Vector2i p_cell);
 	void _apply_height_brush(Vector3 p_global_hit, real_t p_radius, real_t p_amount, bool p_flatten, real_t p_local_height);
 	bool _get_extension_size(const Rect2i &p_region, Vector2i &r_count) const;
-	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell, bool p_editor_preview = false) const;
+	const Ref<ShaderMaterial> &_get_ground_material() const;
+	Ref<ArrayMesh> _make_tile_mesh(Vector2i p_cell) const;
 	Error _save_distant_heightfield(const String &p_path) const;
 	Error _save_terrain(bool p_distant_only);
 
@@ -104,6 +99,7 @@ protected:
 	void _notification(int p_what);
 
 public:
+	static constexpr int MAX_CELLS_PER_AXIS = 48;
 	static constexpr int SEGMENTS_PER_CELL = 64;
 	static constexpr int DISTANT_SEGMENTS_PER_CELL = 8;
 

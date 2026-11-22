@@ -113,27 +113,6 @@ void CrimsonTerrain::_update_overview() {
 	dirty_overview_patches.clear();
 }
 
-Color CrimsonTerrain::_overview_color(real_t p_height) {
-	const Color soil(0.44, 0.35, 0.27);
-	const Color uplands(0.59, 0.49, 0.38);
-	const Color peak(0.72, 0.65, 0.53);
-
-	if (p_height < 230.0) {
-		return soil.lerp(uplands, Math::smoothstep(real_t(-20.0), real_t(230.0), p_height));
-	}
-	return uplands.lerp(peak, Math::smoothstep(real_t(230.0), real_t(430.0), p_height));
-}
-
-Ref<StandardMaterial3D> CrimsonTerrain::_get_overview_material() const {
-	if (overview_material.is_null()) {
-		overview_material.instantiate();
-		overview_material->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
-		overview_material->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
-		overview_material->set_roughness(1.0);
-	}
-	return overview_material;
-}
-
 void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 	const Vector2i first = p_patch * OVERVIEW_PATCH_CELLS;
 	const Vector2i end = (first + Vector2i(OVERVIEW_PATCH_CELLS, OVERVIEW_PATCH_CELLS)).min(cell_count);
@@ -167,15 +146,15 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 
 	PackedVector3Array vertices;
 	PackedVector3Array normals;
-	PackedColorArray colors;
+	PackedVector2Array uvs;
 	PackedInt32Array indices;
 	vertices.resize(cells.size() * vertex_count);
 	normals.resize(vertices.size());
-	colors.resize(vertices.size());
+	uvs.resize(vertices.size());
 	indices.resize(cells.size() * index_count);
 	Vector3 *vertex = vertices.ptrw();
 	Vector3 *normal = normals.ptrw();
-	Color *color = colors.ptrw();
+	Vector2 *uv = uvs.ptrw();
 	int32_t *index = indices.ptrw();
 
 	int offset = 0;
@@ -194,7 +173,7 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 				const real_t dz = (sample[north * width + gx] - sample[south * width + gx]) / ((south - north) * step);
 				*vertex++ = Vector3(gx * step, y, gz * step);
 				*normal++ = Vector3(dx, 1, dz).normalized();
-				*color++ = _overview_color(y);
+				*uv++ = Vector2(gx * step, gz * step);
 			}
 		}
 
@@ -219,13 +198,13 @@ void CrimsonTerrain::_rebuild_overview_patch(Vector2i p_patch) {
 	arrays.resize(Mesh::ARRAY_MAX);
 	arrays[Mesh::ARRAY_VERTEX] = vertices;
 	arrays[Mesh::ARRAY_NORMAL] = normals;
-	arrays[Mesh::ARRAY_COLOR] = colors;
+	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
 
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-	mesh->surface_set_material(0, _get_overview_material());
+	mesh->surface_set_material(0, _get_ground_material());
 
 	if (!instance) {
 		instance = memnew(MeshInstance3D);

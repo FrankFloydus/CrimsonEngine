@@ -27,7 +27,6 @@
 #include "scene/resources/material.h"
 
 namespace {
-constexpr int MAX_CREATION_CELLS = 16;
 constexpr int MAX_STROKE_STAMPS = 16;
 constexpr int BRUSH_RING_SEGMENTS = 48;
 
@@ -67,11 +66,17 @@ void CrimsonTerrainEditorPlugin::_notification(int p_what) {
 			GridContainer *dimensions = memnew(GridContainer);
 			dimensions->set_columns(2);
 			create_controls->add_child(dimensions);
-			cells_x = add_terrain_control(dimensions, TTRC("X cells"), SNAME("TerrainCellsX"), 1, MAX_CREATION_CELLS, 1, 4);
-			cells_z = add_terrain_control(dimensions, TTRC("Z cells"), SNAME("TerrainCellsZ"), 1, MAX_CREATION_CELLS, 1, 4);
+			cells_x = add_terrain_control(dimensions, TTRC("X cells"), SNAME("TerrainCellsX"), 1, CrimsonTerrain::MAX_CELLS_PER_AXIS, 1, 4);
+			cells_z = add_terrain_control(dimensions, TTRC("Z cells"), SNAME("TerrainCellsZ"), 1, CrimsonTerrain::MAX_CELLS_PER_AXIS, 1, 4);
 			water_level = add_terrain_control(dimensions, TTRC("Water Level"), SNAME("TerrainWaterLevel"), -10000, 10000, 0.1, -1.0);
 			water_level->set_suffix("m");
 			water_level->set_tooltip_text(TTRC("Water surface elevation. Flat ground starts at Y = 0 m."));
+
+			world_size_button = memnew(Button);
+			world_size_button->set_name("TerrainWorldSize");
+			world_size_button->set_text(TTRC("Use World Size"));
+			world_size_button->connect(SceneStringName(pressed), callable_mp(this, &CrimsonTerrainEditorPlugin::_use_world_size));
+			create_controls->add_child(world_size_button);
 
 			create_button = memnew(Button);
 			create_button->set_name("CreateTerrain");
@@ -176,12 +181,18 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 	if (!has_terrain) {
 		const StreamingWorld *world = Object::cast_to<StreamingWorld>(terrain->get_parent());
 		Vector2i max_cells;
+		bool fills_world = false;
 		if (world) {
-			max_cells = (world->get_world_size() / world->get_cell_size()).min(Vector2i(MAX_CREATION_CELLS, MAX_CREATION_CELLS));
+			const Vector2i world_size = world->get_world_size();
+			const int cell_size = world->get_cell_size();
+			constexpr int max_axis = CrimsonTerrain::MAX_CELLS_PER_AXIS;
+			max_cells = (world_size / cell_size).min(Vector2i(max_axis, max_axis));
+			fills_world = max_cells * cell_size == world_size;
 		}
 		cells_x->set_max(MAX(max_cells.x, 1));
 		cells_z->set_max(MAX(max_cells.y, 1));
 		const bool can_create = max_cells.x > 0 && max_cells.y > 0;
+		world_size_button->set_disabled(!can_create || !fills_world);
 		create_button->set_disabled(!can_create);
 		status->set_text(can_create ? vformat(TTR("Cells are %d m wide. Water shows where the ground is below the water level."), world->get_cell_size()) : TTR("Place Terrain inside a StreamingWorld with at least one full cell."));
 		return;
@@ -190,7 +201,16 @@ void CrimsonTerrainEditorPlugin::_refresh() {
 	const Vector2i count = terrain->get_cell_count();
 	const bool dirty = terrain->has_unsaved_changes();
 	save_button->set_disabled(false);
-	status->set_text(dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path()));
+	String terrain_status = dirty ? vformat(TTR("%d x %d cells  |  Unsaved terrain"), count.x, count.y) : vformat(TTR("%d x %d cells  |  Saved in %s"), count.x, count.y, terrain->get_storage_path());
+	if (terrain->get_show_terrain_overview()) {
+		terrain_status += "\n" + TTR("Load cells in World Cells to sculpt them.");
+	}
+	status->set_text(terrain_status);
+}
+
+void CrimsonTerrainEditorPlugin::_use_world_size() {
+	cells_x->set_value(cells_x->get_max());
+	cells_z->set_value(cells_z->get_max());
 }
 
 void CrimsonTerrainEditorPlugin::_create_terrain() {

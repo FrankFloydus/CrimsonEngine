@@ -4,4 +4,13 @@ from misc.utility.scons_hints import *
 Import("env")
 Import("env_modules")
 
+import crimson_world_builders
+
+for ground_map in ("albedo", "normal"):
+    env.CommandNoCache(
+        f"#modules/crimson_world/crimson_ground_{ground_map}.gen.h",
+        [f"#modules/crimson_world/assets/ground_{ground_map}.png", "#modules/crimson_world/crimson_world_builders.py"],
+        env.Run(crimson_world_builders.make_ground_texture),
+    )
+
 env_modules.add_source_files(env.modules_sources, "*.cpp")

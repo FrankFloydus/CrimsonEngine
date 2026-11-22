@@ -155,7 +155,7 @@ void CrimsonTerrain::_set_cell_size(int p_cell_size) {
 
 bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	ERR_FAIL_COND_V(has_terrain(), false);
-	ERR_FAIL_COND_V(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_INITIAL_CELLS_PER_AXIS || p_cell_count.y > MAX_INITIAL_CELLS_PER_AXIS || p_cell_size < 1, false);
+	ERR_FAIL_COND_V(p_cell_count.x < 1 || p_cell_count.y < 1 || p_cell_count.x > MAX_CELLS_PER_AXIS || p_cell_count.y > MAX_CELLS_PER_AXIS || p_cell_size < 1, false);
 
 	PackedFloat32Array initial_heights;
 	const int width = p_cell_count.x * SEGMENTS_PER_CELL + 1;
@@ -166,9 +166,11 @@ bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	cell_count = p_cell_count;
 	cell_size = p_cell_size;
 	heights = initial_heights;
+	const bool use_overview = cell_count.x * cell_count.y > MAX_CELL_PREVIEWS;
+	show_terrain_overview = show_terrain_overview || use_overview;
 	_refresh_water_surface();
 	_update_changed_samples(Vector2i(), Vector2i(width - 1, depth - 1));
-	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree()) {
+	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && !use_overview) {
 		for (int z = 0; z < cell_count.y; ++z) {
 			for (int x = 0; x < cell_count.x; ++x) {
 				set_cell_preview_visible(Vector2i(x, z), true);
@@ -472,7 +474,14 @@ void CrimsonTerrain::_update_changed_samples(Vector2i p_first, Vector2i p_last) 
 	emit_signal(SNAME("terrain_edited"));
 }
 
-Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_preview) const {
+const Ref<ShaderMaterial> &CrimsonTerrain::_get_ground_material() const {
+	if (preview_material.is_null()) {
+		preview_material = create_crimson_terrain_ground_material();
+	}
+	return preview_material;
+}
+
+Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell) const {
 	ERR_FAIL_COND_V(!_has_height_data() || !_is_valid_cell(p_cell), Ref<ArrayMesh>());
 
 	constexpr int vertices_per_side = SEGMENTS_PER_CELL + 1;
@@ -494,14 +503,6 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 	Vector3 *normal = normals.ptrw();
 	Vector2 *uv = uvs.ptrw();
 	int32_t *index = indices.ptrw();
-#ifdef TOOLS_ENABLED
-	const bool tint = p_editor_preview && show_terrain_overview;
-	PackedColorArray colors;
-	if (tint) {
-		colors.resize(vertices.size());
-	}
-	Color *color = tint ? colors.ptrw() : nullptr;
-#endif
 
 	for (int z = 0; z < vertices_per_side; ++z) {
 		const int global_z = start.y + z;
@@ -517,11 +518,6 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 			*vertex++ = Vector3(x * step, height, z * step);
 			*normal++ = Vector3(dx, 1, dz).normalized();
 			*uv++ = Vector2(global_x * step, global_z * step);
-#ifdef TOOLS_ENABLED
-			if (color) {
-				*color++ = _overview_color(height);
-			}
-#endif
 		}
 	}
 
@@ -546,24 +542,10 @@ Ref<ArrayMesh> CrimsonTerrain::_make_tile_mesh(Vector2i p_cell, bool p_editor_pr
 	arrays[Mesh::ARRAY_NORMAL] = normals;
 	arrays[Mesh::ARRAY_TEX_UV] = uvs;
 	arrays[Mesh::ARRAY_INDEX] = indices;
-#ifdef TOOLS_ENABLED
-	if (tint) {
-		arrays[Mesh::ARRAY_COLOR] = colors;
-	}
-#endif
 	Ref<ArrayMesh> mesh;
 	mesh.instantiate();
 	mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
-#ifdef TOOLS_ENABLED
-	if (tint) {
-		mesh->surface_set_material(0, _get_overview_material());
-		return mesh;
-	}
-#endif
-	if (preview_material.is_null()) {
-		preview_material = create_crimson_terrain_ground_material();
-	}
-	mesh->surface_set_material(0, preview_material);
+	mesh->surface_set_material(0, _get_ground_material());
 	return mesh;
 }
 
@@ -577,7 +559,7 @@ void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 		add_child(mesh_instance, false, INTERNAL_MODE_BACK);
 		preview_cells.insert(p_cell, mesh_instance);
 	}
-	mesh_instance->set_mesh(_make_tile_mesh(p_cell, true));
+	mesh_instance->set_mesh(_make_tile_mesh(p_cell));
 }
 
 void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {

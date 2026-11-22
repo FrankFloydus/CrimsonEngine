@@ -29,68 +29,60 @@
 /**************************************************************************/
 #include "crimson_terrain_ground_material.h"
 
+#include "crimson_ground_albedo.gen.h"
+#include "crimson_ground_normal.gen.h"
+
+#include "core/io/image.h"
+#include "scene/resources/image_texture.h"
+
+#include <cstring>
+
 namespace {
+// The color and OpenGL normal maps are from Forest Leaves 04 by Rob Tuytel.
+// Poly Haven, CC0: https://polyhaven.com/a/forest_leaves_04
 constexpr const char *GROUND_SHADER = R"(
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform vec3 soil_dark : source_color = vec3(0.290, 0.228, 0.184);
-uniform vec3 soil_light : source_color = vec3(0.370, 0.297, 0.240);
-uniform vec3 stone_tint : source_color = vec3(0.367, 0.347, 0.319);
-
-varying float surface_up;
-varying float elevation;
-
-float ground_hash(vec2 point) {
-	vec3 value = fract(vec3(point.x, point.y, point.x) * vec3(0.1031, 0.1030, 0.0973));
-	value += dot(value, value.yzx + 33.33);
-	return fract((value.x + value.y) * value.z);
-}
-
-float ground_noise(vec2 point) {
-	vec2 origin = floor(point);
-	vec2 blend = fract(point);
-	blend = blend * blend * (3.0 - 2.0 * blend);
-	return mix(
-		mix(ground_hash(origin), ground_hash(origin + vec2(1.0, 0.0)), blend.x),
-		mix(ground_hash(origin + vec2(0.0, 1.0)), ground_hash(origin + vec2(1.0)), blend.x),
-		blend.y);
-}
+uniform sampler2D soil_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D soil_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 soil_color_gain = vec3(0.15, 0.18, 0.15);
 
 void vertex() {
-	surface_up = clamp(NORMAL.y, 0.0, 1.0);
-	elevation = VERTEX.y;
+	// The heightfield normal supplies the slope along the +X direction (increasing U).
+	TANGENT = normalize(vec3(NORMAL.y, -NORMAL.x, 0.0));
+	BINORMAL = normalize(cross(TANGENT, NORMAL));
 }
 
 void fragment() {
-	// UVs store authored X/Z in meters, shared across cells and independent of the floating origin.
-	float ground_tone = ground_noise(UV * 0.055) - 0.5;
-	float soil_structure = ground_noise(UV * 0.8 + 19.0) - 0.5;
-	vec3 soil = mix(soil_dark, soil_light, 0.5 + ground_tone * 0.38 + soil_structure * 0.20);
+	// Terrain-meter UVs match across cell boundaries and survive origin shifts.
+	vec2 soil_uv = UV * 0.4;
+	vec3 soil = texture(soil_albedo, soil_uv).rgb;
+	float luminance = dot(soil, vec3(0.2126, 0.7152, 0.0722));
+	vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
+	ALBEDO = mix(vec3(luminance), soil, 0.25) * gain;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.24;
 
-	float stone = smoothstep(0.40, 0.78, 1.0 - surface_up + ground_tone * 0.07);
-	float detail_fade = 1.0 - smoothstep(0.040, 0.16, max(length(dFdx(UV)), length(dFdy(UV))));
-	float grain = 0.5;
-	if (detail_fade > 0.0) {
-		vec2 grain_uv = UV * 11.0 + vec2(0.21, 0.62) * elevation;
-		grain = mix(0.5, ground_noise(grain_uv), detail_fade);
-	}
-	vec3 rock = stone_tint * (1.0 + soil_structure * 0.08);
-	ALBEDO = mix(soil, rock, stone) * (0.94 + grain * 0.12);
-	ROUGHNESS = mix(0.96, 0.85, stone);
-	SPECULAR = mix(0.21, 0.26, stone);
-
-	// Perturb the lighting normal with small-scale ground relief where it is resolved.
-	float relief = (grain - 0.5) * mix(0.007, 0.012, stone);
-	vec3 tangent_x = cross(dFdy(VERTEX), NORMAL);
-	vec3 tangent_y = cross(NORMAL, dFdx(VERTEX));
-	float determinant = dot(dFdx(VERTEX), tangent_x);
-	if (abs(determinant) > 0.000001) {
-		vec3 gradient = sign(determinant) * (dFdx(relief) * tangent_x + dFdy(relief) * tangent_y);
-		NORMAL = normalize(abs(determinant) * NORMAL - gradient);
-	}
+	// The color mips carry the same palette into the distant terrain.
+	// Fade small-scale relief as it becomes subpixel.
+	float footprint = max(length(dFdx(UV)), length(dFdy(UV)));
+	NORMAL_MAP = texture(soil_normal, soil_uv).rgb;
+	NORMAL_MAP_DEPTH = 0.65 * (1.0 - smoothstep(0.038, 0.18, footprint));
 }
 )";
+
+Ref<ImageTexture> load_ground_texture(const unsigned char *p_data, int64_t p_size, bool p_normal_map) {
+	PackedByteArray png;
+	ERR_FAIL_COND_V(png.resize(p_size) != OK, Ref<ImageTexture>());
+	std::memcpy(png.ptrw(), p_data, png.size());
+
+	Ref<Image> image;
+	image.instantiate();
+	ERR_FAIL_COND_V(image->load_png_from_buffer(png) != OK, Ref<ImageTexture>());
+	ERR_FAIL_COND_V(image->generate_mipmaps(p_normal_map) != OK, Ref<ImageTexture>());
+	return ImageTexture::create_from_image(image);
+}
 } // namespace
 
 Ref<ShaderMaterial> create_crimson_terrain_ground_material() {
@@ -102,5 +94,8 @@ Ref<ShaderMaterial> create_crimson_terrain_ground_material() {
 	material.instantiate();
 	material->set_name("Crimson Ground");
 	material->set_shader(shader);
+
+	material->set_shader_parameter(SNAME("soil_albedo"), load_ground_texture(crimson_ground_albedo_png, sizeof(crimson_ground_albedo_png), false));
+	material->set_shader_parameter(SNAME("soil_normal"), load_ground_texture(crimson_ground_normal_png, sizeof(crimson_ground_normal_png), true));
 	return material;
 }

@@ -1,4 +1,5 @@
 #include "crimson_terrain.h"
+#include "crimson_terrain_ground_material.h"
 
 #include "core/config/engine.h"
 #include "core/io/dir_access.h"
@@ -128,7 +129,24 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 	ERR_FAIL_COND_V(error != OK, error);
 
 	Vector<TerrainBakeFile> files;
+	String previous_ground_path;
+	bool staged_ground = false;
 	if (save_detailed) {
+		const Ref<ShaderMaterial> &ground_material = _get_ground_material();
+		const String ground_path = storage_path.path_join(CRIMSON_GROUND_MATERIAL_FILE);
+		previous_ground_path = ground_material->get_path();
+		if (previous_ground_path != ground_path || !FileAccess::exists(ground_path)) {
+			// Store one material for the whole terrain instead of copying the
+			// soil texture into every individual packed cell.
+			files.push_back({ CRIMSON_GROUND_MATERIAL_FILE });
+			error = ResourceSaver::save(ground_material, stage.path_join(CRIMSON_GROUND_MATERIAL_FILE), ResourceSaver::FLAG_COMPRESS);
+			if (error == OK) {
+				ground_material->set_path_cache(ground_path);
+				staged_ground = true;
+			}
+		}
+	}
+	if (save_detailed && error == OK) {
 		for (const Vector2i &cell : dirty_cells) {
 			const String name = get_cell_scene_path(cell).get_file();
 			files.push_back({ name });
@@ -182,6 +200,9 @@ Error CrimsonTerrain::_save_terrain(bool p_distant_only) {
 
 	bool restored = true;
 	if (error != OK) {
+		if (staged_ground) {
+			preview_material->set_path_cache(previous_ground_path);
+		}
 		for (int i = files.size() - 1; i >= 0; i--) {
 			const TerrainBakeFile &file = files[i];
 			const String destination = storage_path.path_join(file.name);

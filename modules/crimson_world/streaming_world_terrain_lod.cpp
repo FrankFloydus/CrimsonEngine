@@ -100,6 +100,10 @@ bool StreamingWorldTerrainLOD::setup(Node3D *p_parent, const String &p_lod_path,
 		container->set_name(SNAME("DistantTerrain"));
 		p_parent->add_child(container, false, Node::INTERNAL_MODE_BACK);
 	}
+	const String ground_path = p_lod_path.get_base_dir().path_join(CRIMSON_GROUND_MATERIAL_FILE);
+	if (FileAccess::exists(ground_path)) {
+		material = ResourceLoader::load(ground_path, "ShaderMaterial");
+	}
 	if (material.is_null()) {
 		material = create_crimson_terrain_ground_material();
 	}

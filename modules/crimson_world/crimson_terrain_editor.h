@@ -29,6 +29,7 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	SpinBox *water_level = nullptr;
 	SpinBox *radius = nullptr;
 	SpinBox *strength = nullptr;
+	Button *world_size_button = nullptr;
 	Button *create_button = nullptr;
 	Button *sculpt_button = nullptr;
 	Button *save_button = nullptr;
@@ -47,6 +48,7 @@ class CrimsonTerrainEditorPlugin : public EditorPlugin {
 	CrimsonTerrain *_get_terrain() const;
 	void _update_selection();
 	void _refresh();
+	void _use_world_size();
 	void _create_terrain();
 	void _save_terrain();
 	void _sculpt_toggled(bool p_enabled);
