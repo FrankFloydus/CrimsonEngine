@@ -42,6 +42,7 @@
 class ArrayMesh;
 class Image;
 class MeshInstance3D;
+class ReflectionProbe;
 
 class CrimsonTerrain : public Node3D {
 	GDCLASS(CrimsonTerrain, Node3D);
@@ -73,13 +74,21 @@ class CrimsonTerrain : public Node3D {
 	mutable Ref<ShaderMaterial> preview_material;
 	bool show_terrain_overview = false;
 	bool water_enabled = false;
+	bool water_scene_reflections = true;
 	real_t water_level = -1.0;
 	Vector2i water_origin_cell;
 	MeshInstance3D *water_surface = nullptr;
+	ReflectionProbe *water_reflection_probe = nullptr;
+	Color water_reflection_ambient;
+	float water_reflection_ambient_energy = 0.0f;
+	float water_reflection_fog_density = 0.0f;
+	uint64_t water_reflection_next_update = 0;
 	Color water_weather_tint = Color(1, 1, 1);
 	StringName water_rendering_group;
 
 	void _refresh_water_surface();
+	void _update_water_reflection_probe();
+	void _stop_water_reflection_updates();
 
 #ifdef TOOLS_ENABLED
 	Vector<uint32_t> ground_material_versions;
@@ -216,6 +225,8 @@ public:
 	bool get_show_terrain_overview() const { return show_terrain_overview; }
 	void set_water_enabled(bool p_enabled);
 	bool get_water_enabled() const { return water_enabled; }
+	void set_water_scene_reflections(bool p_enabled);
+	bool get_water_scene_reflections() const { return water_scene_reflections; }
 	void set_water_level(real_t p_level);
 	real_t get_water_level() const { return water_level; }
 	void set_water_origin_cell(Vector2i p_origin);

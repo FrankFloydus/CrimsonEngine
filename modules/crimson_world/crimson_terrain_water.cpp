@@ -30,16 +30,37 @@
 
 #include "crimson_terrain.h"
 
+#include "core/config/engine.h"
 #include "core/io/image.h"
+#include "core/object/callable_mp.h"
+#include "core/os/os.h"
+#include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/reflection_probe.h"
+#include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/3d/world_3d.h"
+#include "scene/resources/environment.h"
 #include "scene/resources/image_texture.h"
 #include "scene/resources/material.h"
 #include "scene/resources/shader.h"
+#include "servers/display/display_server.h"
+#include "servers/rendering/rendering_server.h"
+
+#ifdef TOOLS_ENABLED
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
+#endif
 
 namespace {
+// Reserve render layer 20 while the water-only probe is active. Reflection probes'
+// capture and receiving masks let terrain water keep its capture separate from props.
+constexpr uint32_t WATER_REFLECTION_LAYER = 1u << 19;
+constexpr float WATER_REFLECTION_GRID = 80.0f;
+constexpr float WATER_REFLECTION_HEIGHT_LIMIT = 78.0f;
+constexpr uint64_t WATER_REFLECTION_UPDATE_INTERVAL_MSEC = 1250;
+
 constexpr const char *WATER_SHADER = R"CRIMSON_WATER(
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx, specular_occlusion_disabled;
@@ -305,8 +326,21 @@ void CrimsonTerrain::set_water_level(real_t p_level) {
 	emit_signal(SNAME("water_settings_changed"));
 }
 
+void CrimsonTerrain::set_water_scene_reflections(bool p_enabled) {
+	if (water_scene_reflections == p_enabled) {
+		return;
+	}
+	water_scene_reflections = p_enabled;
+	_refresh_water_surface();
+}
+
 void CrimsonTerrain::set_water_origin_cell(Vector2i p_origin) {
 	if (water_origin_cell != p_origin) {
+		if (water_reflection_probe) {
+			const Vector2 offset = Vector2(water_origin_cell - p_origin) * real_t(cell_size);
+			water_reflection_probe->set_position(water_reflection_probe->get_position() + Vector3(offset.x, 0.0, offset.y));
+			water_reflection_probe->reset_physics_interpolation();
+		}
 		water_origin_cell = p_origin;
 		_refresh_water_surface();
 		if (water_surface) {
@@ -328,6 +362,99 @@ void CrimsonTerrain::set_water_weather_tint(const Color &p_tint) {
 	}
 }
 
+void CrimsonTerrain::_stop_water_reflection_updates() {
+	if (water_reflection_probe) {
+		water_reflection_probe->hide();
+	}
+	if (water_surface && water_surface->get_layer_mask() == WATER_REFLECTION_LAYER) {
+		water_surface->set_layer_mask(1);
+	}
+	if (is_inside_tree()) {
+		SceneTree *tree = get_tree();
+		const Callable update = callable_mp(this, &CrimsonTerrain::_update_water_reflection_probe);
+		if (tree->is_connected(SNAME("process_frame"), update)) {
+			tree->disconnect(SNAME("process_frame"), update);
+		}
+	}
+	water_reflection_next_update = 0;
+}
+
+void CrimsonTerrain::_update_water_reflection_probe() {
+	Camera3D *camera = get_viewport()->get_camera_3d();
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		Node3DEditor *editor = Node3DEditor::get_singleton();
+		camera = editor && editor->is_visible_in_tree() && editor->get_last_used_viewport()->is_visible_in_tree()
+				? editor->get_last_used_viewport()->get_camera_3d()
+				: nullptr;
+	}
+#endif
+	if (!camera) {
+		return;
+	}
+	const Vector3 camera_position = to_local(camera->get_global_position());
+	const Vector2 extent = Vector2(cell_count) * real_t(cell_size);
+	const Vector2 origin = Vector2(water_origin_cell) * real_t(cell_size);
+	const Vector2 authored_xz = Vector2(camera_position.x, camera_position.z) + origin;
+	const real_t camera_height = camera_position.y - water_level;
+	const Rect2 probe_area(Vector2(), extent);
+	const bool capture = camera_height > 0.05 && camera_height < WATER_REFLECTION_HEIGHT_LIMIT &&
+			probe_area.grow(0.5 * WATER_REFLECTION_GRID).has_point(authored_xz) &&
+			-camera->get_global_basis().get_column(2).y < 0.5 &&
+			(camera->get_cull_mask() & WATER_REFLECTION_LAYER) != 0;
+	if (!capture) {
+		if (water_reflection_probe && water_reflection_probe->is_visible()) {
+			water_reflection_probe->hide();
+			water_surface->set_layer_mask(1);
+		}
+		return;
+	}
+
+	const Vector2 candidate = authored_xz.snapped(Vector2(WATER_REFLECTION_GRID, WATER_REFLECTION_GRID)).clamp(Vector2(), extent) - origin;
+	const Vector3 position(candidate.x, water_level + 2.5, candidate.y);
+	if (!water_reflection_probe) {
+		water_reflection_probe = memnew(ReflectionProbe);
+		water_reflection_probe->set_name(SNAME("TerrainWaterReflection"));
+		water_reflection_probe->set_size(Vector3(1500.0, 340.0, 1500.0));
+		water_reflection_probe->set_max_distance(1200.0);
+		water_reflection_probe->set_blend_distance(160.0);
+		water_reflection_probe->set_mesh_lod_threshold(4.0);
+		water_reflection_probe->set_intensity(0.58);
+		water_reflection_probe->set_ambient_mode(ReflectionProbe::AMBIENT_DISABLED);
+		water_reflection_probe->set_cull_mask(camera->get_cull_mask() & ~WATER_REFLECTION_LAYER);
+		water_reflection_probe->set_reflection_mask(WATER_REFLECTION_LAYER);
+		water_reflection_probe->set_position(position);
+		water_surface->set_layer_mask(WATER_REFLECTION_LAYER);
+		add_child(water_reflection_probe, false, INTERNAL_MODE_BACK);
+	}
+	const Ref<Environment> environment = get_world_3d()->get_environment();
+	const Color ambient = environment.is_valid() ? environment->get_ambient_light_color() : Color();
+	const float ambient_energy = environment.is_valid() ? environment->get_ambient_light_energy() : 0.0f;
+	const float fog_density = environment.is_valid() ? environment->get_fog_density() : 0.0f;
+	const uint32_t cull_mask = camera->get_cull_mask() & ~WATER_REFLECTION_LAYER;
+	const uint64_t now = OS::get_singleton()->get_ticks_msec();
+	const bool moved = position != water_reflection_probe->get_position();
+	const bool light_changed = Math::abs(ambient_energy - water_reflection_ambient_energy) > 0.08f ||
+			Math::abs(fog_density - water_reflection_fog_density) > 0.00015f ||
+			MAX(Math::abs(ambient.r - water_reflection_ambient.r), MAX(Math::abs(ambient.g - water_reflection_ambient.g), Math::abs(ambient.b - water_reflection_ambient.b))) > 0.07f;
+	if (now < water_reflection_next_update || (!moved && !light_changed && cull_mask == water_reflection_probe->get_cull_mask() && water_reflection_probe->is_visible())) {
+		return;
+	}
+
+	water_surface->set_layer_mask(WATER_REFLECTION_LAYER);
+	if (cull_mask != water_reflection_probe->get_cull_mask()) {
+		water_reflection_probe->set_cull_mask(cull_mask);
+	}
+	water_reflection_probe->set_position(position);
+	water_reflection_probe->show();
+	// Requeue the cached probe after a significant view or lighting change.
+	water_reflection_probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
+	water_reflection_ambient = ambient;
+	water_reflection_ambient_energy = ambient_energy;
+	water_reflection_fog_density = fog_density;
+	water_reflection_next_update = now + WATER_REFLECTION_UPDATE_INTERVAL_MSEC;
+}
+
 void CrimsonTerrain::_refresh_water_surface() {
 	if (is_inside_tree() && has_terrain()) {
 		const Ref<World3D> world = get_viewport()->find_world_3d();
@@ -346,6 +473,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 		if (water_surface) {
 			water_surface->hide();
 		}
+		_stop_water_reflection_updates();
 		return;
 	}
 
@@ -383,4 +511,14 @@ void CrimsonTerrain::_refresh_water_surface() {
 	const Vector2 center = extent * real_t(0.5) - origin;
 	water_surface->set_position(Vector3(center.x, water_level, center.y));
 	water_surface->show();
+	if (water_scene_reflections && DisplayServer::get_singleton()->get_name() != "headless" &&
+			RenderingServer::get_singleton()->get_current_rendering_method() == "forward_plus") {
+		SceneTree *tree = get_tree();
+		const Callable update = callable_mp(this, &CrimsonTerrain::_update_water_reflection_probe);
+		if (!tree->is_connected(SNAME("process_frame"), update)) {
+			tree->connect(SNAME("process_frame"), update);
+		}
+	} else {
+		_stop_water_reflection_updates();
+	}
 }

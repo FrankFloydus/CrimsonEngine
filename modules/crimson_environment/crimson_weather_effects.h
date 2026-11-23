@@ -45,6 +45,8 @@ class CrimsonWeatherEffects {
 	ObjectID root_id;
 	MultiMeshInstance3D *rain_mesh = nullptr;
 	MultiMeshInstance3D *snow_mesh = nullptr;
+	MultiMeshInstance3D *rain_distance_mesh = nullptr;
+	MultiMeshInstance3D *snow_distance_mesh = nullptr;
 	AudioStreamPlayer *thunder_audio = nullptr;
 	AudioStreamPlayer *rain_audio = nullptr;
 	RandomPCG random{ 0xfa563c10 };

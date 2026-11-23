@@ -81,6 +81,8 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_show_terrain_overview"), &CrimsonTerrain::get_show_terrain_overview);
 	ClassDB::bind_method(D_METHOD("set_water_enabled", "enabled"), &CrimsonTerrain::set_water_enabled);
 	ClassDB::bind_method(D_METHOD("get_water_enabled"), &CrimsonTerrain::get_water_enabled);
+	ClassDB::bind_method(D_METHOD("set_water_scene_reflections", "enabled"), &CrimsonTerrain::set_water_scene_reflections);
+	ClassDB::bind_method(D_METHOD("get_water_scene_reflections"), &CrimsonTerrain::get_water_scene_reflections);
 	ClassDB::bind_method(D_METHOD("set_water_level", "level"), &CrimsonTerrain::set_water_level);
 	ClassDB::bind_method(D_METHOD("get_water_level"), &CrimsonTerrain::get_water_level);
 	ClassDB::bind_method(D_METHOD("set_water_weather_tint", "tint"), &CrimsonTerrain::set_water_weather_tint);
@@ -91,6 +93,7 @@ void CrimsonTerrain::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_terrain_overview"), "set_show_terrain_overview", "get_show_terrain_overview");
 	ADD_GROUP("Water", "water_");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "water_enabled"), "set_water_enabled", "get_water_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "water_scene_reflections"), "set_water_scene_reflections", "get_water_scene_reflections");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_level", PROPERTY_HINT_RANGE, "-1000,1000,0.1,or_less,or_greater,suffix:m"), "set_water_level", "get_water_level");
 
 	ADD_SIGNAL(MethodInfo("terrain_cells_changed"));
@@ -102,6 +105,8 @@ void CrimsonTerrain::_bind_methods() {
 void CrimsonTerrain::_notification(int p_what) {
 	if (p_what == NOTIFICATION_READY) {
 		_refresh_water_surface();
+	} else if (p_what == NOTIFICATION_EXIT_TREE) {
+		_stop_water_reflection_updates();
 	}
 	if (!Engine::get_singleton()->is_editor_hint()) {
 		return;
