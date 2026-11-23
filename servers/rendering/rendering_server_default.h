@@ -864,6 +864,7 @@ public:
 	FUNC3(environment_set_bg_energy, RID, float, float)
 	FUNC2(environment_set_canvas_max_layer, RID, int)
 	FUNC6(environment_set_ambient_light, RID, const Color &, RSE::EnvironmentAmbientSource, float, float, RSE::EnvironmentReflectionSource)
+	FUNC2(environment_set_ambient_directional_colors, RID, const PackedColorArray &)
 
 	FUNC2(environment_set_camera_feed_id, RID, int)
 

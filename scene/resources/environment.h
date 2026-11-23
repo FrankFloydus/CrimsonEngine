@@ -109,6 +109,7 @@ private:
 	AmbientSource ambient_source = AMBIENT_SOURCE_BG;
 	float ambient_energy = 1.0;
 	float ambient_sky_contribution = 1.0;
+	PackedColorArray ambient_directional_colors;
 	ReflectionSource reflection_source = REFLECTION_SOURCE_BG;
 	void _update_ambient_light();
 
@@ -258,6 +259,9 @@ public:
 	// Ambient light
 	void set_ambient_light_color(const Color &p_color);
 	Color get_ambient_light_color() const;
+	// Optional effective radiance along the world axes +X, -X, +Y, -Y, +Z, -Z.
+	void set_ambient_directional_colors(const PackedColorArray &p_colors);
+	PackedColorArray get_ambient_directional_colors() const;
 	void set_ambient_source(AmbientSource p_source);
 	AmbientSource get_ambient_source() const;
 	void set_ambient_light_energy(float p_energy);

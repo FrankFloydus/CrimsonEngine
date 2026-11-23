@@ -40,6 +40,7 @@
 
 void initialize_crimson_environment_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(WeatherCloudLayer);
 		GDREGISTER_CLASS(WeatherPreset);
 		GDREGISTER_CLASS(EnvironmentController);
 	}

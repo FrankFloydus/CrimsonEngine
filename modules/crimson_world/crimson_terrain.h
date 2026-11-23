@@ -76,6 +76,8 @@ class CrimsonTerrain : public Node3D {
 	real_t water_level = -1.0;
 	Vector2i water_origin_cell;
 	MeshInstance3D *water_surface = nullptr;
+	Color water_weather_tint = Color(1, 1, 1);
+	StringName water_rendering_group;
 
 	void _refresh_water_surface();
 
@@ -217,4 +219,5 @@ public:
 	void set_water_level(real_t p_level);
 	real_t get_water_level() const { return water_level; }
 	void set_water_origin_cell(Vector2i p_origin);
+	void set_water_weather_tint(const Color &p_tint);
 };

@@ -115,6 +115,16 @@ void RendererEnvironmentStorage::environment_set_ambient_light(RID p_env, const 
 	env->reflection_source = p_reflection_source;
 }
 
+void RendererEnvironmentStorage::environment_set_ambient_directional_colors(RID p_env, const PackedColorArray &p_colors) {
+	Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL(env);
+	env->ambient_directional_linear_colors.resize(p_colors.size());
+	Color *destination = env->ambient_directional_linear_colors.ptrw();
+	for (int i = 0; i < p_colors.size(); ++i) {
+		destination[i] = p_colors[i].srgb_to_linear();
+	}
+}
+
 RSE::EnvironmentBG RendererEnvironmentStorage::environment_get_background(RID p_env) const {
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL_V(env, RSE::ENV_BG_CLEAR_COLOR);
@@ -179,6 +189,12 @@ float RendererEnvironmentStorage::environment_get_ambient_light_energy(RID p_env
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL_V(env, 1.0);
 	return env->ambient_light_energy;
+}
+
+PackedColorArray RendererEnvironmentStorage::environment_get_ambient_directional_linear_colors(RID p_env) const {
+	const Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL_V(env, PackedColorArray());
+	return env->ambient_directional_linear_colors;
 }
 
 float RendererEnvironmentStorage::environment_get_ambient_sky_contribution(RID p_env) const {

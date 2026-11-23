@@ -83,6 +83,7 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_water_enabled"), &CrimsonTerrain::get_water_enabled);
 	ClassDB::bind_method(D_METHOD("set_water_level", "level"), &CrimsonTerrain::set_water_level);
 	ClassDB::bind_method(D_METHOD("get_water_level"), &CrimsonTerrain::get_water_level);
+	ClassDB::bind_method(D_METHOD("set_water_weather_tint", "tint"), &CrimsonTerrain::set_water_weather_tint);
 
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2I, "cell_count", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_count", "get_cell_count");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "cell_size", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_STORAGE), "_set_cell_size", "get_cell_size");

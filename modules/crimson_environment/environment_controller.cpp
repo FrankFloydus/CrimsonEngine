@@ -30,18 +30,43 @@
 
 #include "environment_controller.h"
 
+#include "crimson_sky.h"
+
 #include "core/config/engine.h"
 #include "core/math/math_funcs.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "scene/3d/camera_3d.h"
 #include "scene/3d/light_3d.h"
 #include "scene/3d/world_environment.h"
+#include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
-#include "scene/resources/3d/sky_material.h"
 #include "scene/resources/3d/world_3d.h"
 #include "scene/resources/environment.h"
 #include "scene/resources/sky.h"
 #include "servers/rendering/rendering_server.h"
+
+#ifdef TOOLS_ENABLED
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
+#endif
+
+namespace {
+Ref<WeatherCloudLayer> get_cloud_layer(const TypedArray<WeatherCloudLayer> &p_layers, int p_index) {
+	return p_index < p_layers.size() ? Ref<WeatherCloudLayer>(p_layers[p_index]) : Ref<WeatherCloudLayer>();
+}
+
+Color blend_radiance(const Color &p_a, const Color &p_b, real_t p_weight) {
+	return p_a.srgb_to_linear().lerp(p_b.srgb_to_linear(), p_weight).linear_to_srgb();
+}
+
+Vector2 resolve_fog_range(const Vector2 &p_range, real_t p_density) {
+	if (p_range.y > 0.0) {
+		return p_range;
+	}
+	return Vector2(0.0, 1.65 / MAX(p_density, real_t(0.000001)));
+}
+} // namespace
 
 void EnvironmentController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_world_environment_path", "path"), &EnvironmentController::set_world_environment_path);
@@ -60,9 +85,21 @@ void EnvironmentController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_sun_path_azimuth_degrees"), &EnvironmentController::get_sun_path_azimuth_degrees);
 	ClassDB::bind_method(D_METHOD("set_noon_sun_elevation_degrees", "degrees"), &EnvironmentController::set_noon_sun_elevation_degrees);
 	ClassDB::bind_method(D_METHOD("get_noon_sun_elevation_degrees"), &EnvironmentController::get_noon_sun_elevation_degrees);
+	ClassDB::bind_method(D_METHOD("set_sunrise_hour", "hour"), &EnvironmentController::set_sunrise_hour);
+	ClassDB::bind_method(D_METHOD("get_sunrise_hour"), &EnvironmentController::get_sunrise_hour);
+	ClassDB::bind_method(D_METHOD("set_sunset_hour", "hour"), &EnvironmentController::set_sunset_hour);
+	ClassDB::bind_method(D_METHOD("get_sunset_hour"), &EnvironmentController::get_sunset_hour);
+	ClassDB::bind_method(D_METHOD("set_start_moon_phase", "phase"), &EnvironmentController::set_start_moon_phase);
+	ClassDB::bind_method(D_METHOD("get_start_moon_phase"), &EnvironmentController::get_start_moon_phase);
+	ClassDB::bind_method(D_METHOD("set_moon_cycle_days", "days"), &EnvironmentController::set_moon_cycle_days);
+	ClassDB::bind_method(D_METHOD("get_moon_cycle_days"), &EnvironmentController::get_moon_cycle_days);
+	ClassDB::bind_method(D_METHOD("set_second_moon_enabled", "enabled"), &EnvironmentController::set_second_moon_enabled);
+	ClassDB::bind_method(D_METHOD("get_second_moon_enabled"), &EnvironmentController::get_second_moon_enabled);
 
 	ClassDB::bind_method(D_METHOD("set_current_hour", "hour"), &EnvironmentController::set_current_hour);
 	ClassDB::bind_method(D_METHOD("get_current_hour"), &EnvironmentController::get_current_hour);
+	ClassDB::bind_method(D_METHOD("set_current_day", "day"), &EnvironmentController::set_current_day);
+	ClassDB::bind_method(D_METHOD("get_current_day"), &EnvironmentController::get_current_day);
 	ClassDB::bind_method(D_METHOD("set_weather", "index"), &EnvironmentController::set_weather);
 	ClassDB::bind_method(D_METHOD("play_weather_transition", "from", "to", "seconds"), &EnvironmentController::play_weather_transition);
 	ClassDB::bind_method(D_METHOD("get_weather_transition_progress"), &EnvironmentController::get_weather_transition_progress);
@@ -77,6 +114,12 @@ void EnvironmentController::_bind_methods() {
 	ADD_GROUP("Sun", "");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sun_path_azimuth_degrees", PROPERTY_HINT_RANGE, "-180,180,0.1,suffix:°"), "set_sun_path_azimuth_degrees", "get_sun_path_azimuth_degrees");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "noon_sun_elevation_degrees", PROPERTY_HINT_RANGE, "1,89,0.1,suffix:°"), "set_noon_sun_elevation_degrees", "get_noon_sun_elevation_degrees");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sunrise_hour", PROPERTY_HINT_RANGE, "0,11.9,0.01,suffix:h"), "set_sunrise_hour", "get_sunrise_hour");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sunset_hour", PROPERTY_HINT_RANGE, "12.1,24,0.01,suffix:h"), "set_sunset_hour", "get_sunset_hour");
+	ADD_GROUP("Moon", "");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start_moon_phase", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_start_moon_phase", "get_start_moon_phase");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "moon_cycle_days", PROPERTY_HINT_RANGE, "1,365,0.1,or_greater"), "set_moon_cycle_days", "get_moon_cycle_days");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "second_moon_enabled"), "set_second_moon_enabled", "get_second_moon_enabled");
 	ADD_SIGNAL(MethodInfo("preview_settings_changed"));
 }
 
@@ -110,6 +153,7 @@ void EnvironmentController::_notification(int p_what) {
 			if (!Engine::get_singleton()->is_editor_hint()) {
 				_reset_state();
 				_apply_state();
+				callable_mp(this, &EnvironmentController::_publish_water_tint).call_deferred();
 				set_process_internal(true);
 			}
 		} break;
@@ -144,16 +188,10 @@ bool EnvironmentController::_start_rendering() {
 	Ref<Sky> sky;
 	if (authored_sky.is_valid()) {
 		sky = authored_sky->duplicate();
-		const Ref<ProceduralSkyMaterial> procedural = authored_sky->get_material();
-		if (procedural.is_valid()) {
-			render_sky = procedural->duplicate();
-		}
 	} else {
 		sky.instantiate();
 	}
-	if (render_sky.is_null()) {
-		render_sky.instantiate();
-	}
+	render_sky = create_crimson_sky_material();
 	sky->set_material(render_sky);
 	sky->set_process_mode(Sky::PROCESS_MODE_REALTIME);
 	sky->set_radiance_size(Sky::RADIANCE_SIZE_256);
@@ -161,6 +199,7 @@ bool EnvironmentController::_start_rendering() {
 	render_environment->set_sky(sky);
 	render_environment->set_ambient_source(Environment::AMBIENT_SOURCE_COLOR);
 	render_environment->set_ambient_light_sky_contribution(0.0);
+	render_environment->set_reflection_source(Environment::REFLECTION_SOURCE_SKY);
 	// Weather fog shades the landscape. The authored horizon supplies its sky color.
 	render_environment->set_fog_sky_affect(0.0);
 
@@ -179,6 +218,12 @@ bool EnvironmentController::_start_rendering() {
 }
 
 void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
+	weather_effects.reset(p_exiting_tree);
+
+	if (render_world.is_valid()) {
+		water_tint = Color(1, 1, 1);
+		_publish_water_tint();
+	}
 	if (render_world.is_valid() && render_world->get_environment() == render_environment) {
 		render_world->set_environment(authored_environment);
 	}
@@ -202,6 +247,10 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 
 void EnvironmentController::_reset_state() {
 	current_hour = start_hour;
+	current_day = 0;
+	for (Vector2 &offset : cloud_offsets) {
+		offset = Vector2();
+	}
 	weather_to = initial_weather;
 	if (!_valid_weather(weather_to)) {
 		for (int i = 0; i < weather_presets.size(); ++i) {
@@ -221,6 +270,82 @@ bool EnvironmentController::_valid_weather(int p_index) const {
 	return p_index >= 0 && p_index < weather_presets.size() && Ref<WeatherPreset>(weather_presets[p_index]).is_valid();
 }
 
+real_t EnvironmentController::_get_solar_angle() const {
+	if (current_hour >= sunrise_hour && current_hour < sunset_hour) {
+		return Math::PI * (current_hour - sunrise_hour) / (sunset_hour - sunrise_hour);
+	}
+	const double elapsed = Math::fposmod(current_hour - sunset_hour, 24.0);
+	return Math::PI + Math::PI * elapsed / (24.0 + sunrise_hour - sunset_hour);
+}
+
+Vector3 EnvironmentController::_orbit_direction(real_t p_angle) const {
+	const real_t elevation = Math::deg_to_rad(noon_sun_elevation_degrees);
+	const Vector3 noon(0.0, Math::sin(elevation), -Math::cos(elevation));
+	const Vector3 east(1.0, 0.0, 0.0);
+	const Basis orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
+	return orientation.xform(east * Math::cos(p_angle) + noon * Math::sin(p_angle));
+}
+
+void EnvironmentController::_publish_water_tint() {
+	if (render_world.is_valid() && is_inside_tree()) {
+		const StringName group = vformat("_crimson_water_%d", render_world->get_scenario().get_id());
+		get_tree()->call_group(group, SNAME("set_water_weather_tint"), water_tint);
+	}
+}
+
+bool EnvironmentController::_advance_clouds(double p_delta) {
+	if (!_valid_weather(weather_from) || !_valid_weather(weather_to)) {
+		return false;
+	}
+	const Ref<WeatherPreset> from = weather_presets[weather_from];
+	const Ref<WeatherPreset> to = weather_presets[weather_to];
+	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();
+	const TypedArray<WeatherCloudLayer> to_layers = to->get_cloud_layers();
+	bool changed = false;
+	for (int i = 0; i < 2; ++i) {
+		const Ref<WeatherCloudLayer> from_layer = get_cloud_layer(from_layers, i);
+		const Ref<WeatherCloudLayer> to_layer = get_cloud_layer(to_layers, i);
+		const Vector2 wind_a = from_layer.is_valid() ? from_layer->get_wind() : Vector2();
+		const Vector2 wind_b = to_layer.is_valid() ? to_layer->get_wind() : Vector2();
+		const Vector2 motion = wind_a.lerp(wind_b, transition_progress) * p_delta;
+		if (motion != Vector2()) {
+			cloud_offsets[i] = (cloud_offsets[i] + motion).posmod(1.0);
+			changed = true;
+		}
+	}
+	return changed;
+}
+
+bool EnvironmentController::_update_weather_effects(double p_delta) {
+	if (render_world.is_null() || !_valid_weather(weather_from) || !_valid_weather(weather_to)) {
+		return false;
+	}
+	const bool editor_mode = Engine::get_singleton()->is_editor_hint();
+	Camera3D *camera = get_viewport()->get_camera_3d();
+#ifdef TOOLS_ENABLED
+	if (editor_mode) {
+		Node3DEditor *editor = Node3DEditor::get_singleton();
+		camera = editor && editor->is_visible_in_tree() ? editor->get_last_used_viewport()->get_camera_3d() : nullptr;
+	}
+#endif
+	if (camera && (!camera->is_inside_tree() || camera->get_world_3d() != render_world)) {
+		camera = nullptr;
+	}
+	const Ref<WeatherPreset> from = weather_presets[weather_from];
+	const Ref<WeatherPreset> to = weather_presets[weather_to];
+	const real_t weight = transition_progress;
+	const real_t sun_height = _orbit_direction(_get_solar_angle()).y;
+	const real_t daylight = Math::smoothstep(real_t(-0.22), real_t(0.24), sun_height);
+	const real_t before = weather_effects.get_lightning_energy();
+	weather_effects.update(this, camera,
+			Math::lerp(from->get_rain_intensity(), to->get_rain_intensity(), weight),
+			Math::lerp(from->get_snow_intensity(), to->get_snow_intensity(), weight),
+			Math::lerp(from->get_thunder_intensity(), to->get_thunder_intensity(), weight),
+			from->get_precipitation_wind().lerp(to->get_precipitation_wind(), weight),
+			p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
+	return !Math::is_equal_approx(before, weather_effects.get_lightning_energy());
+}
+
 void EnvironmentController::_apply_state() {
 	state_dirty = false;
 	if (!is_inside_tree() || (Engine::get_singleton()->is_editor_hint() && !preview_active) || !_valid_weather(weather_from) || !_valid_weather(weather_to)) {
@@ -229,6 +354,7 @@ void EnvironmentController::_apply_state() {
 	if (render_environment.is_null() && !_start_rendering()) {
 		return;
 	}
+	_update_weather_effects(0.0);
 
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
@@ -237,36 +363,119 @@ void EnvironmentController::_apply_state() {
 	const WeatherPreset::Sample b = from == to ? a : to->sample(day_phase);
 	const real_t weight = transition_progress;
 
-	const Color top = a.sky_top.lerp(b.sky_top, weight);
-	const Color horizon = a.sky_horizon.lerp(b.sky_horizon, weight);
-	const Color sun_color = a.sun_color.lerp(b.sun_color, weight);
+	const real_t solar_angle = _get_solar_angle();
+	const Vector3 sun_direction = _orbit_direction(solar_angle);
+	const real_t daylight = Math::smoothstep(real_t(-0.08), real_t(0.23), sun_direction.y);
+	const real_t night = 1.0 - daylight;
 	const float sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
-	const float fog_density = Math::lerp(a.fog_density, b.fog_density, weight);
-	render_sky->set_sky_top_color(top);
-	render_sky->set_sky_horizon_color(horizon);
-	render_sky->set_ground_bottom_color(top);
-	render_sky->set_ground_horizon_color(horizon);
-	render_environment->set_ambient_light_color(a.ambient_color.lerp(b.ambient_color, weight));
-	render_environment->set_ambient_light_energy(Math::lerp(a.ambient_energy, b.ambient_energy, weight));
-	render_environment->set_fog_light_color(a.fog_color.lerp(b.fog_color, weight));
+	const Vector2 fog_range_a = from->get_fog_depth_range();
+	const Vector2 fog_range_b = to->get_fog_depth_range();
+	const bool depth_fog = (fog_range_a.y > 0.0 && weight < 1.0) || (fog_range_b.y > 0.0 && weight > 0.0);
+	float fog_density = Math::lerp(a.fog_density, b.fog_density, weight);
+	if (depth_fog) {
+		const Vector2 range = resolve_fog_range(fog_range_a, a.fog_density).lerp(resolve_fog_range(fog_range_b, b.fog_density), weight);
+		const float opacity_a = fog_range_a.y > 0.0 ? from->get_fog_depth_opacity() : (a.fog_density > 0.0 ? 0.82f : 0.0f);
+		const float opacity_b = fog_range_b.y > 0.0 ? to->get_fog_depth_opacity() : (b.fog_density > 0.0 ? 0.82f : 0.0f);
+		render_environment->set_fog_mode(Environment::FOG_MODE_DEPTH);
+		render_environment->set_fog_depth_begin(range.x);
+		render_environment->set_fog_depth_end(range.y);
+		render_environment->set_fog_depth_curve(1.0);
+		fog_density = Math::lerp(opacity_a, opacity_b, weight);
+	} else {
+		render_environment->set_fog_mode(Environment::FOG_MODE_EXPONENTIAL);
+	}
+	render_environment->set_ambient_light_color(blend_radiance(a.ambient_color, b.ambient_color, weight));
+	render_environment->set_ambient_light_energy(Math::lerp(a.ambient_energy, b.ambient_energy, weight) * Math::lerp(1.25f, 1.0f, daylight));
+	PackedColorArray directional_ambient;
+	directional_ambient.resize(6);
+	for (int i = 0; i < 6; ++i) {
+		Color radiance = a.ambient_directions[i].srgb_to_linear().lerp(b.ambient_directions[i].srgb_to_linear(), weight) * Math::lerp(1.25f, 1.0f, daylight);
+		radiance.a = 1.0f;
+		directional_ambient.set(i, radiance.linear_to_srgb());
+	}
+	render_environment->set_ambient_directional_colors(directional_ambient);
+	render_environment->set_fog_light_color(blend_radiance(a.fog_color, b.fog_color, weight));
 	render_environment->set_fog_density(fog_density);
 	render_environment->set_fog_enabled(fog_density > 0.0f);
 
-	const real_t angle = (current_hour - 6.0) / 24.0 * Math::TAU;
-	const real_t elevation = Math::deg_to_rad(noon_sun_elevation_degrees);
-	const Vector3 noon(0.0, Math::sin(elevation), -Math::cos(elevation));
-	const Vector3 east(1.0, 0.0, 0.0);
-	const Basis orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
-	const Vector3 direction = orientation.xform(east * Math::cos(angle) + noon * Math::sin(angle));
-	render_sun->set_global_basis(Basis::looking_at(-direction));
-	render_sun->set_color(sun_color);
-	render_sun->set_param(Light3D::PARAM_ENERGY, sun_energy);
+	// Drive the authored world key separately from the disks. During the night
+	// it returns across the upper hemisphere while the visual sun is below it.
+	const real_t key_angle = solar_angle <= Math::PI ? solar_angle : Math::TAU - solar_angle;
+	Vector3 key_direction = _orbit_direction(key_angle);
+	key_direction.y = MAX(key_direction.y, real_t(0.12));
+	const Color sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
+	const Color night_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
+	const float night_energy = Math::lerp(a.night_key_energy, b.night_key_energy, weight);
+	const float lightning = weather_effects.get_lightning_energy();
+	const Color lightning_color(0.78, 0.85, 1.0);
+	const float lightning_weight = MIN(lightning, 1.0f);
+	render_sun->set_global_basis(Basis::looking_at(-key_direction));
+	render_sun->set_color(blend_radiance(blend_radiance(sun_color, night_color, night), lightning_color, lightning_weight));
+	render_sun->set_param(Light3D::PARAM_ENERGY, MAX(sun_energy, night_energy * night) + lightning);
+
+	// The original scene grade is retained as the daylight target. A strong
+	// display-space contrast clips the darkest materials to black at night.
+	const float authored_contrast = authored_environment->get_adjustment_contrast();
+	const float default_contrast = Math::lerp(MIN(1.0f, authored_contrast), authored_contrast, daylight);
+	const float contrast_a = a.image_space_contrast >= 0 ? a.image_space_contrast : default_contrast;
+	const float contrast_b = b.image_space_contrast >= 0 ? b.image_space_contrast : default_contrast;
+	render_environment->set_adjustment_contrast(Math::lerp(contrast_a, contrast_b, weight));
+	render_environment->set_adjustment_enabled(authored_environment->is_adjustment_enabled() || a.image_space_contrast >= 0 || b.image_space_contrast >= 0);
+	render_environment->set_tonemap_exposure(authored_environment->get_tonemap_exposure() * Math::lerp(a.image_space_exposure, b.image_space_exposure, weight));
+
+	CrimsonSkyState sky;
+	sky.sky_top = blend_radiance(blend_radiance(a.sky_top, b.sky_top, weight), lightning_color, lightning_weight * 0.42f);
+	sky.sky_horizon = blend_radiance(blend_radiance(a.sky_horizon, b.sky_horizon, weight), lightning_color, lightning_weight * 0.65f);
+	sky.sun_direction = sun_direction;
+	sky.sun_color = sun_color;
+	sky.sun_energy = sun_energy;
+	const double elapsed_days = current_day + current_hour / 24.0;
+	sky.moon_phase = Math::fposmod(start_moon_phase + elapsed_days / moon_cycle_days, 1.0);
+	sky.moon_direction = _orbit_direction(solar_angle - Math::TAU * sky.moon_phase);
+	sky.moon_visibility = 1.0 - 0.82 * daylight;
+	sky.second_moon_phase = Math::fposmod(start_moon_phase + 0.18 + elapsed_days / (moon_cycle_days * 1.36), 1.0);
+	sky.second_moon_direction = Basis(Vector3(0, 1, 0), -0.24).xform(_orbit_direction(solar_angle - Math::TAU * sky.second_moon_phase));
+	sky.second_moon_visibility = second_moon_enabled ? sky.moon_visibility : 0.0;
+	sky.stars_visibility = (1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y)) *
+			Math::lerp(from->get_stars_visibility(), to->get_stars_visibility(), weight);
+	sky.star_rotation = Math::TAU * Math::fposmod(elapsed_days * 1.002738, 1.0);
+
+	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();
+	const TypedArray<WeatherCloudLayer> to_layers = to->get_cloud_layers();
+	sky.cloud_transition = weight;
+	for (int i = 0; i < 2; ++i) {
+		const Ref<WeatherCloudLayer> from_layer = get_cloud_layer(from_layers, i);
+		const Ref<WeatherCloudLayer> to_layer = get_cloud_layer(to_layers, i);
+		CrimsonSkyState::CloudLayer &layer = sky.cloud_layers[i];
+		layer.from_texture = from_layer.is_valid() ? from_layer->get_texture() : Ref<Texture2D>();
+		layer.to_texture = to_layer.is_valid() ? to_layer->get_texture() : Ref<Texture2D>();
+		layer.from_coverage = from_layer.is_valid() ? from_layer->get_coverage() : 0.0f;
+		layer.to_coverage = to_layer.is_valid() ? to_layer->get_coverage() : 0.0f;
+		const Color from_tint = from_layer.is_valid() ? from_layer->sample_tint(day_phase) : Color(1, 1, 1);
+		const Color to_tint = to_layer.is_valid() ? to_layer->sample_tint(day_phase) : Color(1, 1, 1);
+		layer.tint = blend_radiance(from_tint, to_tint, weight);
+		layer.opacity = Math::lerp(from_layer.is_valid() ? from_layer->sample_opacity(day_phase) : 0.0f, to_layer.is_valid() ? to_layer->sample_opacity(day_phase) : 0.0f, weight);
+		layer.scale = Math::lerp(from_layer.is_valid() ? from_layer->get_scale() : 1.0f, to_layer.is_valid() ? to_layer->get_scale() : 1.0f, weight);
+		layer.from_offset = cloud_offsets[i];
+		layer.to_offset = cloud_offsets[i];
+	}
+	update_crimson_sky_material(render_sky, sky);
+
+	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
+	if (next_water_tint != water_tint) {
+		water_tint = next_water_tint;
+		_publish_water_tint();
+	}
 }
 
 void EnvironmentController::_tick(double p_delta) {
 	const bool clock_running = !Engine::get_singleton()->is_editor_hint() || preview_clock_running;
 	if (clock_running && game_minutes_per_second > 0.0) {
-		current_hour = Math::fposmod(current_hour + p_delta * game_minutes_per_second / 60.0, 24.0);
+		const double advanced_hour = current_hour + p_delta * (game_minutes_per_second / 60.0);
+		const double elapsed_days = Math::floor(advanced_hour / 24.0);
+		constexpr int64_t MAX_CALENDAR_DAY = 1000000000;
+		current_day += int64_t(MIN(elapsed_days, double(MAX_CALENDAR_DAY - current_day)));
+		current_hour = Math::fposmod(advanced_hour, 24.0);
 		state_dirty = true;
 	}
 	if (transition_seconds > 0.0) {
@@ -280,6 +489,8 @@ void EnvironmentController::_tick(double p_delta) {
 		_stop_rendering();
 		state_dirty = true;
 	}
+	state_dirty |= _advance_clouds(p_delta);
+	state_dirty |= _update_weather_effects(p_delta);
 	if (state_dirty) {
 		_apply_state();
 	}
@@ -375,9 +586,43 @@ void EnvironmentController::set_noon_sun_elevation_degrees(double p_degrees) {
 	state_dirty = true;
 }
 
+void EnvironmentController::set_sunrise_hour(double p_hour) {
+	ERR_FAIL_COND(!Math::is_finite(p_hour));
+	sunrise_hour = CLAMP(p_hour, 0.01, 11.9);
+	state_dirty = true;
+}
+
+void EnvironmentController::set_sunset_hour(double p_hour) {
+	ERR_FAIL_COND(!Math::is_finite(p_hour));
+	sunset_hour = CLAMP(p_hour, 12.1, 23.99);
+	state_dirty = true;
+}
+
+void EnvironmentController::set_start_moon_phase(double p_phase) {
+	ERR_FAIL_COND(!Math::is_finite(p_phase));
+	start_moon_phase = Math::fposmod(p_phase, 1.0);
+	state_dirty = true;
+}
+
+void EnvironmentController::set_moon_cycle_days(double p_days) {
+	ERR_FAIL_COND(!Math::is_finite(p_days));
+	moon_cycle_days = MAX(p_days, 1.0);
+	state_dirty = true;
+}
+
+void EnvironmentController::set_second_moon_enabled(bool p_enabled) {
+	second_moon_enabled = p_enabled;
+	state_dirty = true;
+}
+
 void EnvironmentController::set_current_hour(double p_hour) {
 	ERR_FAIL_COND(!Math::is_finite(p_hour));
 	current_hour = Math::fposmod(p_hour, 24.0);
+	_apply_state();
+}
+
+void EnvironmentController::set_current_day(int64_t p_day) {
+	current_day = CLAMP(p_day, int64_t(0), int64_t(1000000000));
 	_apply_state();
 }
 

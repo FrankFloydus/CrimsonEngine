@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "crimson_weather_effects.h"
 #include "weather_preset.h"
 
 #include "core/variant/typed_array.h"
@@ -37,7 +38,7 @@
 
 class DirectionalLight3D;
 class Environment;
-class ProceduralSkyMaterial;
+class ShaderMaterial;
 class World3D;
 
 class EnvironmentController : public Node {
@@ -51,15 +52,24 @@ class EnvironmentController : public Node {
 	double game_minutes_per_second = 1.0;
 	double sun_path_azimuth_degrees = -45.0;
 	double noon_sun_elevation_degrees = 55.0;
+	double sunrise_hour = 6.0;
+	double sunset_hour = 18.0;
+	double start_moon_phase = 0.5;
+	double moon_cycle_days = 24.0;
+	bool second_moon_enabled = false;
 
 	Ref<World3D> render_world;
 	Ref<Environment> authored_environment;
 	Ref<Environment> render_environment;
-	Ref<ProceduralSkyMaterial> render_sky;
+	Ref<ShaderMaterial> render_sky;
 	DirectionalLight3D *render_sun = nullptr;
 	ObjectID authored_sun_id;
+	Color water_tint = Color(1, 1, 1);
+	Vector2 cloud_offsets[2];
+	CrimsonWeatherEffects weather_effects;
 
 	double current_hour = 12.0;
+	int64_t current_day = 0;
 	int weather_from = 0;
 	int weather_to = 0;
 	double transition_progress = 1.0;
@@ -72,6 +82,11 @@ class EnvironmentController : public Node {
 	void _stop_rendering(bool p_exiting_tree = false);
 	void _reset_state();
 	void _apply_state();
+	void _publish_water_tint();
+	real_t _get_solar_angle() const;
+	Vector3 _orbit_direction(real_t p_angle) const;
+	bool _advance_clouds(double p_delta);
+	bool _update_weather_effects(double p_delta);
 	void _tick(double p_delta);
 	void _on_preset_changed();
 	void _set_weather_pair(int p_from, int p_to, double p_progress, double p_duration);
@@ -99,9 +114,21 @@ public:
 	double get_sun_path_azimuth_degrees() const { return sun_path_azimuth_degrees; }
 	void set_noon_sun_elevation_degrees(double p_degrees);
 	double get_noon_sun_elevation_degrees() const { return noon_sun_elevation_degrees; }
+	void set_sunrise_hour(double p_hour);
+	double get_sunrise_hour() const { return sunrise_hour; }
+	void set_sunset_hour(double p_hour);
+	double get_sunset_hour() const { return sunset_hour; }
+	void set_start_moon_phase(double p_phase);
+	double get_start_moon_phase() const { return start_moon_phase; }
+	void set_moon_cycle_days(double p_days);
+	double get_moon_cycle_days() const { return moon_cycle_days; }
+	void set_second_moon_enabled(bool p_enabled);
+	bool get_second_moon_enabled() const { return second_moon_enabled; }
 
 	void set_current_hour(double p_hour);
 	double get_current_hour() const { return current_hour; }
+	void set_current_day(int64_t p_day);
+	int64_t get_current_day() const { return current_day; }
 	void set_weather(int p_index);
 	void play_weather_transition(int p_from, int p_to, double p_seconds);
 	double get_weather_transition_progress() const { return transition_progress; }

@@ -1747,7 +1747,13 @@ void fragment_shader(in SceneData scene_data) {
 	if (bool(scene_data.flags & SCENE_DATA_FLAGS_USE_AMBIENT_LIGHT)) {
 		ambient_light = scene_data.ambient_light_color_energy.rgb;
 
-		if (bool(scene_data.flags & SCENE_DATA_FLAGS_USE_AMBIENT_CUBEMAP)) {
+		if (bool(scene_data.flags & SCENE_DATA_FLAGS_USE_DIRECTIONAL_AMBIENT)) {
+			vec3 world_normal = normalize(mat3(inv_view_matrix) * indirect_normal);
+			vec3 directional = scene_data.ambient_directional_basis[0].rgb * world_normal.x +
+					scene_data.ambient_directional_basis[1].rgb * world_normal.y +
+					scene_data.ambient_directional_basis[2].rgb * world_normal.z;
+			ambient_light = max(vec3(0.0), scene_data.ambient_directional_basis[3].rgb + directional);
+		} else if (bool(scene_data.flags & SCENE_DATA_FLAGS_USE_AMBIENT_CUBEMAP)) {
 			vec3 ambient_dir = scene_data.radiance_inverse_xform * indirect_normal;
 #ifdef USE_RADIANCE_OCTMAP_ARRAY
 			float ambient_lod = vec3_to_oct_lod(dFdx(ambient_dir), dFdy(ambient_dir), scene_data_block.data.radiance_pixel_size);

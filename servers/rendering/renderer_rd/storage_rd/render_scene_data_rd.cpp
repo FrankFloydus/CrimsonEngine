@@ -195,6 +195,23 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 			ubo.flags |= use_ambient_light ? SCENE_DATA_FLAGS_USE_AMBIENT_LIGHT : 0;
 		}
 
+		if (ubo.flags & SCENE_DATA_FLAGS_USE_AMBIENT_LIGHT) {
+			const PackedColorArray colors = render_scene_render->environment_get_ambient_directional_linear_colors(p_env);
+			if (colors.size() == 6) {
+				ubo.flags |= SCENE_DATA_FLAGS_USE_DIRECTIONAL_AMBIENT;
+				// Project the six input colors onto a constant and three signed axis terms.
+				float *mean = ubo.ambient_directional_basis[3];
+				for (int axis = 0; axis < 3; ++axis) {
+					const Color &positive = colors[2 * axis];
+					const Color &negative = colors[2 * axis + 1];
+					for (int channel = 0; channel < 3; ++channel) {
+						ubo.ambient_directional_basis[axis][channel] = 0.5f * (positive[channel] - negative[channel]);
+						mean[channel] += (positive[channel] + negative[channel]) / 6.0f;
+					}
+				}
+			}
+		}
+
 		//specular
 		RSE::EnvironmentReflectionSource ref_src = render_scene_render->environment_get_reflection_source(p_env);
 		if ((ref_src == RSE::ENV_REFLECTION_SOURCE_BG && env_bg == RSE::ENV_BG_SKY) || ref_src == RSE::ENV_REFLECTION_SOURCE_SKY) {

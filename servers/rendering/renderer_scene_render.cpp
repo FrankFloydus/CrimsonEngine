@@ -178,6 +178,10 @@ void RendererSceneRender::environment_set_ambient_light(RID p_env, const Color &
 	environment_storage.environment_set_ambient_light(p_env, p_color, p_ambient, p_energy, p_sky_contribution, p_reflection_source);
 }
 
+void RendererSceneRender::environment_set_ambient_directional_colors(RID p_env, const PackedColorArray &p_colors) {
+	environment_storage.environment_set_ambient_directional_colors(p_env, p_colors);
+}
+
 RSE::EnvironmentBG RendererSceneRender::environment_get_background(RID p_env) const {
 	return environment_storage.environment_get_background(p_env);
 }
@@ -220,6 +224,10 @@ Color RendererSceneRender::environment_get_ambient_light(RID p_env) const {
 
 float RendererSceneRender::environment_get_ambient_light_energy(RID p_env) const {
 	return environment_storage.environment_get_ambient_light_energy(p_env);
+}
+
+PackedColorArray RendererSceneRender::environment_get_ambient_directional_linear_colors(RID p_env) const {
+	return environment_storage.environment_get_ambient_directional_linear_colors(p_env);
 }
 
 float RendererSceneRender::environment_get_ambient_sky_contribution(RID p_env) const {

@@ -112,6 +112,7 @@ private:
 		SCENE_DATA_FLAGS_USE_UV2_MATERIAL = 1 << 6,
 		SCENE_DATA_FLAGS_USE_PANCAKE_SHADOWS = 1 << 7,
 		SCENE_DATA_FLAGS_IN_SHADOW_PASS = 1 << 8, // Only used by Forward+ renderer.
+		SCENE_DATA_FLAGS_USE_DIRECTIONAL_AMBIENT = 1 << 9, // Only used by Forward+ renderer.
 		SCENE_DATA_FLAGS_MAX
 	};
 
@@ -185,6 +186,8 @@ private:
 		float IBL_exposure_normalization; // Adjusts for baked exposure.
 		uint32_t camera_visible_layers;
 		float pass_alpha_multiplier;
+
+		float ambient_directional_basis[4][4];
 	};
 
 	struct UBODATA {

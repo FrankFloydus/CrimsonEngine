@@ -153,6 +153,19 @@ Color Environment::get_ambient_light_color() const {
 	return ambient_color;
 }
 
+void Environment::set_ambient_directional_colors(const PackedColorArray &p_colors) {
+	ERR_FAIL_COND_MSG(!p_colors.is_empty() && p_colors.size() != 6, "Directional ambient lighting requires six colors or an empty array.");
+	if (ambient_directional_colors == p_colors) {
+		return;
+	}
+	ambient_directional_colors = p_colors;
+	RS::get_singleton()->environment_set_ambient_directional_colors(environment, p_colors);
+}
+
+PackedColorArray Environment::get_ambient_directional_colors() const {
+	return ambient_directional_colors;
+}
+
 void Environment::set_ambient_source(AmbientSource p_source) {
 	ambient_source = p_source;
 	_update_ambient_light();
@@ -1279,6 +1292,8 @@ void Environment::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("set_ambient_light_color", "color"), &Environment::set_ambient_light_color);
 	ClassDB::bind_method(D_METHOD("get_ambient_light_color"), &Environment::get_ambient_light_color);
+	ClassDB::bind_method(D_METHOD("set_ambient_directional_colors", "colors"), &Environment::set_ambient_directional_colors);
+	ClassDB::bind_method(D_METHOD("get_ambient_directional_colors"), &Environment::get_ambient_directional_colors);
 	ClassDB::bind_method(D_METHOD("set_ambient_source", "source"), &Environment::set_ambient_source);
 	ClassDB::bind_method(D_METHOD("get_ambient_source"), &Environment::get_ambient_source);
 	ClassDB::bind_method(D_METHOD("set_ambient_light_energy", "energy"), &Environment::set_ambient_light_energy);
@@ -1291,6 +1306,7 @@ void Environment::_bind_methods() {
 	ADD_GROUP("Ambient Light", "ambient_light_");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "ambient_light_source", PROPERTY_HINT_ENUM, "Background,Disabled,Color,Sky"), "set_ambient_source", "get_ambient_source");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "ambient_light_color"), "set_ambient_light_color", "get_ambient_light_color");
+	ADD_PROPERTY(PropertyInfo(Variant::PACKED_COLOR_ARRAY, "ambient_light_directional_colors", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NO_EDITOR), "set_ambient_directional_colors", "get_ambient_directional_colors");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ambient_light_sky_contribution", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_ambient_light_sky_contribution", "get_ambient_light_sky_contribution");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "ambient_light_energy", PROPERTY_HINT_RANGE, "0,16,0.01"), "set_ambient_light_energy", "get_ambient_light_energy");
 

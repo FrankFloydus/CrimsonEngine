@@ -1,0 +1,73 @@
+/**************************************************************************/
+/*  crimson_sky.h                                                         */
+/**************************************************************************/
+/*                         This file is part of:                          */
+/*                             GODOT ENGINE                               */
+/*                        https://godotengine.org                         */
+/**************************************************************************/
+/* Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md). */
+/* Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.                  */
+/*                                                                        */
+/* Permission is hereby granted, free of charge, to any person obtaining  */
+/* a copy of this software and associated documentation files (the        */
+/* "Software"), to deal in the Software without restriction, including    */
+/* without limitation the rights to use, copy, modify, merge, publish,    */
+/* distribute, sublicense, and/or sell copies of the Software, and to     */
+/* permit persons to whom the Software is furnished to do so, subject to  */
+/* the following conditions:                                              */
+/*                                                                        */
+/* The above copyright notice and this permission notice shall be         */
+/* included in all copies or substantial portions of the Software.        */
+/*                                                                        */
+/* THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,        */
+/* EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF     */
+/* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. */
+/* IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY   */
+/* CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,   */
+/* TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE      */
+/* SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                 */
+/**************************************************************************/
+
+#pragma once
+
+#include "core/math/vector2.h"
+#include "core/math/vector3.h"
+#include "scene/resources/material.h"
+#include "scene/resources/texture.h"
+
+struct CrimsonSkyState {
+	struct CloudLayer {
+		Ref<Texture2D> from_texture;
+		Ref<Texture2D> to_texture;
+		Color tint = Color(1.0f, 1.0f, 1.0f);
+		Vector2 from_offset;
+		Vector2 to_offset;
+		float from_coverage = 0.0f;
+		float to_coverage = 0.0f;
+		float opacity = 1.0f;
+		float scale = 1.0f;
+	};
+
+	Color sky_top = Color(0.26f, 0.52f, 0.85f);
+	Color sky_horizon = Color(0.60f, 0.74f, 0.87f);
+	Color sun_color = Color(1.0f, 0.95f, 0.86f);
+	Color moon_color = Color(0.87f, 0.90f, 1.0f);
+	Color second_moon_color = Color(0.96f, 0.84f, 0.75f);
+	Vector3 sun_direction = Vector3(0.0f, 1.0f, 0.0f);
+	Vector3 moon_direction = Vector3(0.0f, -1.0f, 0.0f);
+	Vector3 second_moon_direction = Vector3(0.0f, -1.0f, 0.0f);
+	float sun_energy = 1.0f;
+	float moon_phase = 0.5f;
+	float second_moon_phase = 0.5f;
+	float moon_visibility = 0.0f;
+	float second_moon_visibility = 0.0f;
+	float moon_angular_radius = 0.012f;
+	float second_moon_angular_radius = 0.008f;
+	float stars_visibility = 0.0f;
+	float star_rotation = 0.0f;
+	float cloud_transition = 0.0f;
+	CloudLayer cloud_layers[2];
+};
+
+Ref<ShaderMaterial> create_crimson_sky_material();
+void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const CrimsonSkyState &p_state);

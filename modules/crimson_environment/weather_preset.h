@@ -31,8 +31,43 @@
 #pragma once
 
 #include "core/io/resource.h"
+#include "core/variant/typed_array.h"
 #include "scene/resources/curve.h"
 #include "scene/resources/gradient.h"
+#include "scene/resources/texture.h"
+
+class WeatherCloudLayer : public Resource {
+	GDCLASS(WeatherCloudLayer, Resource);
+
+	Ref<Texture2D> texture;
+	Ref<Gradient> tint;
+	Ref<Curve> opacity_over_day;
+	Vector2 wind = Vector2(0.004, 0.0015);
+	real_t coverage = 0.45;
+	real_t opacity = 0.7;
+	real_t scale = 1.0;
+
+protected:
+	static void _bind_methods();
+
+public:
+	void set_texture(const Ref<Texture2D> &p_texture);
+	Ref<Texture2D> get_texture() const { return texture; }
+	void set_tint(const Ref<Gradient> &p_tint);
+	Ref<Gradient> get_tint() const { return tint; }
+	void set_opacity_over_day(const Ref<Curve> &p_track);
+	Ref<Curve> get_opacity_over_day() const { return opacity_over_day; }
+	void set_wind(const Vector2 &p_wind);
+	Vector2 get_wind() const { return wind; }
+	void set_coverage(real_t p_coverage);
+	real_t get_coverage() const { return coverage; }
+	void set_opacity(real_t p_opacity);
+	real_t get_opacity() const { return opacity; }
+	void set_scale(real_t p_scale);
+	real_t get_scale() const { return scale; }
+	Color sample_tint(real_t p_day_phase) const;
+	real_t sample_opacity(real_t p_day_phase) const;
+};
 
 class WeatherPreset : public Resource {
 	GDCLASS(WeatherPreset, Resource);
@@ -45,6 +80,20 @@ class WeatherPreset : public Resource {
 	Ref<Curve> sun_energy;
 	Ref<Curve> ambient_energy;
 	Ref<Curve> fog_density;
+	Ref<Gradient> night_key_color;
+	Ref<Curve> night_key_energy;
+	TypedArray<Gradient> ambient_directional_tracks;
+	Ref<Gradient> water_color_multiplier;
+	Ref<Curve> image_space_contrast;
+	Ref<Curve> image_space_exposure;
+	TypedArray<WeatherCloudLayer> cloud_layers;
+	real_t stars_visibility = 1.0;
+	Vector2 fog_depth_range;
+	real_t fog_depth_opacity = 0.95;
+	real_t rain_intensity = 0.0;
+	real_t snow_intensity = 0.0;
+	real_t thunder_intensity = 0.0;
+	Vector2 precipitation_wind;
 
 	bool _uses_track(const Resource *p_track) const;
 	template <typename Track>
@@ -63,6 +112,12 @@ public:
 		real_t sun_energy = 0.0;
 		real_t ambient_energy = 0.35;
 		real_t fog_density = 0.00025;
+		Color night_key_color = Color(0.55, 0.65, 0.83);
+		real_t night_key_energy = 0.18;
+		Color ambient_directions[6];
+		Color water_color_multiplier = Color(1, 1, 1);
+		real_t image_space_contrast = -1.0;
+		real_t image_space_exposure = 1.0;
 	};
 
 	void set_sky_top(const Ref<Gradient> &p_track);
@@ -82,6 +137,34 @@ public:
 	Ref<Curve> get_ambient_energy() const { return ambient_energy; }
 	void set_fog_density(const Ref<Curve> &p_track);
 	Ref<Curve> get_fog_density() const { return fog_density; }
+	void set_night_key_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_night_key_color() const { return night_key_color; }
+	void set_night_key_energy(const Ref<Curve> &p_track);
+	Ref<Curve> get_night_key_energy() const { return night_key_energy; }
+	void set_ambient_directional_tracks(const TypedArray<Gradient> &p_tracks);
+	TypedArray<Gradient> get_ambient_directional_tracks() const { return ambient_directional_tracks; }
+	void set_water_color_multiplier(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_water_color_multiplier() const { return water_color_multiplier; }
+	void set_image_space_contrast(const Ref<Curve> &p_track);
+	Ref<Curve> get_image_space_contrast() const { return image_space_contrast; }
+	void set_image_space_exposure(const Ref<Curve> &p_track);
+	Ref<Curve> get_image_space_exposure() const { return image_space_exposure; }
+	void set_cloud_layers(const TypedArray<WeatherCloudLayer> &p_layers);
+	TypedArray<WeatherCloudLayer> get_cloud_layers() const { return cloud_layers; }
+	void set_stars_visibility(real_t p_visibility);
+	real_t get_stars_visibility() const { return stars_visibility; }
+	void set_fog_depth_range(const Vector2 &p_range);
+	Vector2 get_fog_depth_range() const { return fog_depth_range; }
+	void set_fog_depth_opacity(real_t p_opacity);
+	real_t get_fog_depth_opacity() const { return fog_depth_opacity; }
+	void set_rain_intensity(real_t p_intensity);
+	real_t get_rain_intensity() const { return rain_intensity; }
+	void set_snow_intensity(real_t p_intensity);
+	real_t get_snow_intensity() const { return snow_intensity; }
+	void set_thunder_intensity(real_t p_intensity);
+	real_t get_thunder_intensity() const { return thunder_intensity; }
+	void set_precipitation_wind(const Vector2 &p_wind);
+	Vector2 get_precipitation_wind() const { return precipitation_wind; }
 
 	// Day phase 0 is midnight and 0.5 is noon.
 	Sample sample(real_t p_day_phase) const;

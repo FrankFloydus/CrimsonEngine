@@ -52,6 +52,92 @@ real_t sample_value(const Ref<Curve> &p_track, real_t p_phase, real_t p_fallback
 }
 } // namespace
 
+void WeatherCloudLayer::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_texture", "texture"), &WeatherCloudLayer::set_texture);
+	ClassDB::bind_method(D_METHOD("get_texture"), &WeatherCloudLayer::get_texture);
+	ClassDB::bind_method(D_METHOD("set_tint", "tint"), &WeatherCloudLayer::set_tint);
+	ClassDB::bind_method(D_METHOD("get_tint"), &WeatherCloudLayer::get_tint);
+	ClassDB::bind_method(D_METHOD("set_opacity_over_day", "track"), &WeatherCloudLayer::set_opacity_over_day);
+	ClassDB::bind_method(D_METHOD("get_opacity_over_day"), &WeatherCloudLayer::get_opacity_over_day);
+	ClassDB::bind_method(D_METHOD("set_wind", "wind"), &WeatherCloudLayer::set_wind);
+	ClassDB::bind_method(D_METHOD("get_wind"), &WeatherCloudLayer::get_wind);
+	ClassDB::bind_method(D_METHOD("set_coverage", "coverage"), &WeatherCloudLayer::set_coverage);
+	ClassDB::bind_method(D_METHOD("get_coverage"), &WeatherCloudLayer::get_coverage);
+	ClassDB::bind_method(D_METHOD("set_opacity", "opacity"), &WeatherCloudLayer::set_opacity);
+	ClassDB::bind_method(D_METHOD("get_opacity"), &WeatherCloudLayer::get_opacity);
+	ClassDB::bind_method(D_METHOD("set_scale", "scale"), &WeatherCloudLayer::set_scale);
+	ClassDB::bind_method(D_METHOD("get_scale"), &WeatherCloudLayer::get_scale);
+
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_texture", "get_texture");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "tint", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_tint", "get_tint");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "opacity_over_day", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_opacity_over_day", "get_opacity_over_day");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "wind", PROPERTY_HINT_RANGE, "-1,1,0.0001"), "set_wind", "get_wind");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "coverage", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_coverage", "get_coverage");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "opacity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_opacity", "get_opacity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "scale", PROPERTY_HINT_RANGE, "0.1,10,0.01,or_greater"), "set_scale", "get_scale");
+}
+
+void WeatherCloudLayer::set_texture(const Ref<Texture2D> &p_texture) {
+	texture = p_texture;
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_tint(const Ref<Gradient> &p_tint) {
+	const Callable changed = callable_mp(static_cast<Resource *>(this), &Resource::emit_changed);
+	if (tint.is_valid()) {
+		tint->disconnect_changed(changed);
+	}
+	tint = p_tint;
+	if (tint.is_valid()) {
+		tint->connect_changed(changed);
+	}
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_opacity_over_day(const Ref<Curve> &p_track) {
+	const Callable changed = callable_mp(static_cast<Resource *>(this), &Resource::emit_changed);
+	if (opacity_over_day.is_valid()) {
+		opacity_over_day->disconnect_changed(changed);
+	}
+	opacity_over_day = p_track;
+	if (opacity_over_day.is_valid()) {
+		opacity_over_day->connect_changed(changed);
+	}
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_wind(const Vector2 &p_wind) {
+	ERR_FAIL_COND(!p_wind.is_finite());
+	wind = p_wind;
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_coverage(real_t p_coverage) {
+	ERR_FAIL_COND(!Math::is_finite(p_coverage));
+	coverage = CLAMP(p_coverage, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_opacity(real_t p_opacity) {
+	ERR_FAIL_COND(!Math::is_finite(p_opacity));
+	opacity = CLAMP(p_opacity, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_scale(real_t p_scale) {
+	ERR_FAIL_COND(!Math::is_finite(p_scale));
+	scale = MAX(p_scale, real_t(0.1));
+	emit_changed();
+}
+
+Color WeatherCloudLayer::sample_tint(real_t p_day_phase) const {
+	return sample_color(tint, p_day_phase, Color(1, 1, 1));
+}
+
+real_t WeatherCloudLayer::sample_opacity(real_t p_day_phase) const {
+	return CLAMP(sample_value(opacity_over_day, p_day_phase, 1.0) * opacity, 0.0, 1.0);
+}
+
 void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_sky_top", "track"), &WeatherPreset::set_sky_top);
 	ClassDB::bind_method(D_METHOD("get_sky_top"), &WeatherPreset::get_sky_top);
@@ -69,28 +155,88 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_ambient_energy"), &WeatherPreset::get_ambient_energy);
 	ClassDB::bind_method(D_METHOD("set_fog_density", "track"), &WeatherPreset::set_fog_density);
 	ClassDB::bind_method(D_METHOD("get_fog_density"), &WeatherPreset::get_fog_density);
+	ClassDB::bind_method(D_METHOD("set_night_key_color", "track"), &WeatherPreset::set_night_key_color);
+	ClassDB::bind_method(D_METHOD("get_night_key_color"), &WeatherPreset::get_night_key_color);
+	ClassDB::bind_method(D_METHOD("set_night_key_energy", "track"), &WeatherPreset::set_night_key_energy);
+	ClassDB::bind_method(D_METHOD("get_night_key_energy"), &WeatherPreset::get_night_key_energy);
+	ClassDB::bind_method(D_METHOD("set_ambient_directional_tracks", "tracks"), &WeatherPreset::set_ambient_directional_tracks);
+	ClassDB::bind_method(D_METHOD("get_ambient_directional_tracks"), &WeatherPreset::get_ambient_directional_tracks);
+	ClassDB::bind_method(D_METHOD("set_water_color_multiplier", "track"), &WeatherPreset::set_water_color_multiplier);
+	ClassDB::bind_method(D_METHOD("get_water_color_multiplier"), &WeatherPreset::get_water_color_multiplier);
+	ClassDB::bind_method(D_METHOD("set_image_space_contrast", "track"), &WeatherPreset::set_image_space_contrast);
+	ClassDB::bind_method(D_METHOD("get_image_space_contrast"), &WeatherPreset::get_image_space_contrast);
+	ClassDB::bind_method(D_METHOD("set_image_space_exposure", "track"), &WeatherPreset::set_image_space_exposure);
+	ClassDB::bind_method(D_METHOD("get_image_space_exposure"), &WeatherPreset::get_image_space_exposure);
+	ClassDB::bind_method(D_METHOD("set_cloud_layers", "layers"), &WeatherPreset::set_cloud_layers);
+	ClassDB::bind_method(D_METHOD("get_cloud_layers"), &WeatherPreset::get_cloud_layers);
+	ClassDB::bind_method(D_METHOD("set_stars_visibility", "visibility"), &WeatherPreset::set_stars_visibility);
+	ClassDB::bind_method(D_METHOD("get_stars_visibility"), &WeatherPreset::get_stars_visibility);
+	ClassDB::bind_method(D_METHOD("set_fog_depth_range", "range"), &WeatherPreset::set_fog_depth_range);
+	ClassDB::bind_method(D_METHOD("get_fog_depth_range"), &WeatherPreset::get_fog_depth_range);
+	ClassDB::bind_method(D_METHOD("set_fog_depth_opacity", "opacity"), &WeatherPreset::set_fog_depth_opacity);
+	ClassDB::bind_method(D_METHOD("get_fog_depth_opacity"), &WeatherPreset::get_fog_depth_opacity);
+	ClassDB::bind_method(D_METHOD("set_rain_intensity", "intensity"), &WeatherPreset::set_rain_intensity);
+	ClassDB::bind_method(D_METHOD("get_rain_intensity"), &WeatherPreset::get_rain_intensity);
+	ClassDB::bind_method(D_METHOD("set_snow_intensity", "intensity"), &WeatherPreset::set_snow_intensity);
+	ClassDB::bind_method(D_METHOD("get_snow_intensity"), &WeatherPreset::get_snow_intensity);
+	ClassDB::bind_method(D_METHOD("set_thunder_intensity", "intensity"), &WeatherPreset::set_thunder_intensity);
+	ClassDB::bind_method(D_METHOD("get_thunder_intensity"), &WeatherPreset::get_thunder_intensity);
+	ClassDB::bind_method(D_METHOD("set_precipitation_wind", "wind"), &WeatherPreset::set_precipitation_wind);
+	ClassDB::bind_method(D_METHOD("get_precipitation_wind"), &WeatherPreset::get_precipitation_wind);
 
 	ADD_GROUP("Sky", "sky_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_top", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_top", "get_sky_top");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_horizon", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_horizon", "get_sky_horizon");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stars_visibility", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_stars_visibility", "get_stars_visibility");
 
 	ADD_GROUP("Sun", "sun_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sun_color", "get_sun_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_energy", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_sun_energy", "get_sun_energy");
 
+	ADD_GROUP("Night Lighting", "night_");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "night_key_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_night_key_color", "get_night_key_color");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "night_key_energy", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_night_key_energy", "get_night_key_energy");
+
 	ADD_GROUP("Ambient Light", "ambient_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "ambient_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_ambient_color", "get_ambient_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "ambient_energy", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_ambient_energy", "get_ambient_energy");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "ambient_directional_tracks", PROPERTY_HINT_ARRAY_TYPE, "Gradient"), "set_ambient_directional_tracks", "get_ambient_directional_tracks");
 
 	ADD_GROUP("Fog", "fog_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "fog_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_fog_color", "get_fog_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "fog_density", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_fog_density", "get_fog_density");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "fog_depth_range", PROPERTY_HINT_RANGE, "0,20000,1,or_greater,suffix:m"), "set_fog_depth_range", "get_fog_depth_range");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_depth_opacity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_fog_depth_opacity", "get_fog_depth_opacity");
+
+	ADD_GROUP("Image Space", "image_space_");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "image_space_contrast", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_image_space_contrast", "get_image_space_contrast");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "image_space_exposure", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_image_space_exposure", "get_image_space_exposure");
+
+	ADD_GROUP("", "");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "water_color_multiplier", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_water_color_multiplier", "get_water_color_multiplier");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "cloud_layers", PROPERTY_HINT_ARRAY_TYPE, "WeatherCloudLayer"), "set_cloud_layers", "get_cloud_layers");
+
+	ADD_GROUP("Precipitation", "");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rain_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_rain_intensity", "get_rain_intensity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "snow_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_snow_intensity", "get_snow_intensity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "thunder_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_thunder_intensity", "get_thunder_intensity");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "precipitation_wind", PROPERTY_HINT_RANGE, "-40,40,0.1,suffix:m/s"), "set_precipitation_wind", "get_precipitation_wind");
 }
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
-	return sky_top.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
+	if (sky_top.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
 			ambient_color.ptr() == p_track || fog_color.ptr() == p_track ||
-			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track;
+			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track ||
+			night_key_color.ptr() == p_track || night_key_energy.ptr() == p_track ||
+			water_color_multiplier.ptr() == p_track || image_space_contrast.ptr() == p_track || image_space_exposure.ptr() == p_track) {
+		return true;
+	}
+	for (int i = 0; i < ambient_directional_tracks.size(); ++i) {
+		if (Ref<Gradient>(ambient_directional_tracks[i]).ptr() == p_track) {
+			return true;
+		}
+	}
+	return false;
 }
 
 template <typename Track>
@@ -145,6 +291,105 @@ void WeatherPreset::set_fog_density(const Ref<Curve> &p_track) {
 	_set_track(fog_density, p_track);
 }
 
+void WeatherPreset::set_night_key_color(const Ref<Gradient> &p_track) {
+	_set_track(night_key_color, p_track);
+}
+
+void WeatherPreset::set_night_key_energy(const Ref<Curve> &p_track) {
+	_set_track(night_key_energy, p_track);
+}
+
+void WeatherPreset::set_water_color_multiplier(const Ref<Gradient> &p_track) {
+	_set_track(water_color_multiplier, p_track);
+}
+
+void WeatherPreset::set_image_space_contrast(const Ref<Curve> &p_track) {
+	_set_track(image_space_contrast, p_track);
+}
+
+void WeatherPreset::set_image_space_exposure(const Ref<Curve> &p_track) {
+	_set_track(image_space_exposure, p_track);
+}
+
+void WeatherPreset::set_ambient_directional_tracks(const TypedArray<Gradient> &p_tracks) {
+	const Callable relay = callable_mp(static_cast<Resource *>(this), &Resource::emit_changed);
+	const TypedArray<Gradient> previous = ambient_directional_tracks;
+	ambient_directional_tracks = p_tracks.duplicate();
+	for (int i = 0; i < previous.size(); ++i) {
+		const Ref<Gradient> track = previous[i];
+		if (track.is_valid() && !_uses_track(track.ptr()) && track->is_connected(CoreStringName(changed), relay)) {
+			track->disconnect_changed(relay);
+		}
+	}
+	for (int i = 0; i < ambient_directional_tracks.size(); ++i) {
+		const Ref<Gradient> track = ambient_directional_tracks[i];
+		if (track.is_valid() && !track->is_connected(CoreStringName(changed), relay)) {
+			track->connect_changed(relay);
+		}
+	}
+	emit_changed();
+}
+
+void WeatherPreset::set_cloud_layers(const TypedArray<WeatherCloudLayer> &p_layers) {
+	const Callable relay = callable_mp(static_cast<Resource *>(this), &Resource::emit_changed);
+	for (int i = 0; i < cloud_layers.size(); ++i) {
+		const Ref<WeatherCloudLayer> layer = cloud_layers[i];
+		if (layer.is_valid() && layer->is_connected(CoreStringName(changed), relay)) {
+			layer->disconnect_changed(relay);
+		}
+	}
+	cloud_layers = p_layers.duplicate();
+	for (int i = 0; i < cloud_layers.size(); ++i) {
+		const Ref<WeatherCloudLayer> layer = cloud_layers[i];
+		if (layer.is_valid() && !layer->is_connected(CoreStringName(changed), relay)) {
+			layer->connect_changed(relay);
+		}
+	}
+	emit_changed();
+}
+
+void WeatherPreset::set_fog_depth_range(const Vector2 &p_range) {
+	ERR_FAIL_COND(!p_range.is_finite());
+	fog_depth_range = p_range.y > 0.0 ? Vector2(MAX(p_range.x, 0.0), MAX(p_range.y, MAX(p_range.x, 0.0) + 1.0)) : Vector2();
+	emit_changed();
+}
+
+void WeatherPreset::set_stars_visibility(real_t p_visibility) {
+	ERR_FAIL_COND(!Math::is_finite(p_visibility));
+	stars_visibility = CLAMP(p_visibility, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_fog_depth_opacity(real_t p_opacity) {
+	ERR_FAIL_COND(!Math::is_finite(p_opacity));
+	fog_depth_opacity = CLAMP(p_opacity, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_rain_intensity(real_t p_intensity) {
+	ERR_FAIL_COND(!Math::is_finite(p_intensity));
+	rain_intensity = CLAMP(p_intensity, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_snow_intensity(real_t p_intensity) {
+	ERR_FAIL_COND(!Math::is_finite(p_intensity));
+	snow_intensity = CLAMP(p_intensity, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_thunder_intensity(real_t p_intensity) {
+	ERR_FAIL_COND(!Math::is_finite(p_intensity));
+	thunder_intensity = CLAMP(p_intensity, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_precipitation_wind(const Vector2 &p_wind) {
+	ERR_FAIL_COND(!p_wind.is_finite());
+	precipitation_wind = p_wind;
+	emit_changed();
+}
+
 WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	const real_t phase = Math::is_finite(p_day_phase) ? Math::fposmod(p_day_phase, real_t(1.0)) : real_t(0.0);
 	const real_t sun_height = Math::sin((phase - 0.25) * Math::TAU);
@@ -165,5 +410,21 @@ WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	value.sun_energy = sample_value(sun_energy, phase, MAX(real_t(0.0), sun_height));
 	value.ambient_energy = sample_value(ambient_energy, phase, Math::lerp(real_t(0.09), value.ambient_energy, daylight));
 	value.fog_density = sample_value(fog_density, phase, Math::lerp(real_t(0.0004), value.fog_density, daylight));
+	value.night_key_color = sample_color(night_key_color, phase, value.night_key_color);
+	value.night_key_energy = sample_value(night_key_energy, phase, value.night_key_energy);
+	value.water_color_multiplier = sample_color(water_color_multiplier, phase, value.water_color_multiplier);
+	value.image_space_contrast = sample_value(image_space_contrast, phase, value.image_space_contrast);
+	value.image_space_exposure = sample_value(image_space_exposure, phase, value.image_space_exposure);
+
+	// Order follows signed world axes: +X, -X, +Y, -Y, +Z, -Z.
+	constexpr float ambient_weights[6] = { 0.96, 0.83, 1.3, 0.52, 0.88, 1.02 };
+	for (int i = 0; i < 6; ++i) {
+		const Ref<Gradient> track = i < ambient_directional_tracks.size() ? Ref<Gradient>(ambient_directional_tracks[i]) : Ref<Gradient>();
+		const Color tint = sample_color(track, phase, value.ambient_color);
+		const float energy = value.ambient_energy * (track.is_valid() ? 1.0f : ambient_weights[i]);
+		Color radiance = tint.srgb_to_linear() * energy;
+		radiance.a = 1.0;
+		value.ambient_directions[i] = radiance.linear_to_srgb();
+	}
 	return value;
 }
