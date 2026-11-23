@@ -1128,7 +1128,7 @@ void RenderForwardMobile::_render_scene(RenderDataRD *p_render_data, const Color
 			case RSE::ENV_BG_COLOR: {
 				clear_color = bg_mode == RSE::ENV_BG_CLEAR_COLOR ? p_default_bg_color : environment_get_bg_color(p_render_data->environment);
 
-				if (!p_render_data->transparent_bg && environment_get_fog_enabled(p_render_data->environment)) {
+				if (!p_render_data->transparent_bg && environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_mode(p_render_data->environment) != RSE::ENV_FOG_MODE_OUTDOOR) {
 					draw_sky_fog_only = true;
 					RendererRD::MaterialStorage::get_singleton()->material_set_param(sky.sky_scene_state.fog_material, "clear_color", Variant(clear_color));
 				}

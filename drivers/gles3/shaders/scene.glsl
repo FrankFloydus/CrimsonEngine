@@ -232,6 +232,8 @@ struct SceneData {
 	vec3 fog_light_color;
 	float fog_depth_end;
 
+	vec4 outdoor_fog_color;
+
 	float shadow_bias;
 	float luminance_multiplier;
 	uint camera_visible_layers;
@@ -1263,6 +1265,8 @@ struct SceneData {
 	vec3 fog_light_color;
 	float fog_depth_end;
 
+	vec4 outdoor_fog_color;
+
 	float shadow_bias;
 	float luminance_multiplier;
 	uint camera_visible_layers;
@@ -2042,6 +2046,13 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
 
 vec4 fog_process(vec3 vertex) {
 	vec3 fog_color = scene_data_block.data.fog_light_color;
+
+	if (scene_data_block.data.outdoor_fog_color.w > 0.5) {
+		float range = max(scene_data_block.data.fog_depth_end - scene_data_block.data.fog_depth_begin, 0.001);
+		float t = clamp((length(vertex) - scene_data_block.data.fog_depth_begin) / range, 0.0, 1.0);
+		float alpha = min(pow(t, max(scene_data_block.data.fog_depth_curve, 0.001)), clamp(scene_data_block.data.fog_density, 0.0, 1.0));
+		return vec4(mix(fog_color, scene_data_block.data.outdoor_fog_color.rgb, alpha), alpha);
+	}
 
 #ifdef USE_RADIANCE_MAP
 /*

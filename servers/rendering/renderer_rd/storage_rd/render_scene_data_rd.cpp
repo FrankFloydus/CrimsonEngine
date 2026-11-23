@@ -252,6 +252,14 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 		ubo.fog_light_color[1] = fog_color.g * fog_energy;
 		ubo.fog_light_color[2] = fog_color.b * fog_energy;
 
+		if (render_scene_render->environment_get_fog_mode(p_env) == RSE::ENV_FOG_MODE_OUTDOOR) {
+			const Color far_color = render_scene_render->environment_get_fog_far_color(p_env).srgb_to_linear() * fog_energy;
+			ubo.outdoor_fog_color[0] = far_color.r;
+			ubo.outdoor_fog_color[1] = far_color.g;
+			ubo.outdoor_fog_color[2] = far_color.b;
+			ubo.outdoor_fog_color[3] = 1.0f;
+		}
+
 		ubo.fog_sun_scatter = render_scene_render->environment_get_fog_sun_scatter(p_env);
 	} else {
 		if (!(p_reflection_probe_instance.is_valid() && RendererRD::LightStorage::get_singleton()->reflection_probe_is_interior(p_reflection_probe_instance))) {

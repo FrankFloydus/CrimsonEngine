@@ -446,6 +446,18 @@ void RendererEnvironmentStorage::environment_set_fog_depth(RID p_env, float p_cu
 	env->fog_depth_end = p_end;
 }
 
+void RendererEnvironmentStorage::environment_set_fog_far_color(RID p_env, const Color &p_color) {
+	Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL(env);
+	env->fog_far_color = p_color;
+}
+
+Color RendererEnvironmentStorage::environment_get_fog_far_color(RID p_env) const {
+	const Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL_V(env, Color());
+	return env->fog_far_color;
+}
+
 float RendererEnvironmentStorage::environment_get_fog_depth_curve(RID p_env) const {
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL_V(env, 0.0);

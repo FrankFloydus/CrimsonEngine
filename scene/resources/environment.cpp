@@ -815,6 +815,14 @@ void Environment::set_fog_light_color(const Color &p_light_color) {
 Color Environment::get_fog_light_color() const {
 	return fog_light_color;
 }
+void Environment::set_fog_far_color(const Color &p_color) {
+	if (fog_far_color == p_color) {
+		return;
+	}
+	fog_far_color = p_color;
+	RS::get_singleton()->environment_set_fog_far_color(environment, fog_far_color);
+}
+
 void Environment::set_fog_light_energy(float p_amount) {
 	fog_light_energy = p_amount;
 	_update_fog();
@@ -1132,6 +1140,15 @@ void Environment::_validate_property(PropertyInfo &p_property) const {
 		if (fog_mode == FOG_MODE_EXPONENTIAL) {
 			p_property.usage = PROPERTY_USAGE_NO_EDITOR;
 		}
+		return;
+	}
+	if (p_property.name == "fog_far_color" && fog_mode != FOG_MODE_OUTDOOR) {
+		p_property.usage = PROPERTY_USAGE_NO_EDITOR;
+		return;
+	}
+	if (fog_mode == FOG_MODE_OUTDOOR && (p_property.name == "fog_sun_scatter" || p_property.name == "fog_height" ||
+											 p_property.name == "fog_height_density" || p_property.name == "fog_sky_affect" || p_property.name == "fog_aerial_perspective")) {
+		p_property.usage = PROPERTY_USAGE_NO_EDITOR;
 		return;
 	}
 
@@ -1504,6 +1521,8 @@ void Environment::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_fog_mode"), &Environment::get_fog_mode);
 	ClassDB::bind_method(D_METHOD("set_fog_light_color", "light_color"), &Environment::set_fog_light_color);
 	ClassDB::bind_method(D_METHOD("get_fog_light_color"), &Environment::get_fog_light_color);
+	ClassDB::bind_method(D_METHOD("set_fog_far_color", "color"), &Environment::set_fog_far_color);
+	ClassDB::bind_method(D_METHOD("get_fog_far_color"), &Environment::get_fog_far_color);
 	ClassDB::bind_method(D_METHOD("set_fog_light_energy", "light_energy"), &Environment::set_fog_light_energy);
 	ClassDB::bind_method(D_METHOD("get_fog_light_energy"), &Environment::get_fog_light_energy);
 	ClassDB::bind_method(D_METHOD("set_fog_sun_scatter", "sun_scatter"), &Environment::set_fog_sun_scatter);
@@ -1533,8 +1552,9 @@ void Environment::_bind_methods() {
 
 	ADD_GROUP("Fog", "fog_");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "fog_enabled", PROPERTY_HINT_GROUP_ENABLE), "set_fog_enabled", "is_fog_enabled");
-	ADD_PROPERTY(PropertyInfo(Variant::INT, "fog_mode", PROPERTY_HINT_ENUM, "Exponential,Depth"), "set_fog_mode", "get_fog_mode");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "fog_mode", PROPERTY_HINT_ENUM, "Exponential,Depth,Outdoor"), "set_fog_mode", "get_fog_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "fog_light_color", PROPERTY_HINT_COLOR_NO_ALPHA), "set_fog_light_color", "get_fog_light_color");
+	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "fog_far_color", PROPERTY_HINT_COLOR_NO_ALPHA), "set_fog_far_color", "get_fog_far_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_light_energy", PROPERTY_HINT_RANGE, "0,16,0.01,or_greater"), "set_fog_light_energy", "get_fog_light_energy");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_sun_scatter", PROPERTY_HINT_RANGE, "0,1,0.01,or_greater"), "set_fog_sun_scatter", "get_fog_sun_scatter");
 
@@ -1644,6 +1664,7 @@ void Environment::_bind_methods() {
 
 	BIND_ENUM_CONSTANT(FOG_MODE_EXPONENTIAL);
 	BIND_ENUM_CONSTANT(FOG_MODE_DEPTH);
+	BIND_ENUM_CONSTANT(FOG_MODE_OUTDOOR);
 
 	BIND_ENUM_CONSTANT(SDFGI_Y_SCALE_50_PERCENT);
 	BIND_ENUM_CONSTANT(SDFGI_Y_SCALE_75_PERCENT);

@@ -217,6 +217,7 @@ public:
 
 	// Depth Fog
 	virtual void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end) = 0;
+	virtual void environment_set_fog_far_color(RID p_env, const Color &p_color) = 0;
 
 	virtual float environment_get_fog_depth_curve(RID p_env) const = 0;
 	virtual float environment_get_fog_depth_begin(RID p_env) const = 0;

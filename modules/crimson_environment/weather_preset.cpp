@@ -50,6 +50,11 @@ real_t sample_value(const Ref<Curve> &p_track, real_t p_phase, real_t p_fallback
 	const real_t value = p_track->sample(time);
 	return Math::is_finite(value) ? MAX(value, real_t(0.0)) : p_fallback;
 }
+
+bool is_valid_outdoor_fog(const Vector4 &p_fog) {
+	return p_fog.is_finite() && p_fog.x >= 0.0 && p_fog.w >= 0.0 && p_fog.w <= 1.0 &&
+			(p_fog.y == 0.0 ? p_fog.z >= 0.0 : (p_fog.y > p_fog.x && p_fog.z > 0.0));
+}
 } // namespace
 
 void WeatherCloudLayer::_bind_methods() {
@@ -149,6 +154,8 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_ambient_color"), &WeatherPreset::get_ambient_color);
 	ClassDB::bind_method(D_METHOD("set_fog_color", "track"), &WeatherPreset::set_fog_color);
 	ClassDB::bind_method(D_METHOD("get_fog_color"), &WeatherPreset::get_fog_color);
+	ClassDB::bind_method(D_METHOD("set_fog_far_color", "track"), &WeatherPreset::set_fog_far_color);
+	ClassDB::bind_method(D_METHOD("get_fog_far_color"), &WeatherPreset::get_fog_far_color);
 	ClassDB::bind_method(D_METHOD("set_sun_energy", "track"), &WeatherPreset::set_sun_energy);
 	ClassDB::bind_method(D_METHOD("get_sun_energy"), &WeatherPreset::get_sun_energy);
 	ClassDB::bind_method(D_METHOD("set_ambient_energy", "track"), &WeatherPreset::set_ambient_energy);
@@ -175,6 +182,10 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_fog_depth_range"), &WeatherPreset::get_fog_depth_range);
 	ClassDB::bind_method(D_METHOD("set_fog_depth_opacity", "opacity"), &WeatherPreset::set_fog_depth_opacity);
 	ClassDB::bind_method(D_METHOD("get_fog_depth_opacity"), &WeatherPreset::get_fog_depth_opacity);
+	ClassDB::bind_method(D_METHOD("set_outdoor_fog_day", "fog"), &WeatherPreset::set_outdoor_fog_day);
+	ClassDB::bind_method(D_METHOD("get_outdoor_fog_day"), &WeatherPreset::get_outdoor_fog_day);
+	ClassDB::bind_method(D_METHOD("set_outdoor_fog_night", "fog"), &WeatherPreset::set_outdoor_fog_night);
+	ClassDB::bind_method(D_METHOD("get_outdoor_fog_night"), &WeatherPreset::get_outdoor_fog_night);
 	ClassDB::bind_method(D_METHOD("set_rain_intensity", "intensity"), &WeatherPreset::set_rain_intensity);
 	ClassDB::bind_method(D_METHOD("get_rain_intensity"), &WeatherPreset::get_rain_intensity);
 	ClassDB::bind_method(D_METHOD("set_snow_intensity", "intensity"), &WeatherPreset::set_snow_intensity);
@@ -216,9 +227,14 @@ void WeatherPreset::_bind_methods() {
 
 	ADD_GROUP("Fog", "fog_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "fog_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_fog_color", "get_fog_color");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "fog_far_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_fog_far_color", "get_fog_far_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "fog_density", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_fog_density", "get_fog_density");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "fog_depth_range", PROPERTY_HINT_RANGE, "0,20000,1,or_greater,suffix:m"), "set_fog_depth_range", "get_fog_depth_range");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_depth_opacity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_fog_depth_opacity", "get_fog_depth_opacity");
+
+	ADD_GROUP("Outdoor Fog", "outdoor_fog_");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR4, "outdoor_fog_day"), "set_outdoor_fog_day", "get_outdoor_fog_day");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR4, "outdoor_fog_night"), "set_outdoor_fog_night", "get_outdoor_fog_night");
 
 	ADD_GROUP("Image Space", "image_space_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "image_space_contrast", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_image_space_contrast", "get_image_space_contrast");
@@ -243,7 +259,7 @@ void WeatherPreset::_bind_methods() {
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
 	if (sky_top.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
-			ambient_color.ptr() == p_track || fog_color.ptr() == p_track ||
+			ambient_color.ptr() == p_track || fog_color.ptr() == p_track || fog_far_color.ptr() == p_track ||
 			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track ||
 			night_key_color.ptr() == p_track || night_key_energy.ptr() == p_track ||
 			water_color_multiplier.ptr() == p_track || image_space_contrast.ptr() == p_track || image_space_exposure.ptr() == p_track) {
@@ -295,6 +311,10 @@ void WeatherPreset::set_ambient_color(const Ref<Gradient> &p_track) {
 
 void WeatherPreset::set_fog_color(const Ref<Gradient> &p_track) {
 	_set_track(fog_color, p_track);
+}
+
+void WeatherPreset::set_fog_far_color(const Ref<Gradient> &p_track) {
+	_set_track(fog_far_color, p_track);
 }
 
 void WeatherPreset::set_sun_energy(const Ref<Curve> &p_track) {
@@ -384,6 +404,18 @@ void WeatherPreset::set_fog_depth_opacity(real_t p_opacity) {
 	emit_changed();
 }
 
+void WeatherPreset::set_outdoor_fog_day(const Vector4 &p_fog) {
+	ERR_FAIL_COND_MSG(!is_valid_outdoor_fog(p_fog), "Outdoor fog needs finite values, ordered nonnegative distances, positive power, and an opacity cap between 0 and 1. Set Far to zero to leave the day profile unset.");
+	outdoor_fog_day = p_fog;
+	emit_changed();
+}
+
+void WeatherPreset::set_outdoor_fog_night(const Vector4 &p_fog) {
+	ERR_FAIL_COND_MSG(!is_valid_outdoor_fog(p_fog), "Outdoor fog needs finite values, ordered nonnegative distances, positive power, and an opacity cap between 0 and 1. Set Far to zero to leave the night profile unset.");
+	outdoor_fog_night = p_fog;
+	emit_changed();
+}
+
 void WeatherPreset::set_rain_intensity(real_t p_intensity) {
 	ERR_FAIL_COND(!Math::is_finite(p_intensity));
 	rain_intensity = CLAMP(p_intensity, 0.0, 1.0);
@@ -460,6 +492,7 @@ WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	value.sun_color = sample_color(sun_color, phase, value.sun_color.lerp(twilight_sun, twilight));
 	value.ambient_color = sample_color(ambient_color, phase, night_ambient.lerp(value.ambient_color, daylight));
 	value.fog_color = sample_color(fog_color, phase, fallback_horizon);
+	value.fog_far_color = sample_color(fog_far_color, phase, value.fog_color);
 	value.sun_energy = sample_value(sun_energy, phase, MAX(real_t(0.0), sun_height));
 	value.ambient_energy = sample_value(ambient_energy, phase, Math::lerp(real_t(0.09), value.ambient_energy, daylight));
 	value.fog_density = sample_value(fog_density, phase, Math::lerp(real_t(0.0004), value.fog_density, daylight));

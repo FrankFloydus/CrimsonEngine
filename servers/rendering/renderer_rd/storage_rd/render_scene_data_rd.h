@@ -188,6 +188,7 @@ private:
 		float pass_alpha_multiplier;
 
 		float ambient_directional_basis[4][4];
+		float outdoor_fog_color[4];
 	};
 
 	struct UBODATA {

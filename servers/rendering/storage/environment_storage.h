@@ -104,6 +104,7 @@ private:
 
 		// Depth Fog
 		float fog_depth_curve = 1.0;
+		Color fog_far_color = Color(0.518, 0.553, 0.608);
 		float fog_depth_begin = 10.0;
 		float fog_depth_end = 100.0;
 
@@ -251,6 +252,8 @@ public:
 
 	// Depth Fog
 	void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end);
+	void environment_set_fog_far_color(RID p_env, const Color &p_color);
+	Color environment_get_fog_far_color(RID p_env) const;
 	float environment_get_fog_depth_curve(RID p_env) const;
 	float environment_get_fog_depth_begin(RID p_env) const;
 	float environment_get_fog_depth_end(RID p_env) const;

@@ -752,6 +752,7 @@ enum EnvironmentSDFGIFramesToUpdateLight {
 enum EnvironmentFogMode {
 	ENV_FOG_MODE_EXPONENTIAL,
 	ENV_FOG_MODE_DEPTH,
+	ENV_FOG_MODE_OUTDOOR,
 };
 
 enum SubSurfaceScatteringQuality {

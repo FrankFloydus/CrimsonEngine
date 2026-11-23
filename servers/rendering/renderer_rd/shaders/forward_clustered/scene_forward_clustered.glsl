@@ -1067,6 +1067,16 @@ vec4 volumetric_fog_process(vec2 screen_uv, float z) {
 vec4 fog_process(vec3 vertex) {
 	vec3 fog_color = scene_data_block.data.fog_light_color;
 
+	if (scene_data_block.data.outdoor_fog_color.w > 0.5) {
+		float fog_begin = scene_data_block.data.fog_depth_begin;
+		float fog_end = scene_data_block.data.fog_depth_end;
+		float distance_ratio = clamp((length(vertex) - fog_begin) / (fog_end - fog_begin), 0.0, 1.0);
+		float fog_power = max(scene_data_block.data.fog_depth_curve, 0.001);
+		float fog_cap = clamp(scene_data_block.data.fog_density, 0.0, 1.0);
+		float opacity = min(pow(distance_ratio, fog_power), fog_cap);
+		return vec4(mix(fog_color, scene_data_block.data.outdoor_fog_color.rgb, opacity), opacity);
+	}
+
 	if (scene_data_block.data.fog_aerial_perspective > 0.0) {
 		vec3 sky_fog_color = vec3(0.0);
 		vec3 cube_view = scene_data_block.data.radiance_inverse_xform * vertex;

@@ -88,4 +88,5 @@ struct SceneData {
 	float pass_alpha_multiplier;
 
 	vec4 ambient_directional_basis[4];
+	vec4 outdoor_fog_color;
 };

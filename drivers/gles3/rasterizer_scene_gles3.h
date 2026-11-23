@@ -455,6 +455,8 @@ private:
 			float fog_light_color[3];
 			float fog_depth_end;
 
+			float outdoor_fog_color[4] = {};
+
 			float shadow_bias;
 			float luminance_multiplier;
 			uint32_t camera_visible_layers;

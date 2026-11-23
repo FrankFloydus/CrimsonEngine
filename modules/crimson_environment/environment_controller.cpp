@@ -100,6 +100,7 @@ WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, 
 	a.sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
 	a.ambient_color = blend_radiance(a.ambient_color, b.ambient_color, weight);
 	a.fog_color = blend_radiance(a.fog_color, b.fog_color, weight);
+	a.fog_far_color = blend_radiance(a.fog_far_color, b.fog_far_color, weight);
 	a.night_key_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
 	a.water_color_multiplier = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
 	a.sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
@@ -136,6 +137,26 @@ Vector2 resolve_fog_range(const Vector2 &p_range, real_t p_density) {
 		return p_range;
 	}
 	return Vector2(0.0, 1.65 / MAX(p_density, real_t(0.000001)));
+}
+
+Vector4 sample_outdoor_fog(const Ref<WeatherPreset> &p_preset, real_t p_daylight) {
+	const Vector4 day = p_preset->get_outdoor_fog_day();
+	const Vector4 night = p_preset->get_outdoor_fog_night();
+	if (day.y == 0.0) {
+		return night;
+	}
+	if (night.y == 0.0) {
+		return day;
+	}
+	return night.lerp(day, p_daylight);
+}
+
+Vector4 approximate_legacy_fog(const Ref<WeatherPreset> &p_preset, real_t p_density) {
+	const Vector2 range = p_preset->get_fog_depth_range();
+	if (range.y > 0.0) {
+		return Vector4(range.x, range.y, 1.0, p_preset->get_fog_depth_opacity());
+	}
+	return Vector4(0.0, resolve_fog_range(range, p_density).y, 1.0, p_density > 0.0 ? 0.82 : 0.0);
 }
 
 real_t weather_fade_in(real_t p_progress, real_t p_start) {
@@ -499,7 +520,8 @@ void EnvironmentController::_apply_state() {
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
 	const real_t continuous_phase = current_hour / 24.0;
-	const TimePhaseBlend phase = use_climate_phase_timing ? get_time_phase_blend(current_hour, climate_phase_hours) : TimePhaseBlend{ continuous_phase, continuous_phase, 0.0 };
+	const TimePhaseBlend climate_phase = get_time_phase_blend(current_hour, climate_phase_hours);
+	const TimePhaseBlend phase = use_climate_phase_timing ? climate_phase : TimePhaseBlend{ continuous_phase, continuous_phase, 0.0 };
 	const WeatherPreset::Sample a = sample_weather_tracks(from, phase);
 	const WeatherPreset::Sample b = from == to ? a : sample_weather_tracks(to, phase);
 	const real_t weight = transition_progress;
@@ -508,26 +530,46 @@ void EnvironmentController::_apply_state() {
 	const Vector3 sun_direction = _orbit_direction(solar_angle);
 	const real_t solar_daylight = Math::smoothstep(real_t(-0.08), real_t(0.23), sun_direction.y);
 	// Palette times and the direction of the sun are independent.
-	const real_t daylight = use_climate_phase_timing ?
-			1.0f - 2.0f * Math::lerp(Math::abs(phase.from - 0.5f), Math::abs(phase.to - 0.5f), phase.weight) :
-			solar_daylight;
+	const real_t climate_daylight = 1.0f - 2.0f * Math::lerp(Math::abs(climate_phase.from - 0.5f), Math::abs(climate_phase.to - 0.5f), climate_phase.weight);
+	const real_t daylight = use_climate_phase_timing ? climate_daylight : solar_daylight;
 	const real_t night = 1.0 - daylight;
 	const float sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
 	const Vector2 fog_range_a = from->get_fog_depth_range();
 	const Vector2 fog_range_b = to->get_fog_depth_range();
 	const bool depth_fog = (fog_range_a.y > 0.0 && weight < 1.0) || (fog_range_b.y > 0.0 && weight > 0.0);
+	const Vector4 outdoor_a = sample_outdoor_fog(from, climate_daylight);
+	const Vector4 outdoor_b = from == to ? outdoor_a : sample_outdoor_fog(to, climate_daylight);
+	const bool outdoor_fog = (outdoor_a.y > 0.0 && weight < 1.0) || (outdoor_b.y > 0.0 && weight > 0.0);
+	const Environment::FogMode fog_mode = outdoor_fog ? Environment::FOG_MODE_OUTDOOR : (depth_fog ? Environment::FOG_MODE_DEPTH : Environment::FOG_MODE_EXPONENTIAL);
+	if (render_environment->get_fog_mode() != fog_mode) {
+		render_environment->set_fog_mode(fog_mode);
+	}
 	float fog_density = Math::lerp(a.fog_density, b.fog_density, weight);
-	if (depth_fog) {
+	if (outdoor_fog) {
+		// Use the native curve for both profiles during a mixed-mode transition.
+		Vector4 fog;
+		if (weight <= 0.0) {
+			fog = outdoor_a;
+		} else if (weight >= 1.0) {
+			fog = outdoor_b;
+		} else {
+			const Vector4 fog_a = outdoor_a.y > 0.0 ? outdoor_a : approximate_legacy_fog(from, a.fog_density);
+			const Vector4 fog_b = outdoor_b.y > 0.0 ? outdoor_b : approximate_legacy_fog(to, b.fog_density);
+			fog = fog_a.lerp(fog_b, weight);
+		}
+		render_environment->set_fog_depth_end(fog.y);
+		render_environment->set_fog_depth_begin(fog.x);
+		render_environment->set_fog_depth_curve(fog.z);
+		render_environment->set_fog_far_color(blend_radiance(a.fog_far_color, b.fog_far_color, weight));
+		fog_density = fog.w;
+	} else if (depth_fog) {
 		const Vector2 range = resolve_fog_range(fog_range_a, a.fog_density).lerp(resolve_fog_range(fog_range_b, b.fog_density), weight);
 		const float opacity_a = fog_range_a.y > 0.0 ? from->get_fog_depth_opacity() : (a.fog_density > 0.0 ? 0.82f : 0.0f);
 		const float opacity_b = fog_range_b.y > 0.0 ? to->get_fog_depth_opacity() : (b.fog_density > 0.0 ? 0.82f : 0.0f);
-		render_environment->set_fog_mode(Environment::FOG_MODE_DEPTH);
 		render_environment->set_fog_depth_begin(range.x);
 		render_environment->set_fog_depth_end(range.y);
 		render_environment->set_fog_depth_curve(1.0);
 		fog_density = Math::lerp(opacity_a, opacity_b, weight);
-	} else {
-		render_environment->set_fog_mode(Environment::FOG_MODE_EXPONENTIAL);
 	}
 	render_environment->set_ambient_light_color(blend_radiance(a.ambient_color, b.ambient_color, weight));
 	render_environment->set_ambient_light_energy(Math::lerp(a.ambient_energy, b.ambient_energy, weight) * Math::lerp(1.25f, 1.0f, daylight));

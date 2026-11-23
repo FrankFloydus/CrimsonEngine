@@ -328,6 +328,14 @@ void RendererSceneRender::environment_set_fog_depth(RID p_env, float p_curve, fl
 	environment_storage.environment_set_fog_depth(p_env, p_curve, p_begin, p_end);
 }
 
+void RendererSceneRender::environment_set_fog_far_color(RID p_env, const Color &p_color) {
+	environment_storage.environment_set_fog_far_color(p_env, p_color);
+}
+
+Color RendererSceneRender::environment_get_fog_far_color(RID p_env) const {
+	return environment_storage.environment_get_fog_far_color(p_env);
+}
+
 float RendererSceneRender::environment_get_fog_depth_curve(RID p_env) const {
 	return environment_storage.environment_get_fog_depth_curve(p_env);
 }

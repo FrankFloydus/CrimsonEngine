@@ -715,13 +715,14 @@ void RasterizerSceneGLES3::_setup_sky(const RenderDataGLES3 *p_render_data, cons
 	GLES3::SkyShaderData *shader_data = material_data->shader_data;
 	ERR_FAIL_NULL(shader_data);
 
+	const bool sky_fog_enabled = environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_mode(p_render_data->environment) != RSE::ENV_FOG_MODE_OUTDOOR;
+	const bool sun_scatter_enabled = sky_fog_enabled && environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
+
 	Sky *sky = sky_owner.get_or_null(environment_get_sky(p_render_data->environment));
 	if (sky) {
 		RSE::SkyMode sky_mode = sky->mode;
 
 		if (sky_mode == RSE::SKY_MODE_AUTOMATIC) {
-			bool sun_scatter_enabled = environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
-
 			if (shader_data->uses_time || shader_data->uses_position) {
 				sky_mode = RSE::SKY_MODE_REALTIME;
 			} else if (shader_data->uses_light || sun_scatter_enabled || shader_data->ubo_size > 0) {
@@ -756,8 +757,8 @@ void RasterizerSceneGLES3::_setup_sky(const RenderDataGLES3 *p_render_data, cons
 			RenderingServerDefault::redraw_request();
 		}
 
-		if (environment_get_fog_enabled(p_render_data->environment) != sky->prev_fog_enabled) {
-			sky->prev_fog_enabled = environment_get_fog_enabled(p_render_data->environment);
+		if (sky_fog_enabled != sky->prev_fog_enabled) {
+			sky->prev_fog_enabled = sky_fog_enabled;
 			sky->reflection_dirty = true;
 			RenderingServerDefault::redraw_request();
 		}
@@ -796,7 +797,6 @@ void RasterizerSceneGLES3::_setup_sky(const RenderDataGLES3 *p_render_data, cons
 		}
 	}
 
-	bool sun_scatter_enabled = environment_get_fog_enabled(p_render_data->environment) && environment_get_fog_sun_scatter(p_render_data->environment) > 0.001;
 	glBindBufferBase(GL_UNIFORM_BUFFER, SKY_DIRECTIONAL_LIGHT_UNIFORM_LOCATION, sky_globals.directional_light_buffer);
 
 	glActiveTexture(GL_TEXTURE0 + GLES3::Config::get_singleton()->max_texture_image_units - 4);
@@ -957,7 +957,8 @@ void RasterizerSceneGLES3::_draw_sky(RID p_env, const Projection &p_projection, 
 	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::LUMINANCE_MULTIPLIER, p_luminance_multiplier, shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
 
 	Color fog_color = environment_get_fog_light_color(p_env).srgb_to_linear() * environment_get_fog_light_energy(p_env);
-	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_ENABLED, environment_get_fog_enabled(p_env), shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
+	const bool sky_fog_enabled = environment_get_fog_enabled(p_env) && environment_get_fog_mode(p_env) != RSE::ENV_FOG_MODE_OUTDOOR;
+	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_ENABLED, sky_fog_enabled, shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
 	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_AERIAL_PERSPECTIVE, environment_get_fog_aerial_perspective(p_env), shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
 	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_LIGHT_COLOR, fog_color, shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
 	material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_SUN_SCATTER, environment_get_fog_sun_scatter(p_env), shader_data->version, SkyShaderGLES3::MODE_BACKGROUND, spec_constants);
@@ -1035,7 +1036,8 @@ void RasterizerSceneGLES3::_update_sky_radiance(RID p_env, const Projection &p_p
 		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::LUMINANCE_MULTIPLIER, 1.0, shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
 
 		Color fog_color = environment_get_fog_light_color(p_env).srgb_to_linear() * environment_get_fog_light_energy(p_env);
-		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_ENABLED, environment_get_fog_enabled(p_env), shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
+		const bool sky_fog_enabled = environment_get_fog_enabled(p_env) && environment_get_fog_mode(p_env) != RSE::ENV_FOG_MODE_OUTDOOR;
+		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_ENABLED, sky_fog_enabled, shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
 		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_AERIAL_PERSPECTIVE, environment_get_fog_aerial_perspective(p_env), shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
 		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_LIGHT_COLOR, fog_color, shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
 		material_storage->shaders.sky_shader.version_set_uniform(SkyShaderGLES3::FOG_SUN_SCATTER, environment_get_fog_sun_scatter(p_env), shader_data->version, SkyShaderGLES3::MODE_CUBEMAP);
@@ -1621,6 +1623,7 @@ void RasterizerSceneGLES3::_setup_environment(const RenderDataGLES3 *p_render_da
 
 	//time global variables
 	scene_state.data.time = time;
+	scene_state.data.outdoor_fog_color[3] = 0.0f;
 
 	if (get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_UNSHADED) {
 		scene_state.data.use_ambient_light = true;
@@ -1698,6 +1701,14 @@ void RasterizerSceneGLES3::_setup_environment(const RenderDataGLES3 *p_render_da
 		scene_state.data.fog_light_color[0] = fog_color.r * fog_energy;
 		scene_state.data.fog_light_color[1] = fog_color.g * fog_energy;
 		scene_state.data.fog_light_color[2] = fog_color.b * fog_energy;
+
+		if (scene_state.data.fog_mode == RSE::ENV_FOG_MODE_OUTDOOR) {
+			const Color far_color = environment_get_fog_far_color(p_render_data->environment).srgb_to_linear();
+			scene_state.data.outdoor_fog_color[0] = far_color.r * fog_energy;
+			scene_state.data.outdoor_fog_color[1] = far_color.g * fog_energy;
+			scene_state.data.outdoor_fog_color[2] = far_color.b * fog_energy;
+			scene_state.data.outdoor_fog_color[3] = 1.0f;
+		}
 
 		scene_state.data.fog_sun_scatter = environment_get_fog_sun_scatter(p_render_data->environment);
 
@@ -2644,7 +2655,7 @@ void RasterizerSceneGLES3::render_scene(const Ref<RenderSceneBuffers> &p_render_
 					clear_color = environment_get_bg_color(render_data.environment);
 				}
 
-				if (!render_data.transparent_bg && environment_get_fog_enabled(render_data.environment)) {
+				if (!render_data.transparent_bg && environment_get_fog_enabled(render_data.environment) && environment_get_fog_mode(render_data.environment) != RSE::ENV_FOG_MODE_OUTDOOR) {
 					draw_sky_fog_only = true;
 					GLES3::MaterialStorage::get_singleton()->material_set_param(sky_globals.fog_material, "clear_color", Variant(clear_color));
 				}

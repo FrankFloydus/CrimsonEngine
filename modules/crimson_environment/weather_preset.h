@@ -31,6 +31,7 @@
 #pragma once
 
 #include "core/io/resource.h"
+#include "core/math/vector4.h"
 #include "core/variant/typed_array.h"
 #include "scene/resources/curve.h"
 #include "scene/resources/gradient.h"
@@ -77,6 +78,7 @@ class WeatherPreset : public Resource {
 	Ref<Gradient> sun_color;
 	Ref<Gradient> ambient_color;
 	Ref<Gradient> fog_color;
+	Ref<Gradient> fog_far_color;
 	Ref<Curve> sun_energy;
 	Ref<Curve> ambient_energy;
 	Ref<Curve> fog_density;
@@ -90,6 +92,8 @@ class WeatherPreset : public Resource {
 	real_t stars_visibility = 1.0;
 	Vector2 fog_depth_range;
 	real_t fog_depth_opacity = 0.95;
+	Vector4 outdoor_fog_day = Vector4(0.0, 0.0, 1.0, 1.0);
+	Vector4 outdoor_fog_night = Vector4(0.0, 0.0, 1.0, 1.0);
 	real_t rain_intensity = 0.0;
 	real_t snow_intensity = 0.0;
 	real_t thunder_intensity = 0.0;
@@ -115,6 +119,7 @@ public:
 		Color sun_color = Color(1.0, 0.95, 0.86);
 		Color ambient_color = Color(0.75, 0.81, 0.90);
 		Color fog_color = Color(0.60, 0.74, 0.87);
+		Color fog_far_color = fog_color;
 		real_t sun_energy = 0.0;
 		real_t ambient_energy = 0.35;
 		real_t fog_density = 0.00025;
@@ -136,6 +141,8 @@ public:
 	Ref<Gradient> get_ambient_color() const { return ambient_color; }
 	void set_fog_color(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_fog_color() const { return fog_color; }
+	void set_fog_far_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_fog_far_color() const { return fog_far_color; }
 
 	void set_sun_energy(const Ref<Curve> &p_track);
 	Ref<Curve> get_sun_energy() const { return sun_energy; }
@@ -163,6 +170,11 @@ public:
 	Vector2 get_fog_depth_range() const { return fog_depth_range; }
 	void set_fog_depth_opacity(real_t p_opacity);
 	real_t get_fog_depth_opacity() const { return fog_depth_opacity; }
+	// Components are near distance, far distance, power, and opacity cap. The zero vector disables this phase.
+	void set_outdoor_fog_day(const Vector4 &p_fog);
+	Vector4 get_outdoor_fog_day() const { return outdoor_fog_day; }
+	void set_outdoor_fog_night(const Vector4 &p_fog);
+	Vector4 get_outdoor_fog_night() const { return outdoor_fog_night; }
 	void set_rain_intensity(real_t p_intensity);
 	real_t get_rain_intensity() const { return rain_intensity; }
 	void set_snow_intensity(real_t p_intensity);

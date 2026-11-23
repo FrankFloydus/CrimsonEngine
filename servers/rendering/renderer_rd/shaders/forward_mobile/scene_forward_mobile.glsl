@@ -1024,6 +1024,13 @@ layout(location = 0) out vec4 frag_color;
 hvec4 fog_process(vec3 vertex) {
 	vec3 fog_color = scene_data_block.data.fog_light_color;
 
+	if (scene_data_block.data.outdoor_fog_color.w > 0.5) {
+		float range = max(scene_data_block.data.fog_depth_end - scene_data_block.data.fog_depth_begin, 0.001);
+		float t = clamp((length(vertex) - scene_data_block.data.fog_depth_begin) / range, 0.0, 1.0);
+		float alpha = min(pow(t, max(scene_data_block.data.fog_depth_curve, 0.001)), clamp(scene_data_block.data.fog_density, 0.0, 1.0));
+		return hvec4(mix(fog_color, scene_data_block.data.outdoor_fog_color.rgb, alpha), alpha);
+	}
+
 	if (sc_use_fog_aerial_perspective()) {
 		vec3 sky_fog_color = vec3(0.0);
 		vec3 cube_view = scene_data_block.data.radiance_inverse_xform * vertex;
