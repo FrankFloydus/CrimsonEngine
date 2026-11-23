@@ -36,7 +36,10 @@
 #include "core/config/engine.h"
 #include "core/math/geometry_3d.h"
 #include "core/object/callable_mp.h"
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "scene/3d/mesh_instance_3d.h"
+#include "scene/main/scene_tree.h"
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
 
@@ -44,6 +47,7 @@ namespace {
 constexpr int OVERVIEW_PATCH_CELLS = 8;
 constexpr int OVERVIEW_SEGMENTS_PER_CELL = 8;
 constexpr int MAX_BRUSH_PREVIEWS = 24;
+constexpr int EDITOR_VIEW_DETAIL_RADIUS = 2;
 } // namespace
 #endif
 
@@ -54,7 +58,11 @@ void CrimsonTerrain::set_show_terrain_overview(bool p_enabled) {
 	show_terrain_overview = p_enabled;
 
 #ifdef TOOLS_ENABLED
-	if (!Engine::get_singleton()->is_editor_hint() || !is_inside_tree() || !_has_height_data()) {
+	if (!Engine::get_singleton()->is_editor_hint() || !is_inside_tree()) {
+		return;
+	}
+	set_process_internal(show_terrain_overview);
+	if (!_has_height_data()) {
 		return;
 	}
 	for (const KeyValue<Vector2i, MeshInstance3D *> &entry : preview_cells) {
@@ -63,12 +71,75 @@ void CrimsonTerrain::set_show_terrain_overview(bool p_enabled) {
 	if (show_terrain_overview) {
 		_queue_overview_update(Rect2i(Vector2i(), cell_count));
 	} else {
+		_set_editor_view_detail_region(Rect2i());
 		_clear_overview();
 	}
 #endif
 }
 
 #ifdef TOOLS_ENABLED
+void CrimsonTerrain::_update_editor_view_detail() {
+	if (!_has_height_data() || !is_visible_in_tree()) {
+		return;
+	}
+	const Node *edited_root = get_tree()->get_edited_scene_root();
+	if (!edited_root || (edited_root != this && !edited_root->is_ancestor_of(this))) {
+		return;
+	}
+
+	Node3DEditor *editor = Node3DEditor::get_singleton();
+	if (!editor || !editor->is_visible_in_tree()) {
+		return;
+	}
+	// The editor restores the orbit focus with the scene's viewport state.
+	const View3DController::Cursor &cursor = editor->get_last_used_viewport()->get_controller()->cursor;
+	const Vector3 focus = to_local(Vector3(cursor.pos_x, cursor.pos_y, cursor.pos_z));
+	if (!focus.is_finite()) {
+		return;
+	}
+	constexpr Vector2i radius(EDITOR_VIEW_DETAIL_RADIUS, EDITOR_VIEW_DETAIL_RADIUS);
+	const Vector2i focus_cell = Vector2i((Vector2(focus.x, focus.z) / cell_size).floor());
+	const Rect2i detail(focus_cell - radius, radius * 2 + Vector2i(1, 1));
+	_set_editor_view_detail_region(detail.intersection(Rect2i(Vector2i(), cell_count)));
+}
+
+void CrimsonTerrain::_set_editor_view_detail_region(const Rect2i &p_region) {
+	if (editor_view_detail_region == p_region) {
+		return;
+	}
+	editor_view_detail_region = p_region;
+	Vector<Vector2i> obsolete;
+	for (const Vector2i &cell : editor_view_preview_cells) {
+		if (!p_region.has_point(cell)) {
+			obsolete.push_back(cell);
+		}
+	}
+	for (const Vector2i &cell : obsolete) {
+		_remove_cell_preview(cell);
+		_queue_overview_update(Rect2i(cell, Vector2i(1, 1)));
+	}
+
+	bool changed = !obsolete.is_empty();
+	const Vector2i end = p_region.get_end();
+	for (int z = p_region.position.y; z < end.y; ++z) {
+		for (int x = p_region.position.x; x < end.x; ++x) {
+			const Vector2i cell(x, z);
+			if (preview_cells.has(cell) || hidden_overview_cells.has(cell)) {
+				continue;
+			}
+			_refresh_preview_cell(cell);
+			editor_view_preview_cells.insert(cell);
+			_queue_overview_update(Rect2i(cell, Vector2i(1, 1)));
+			changed = true;
+		}
+	}
+	if (changed) {
+		if (StreamingWorld *world = Object::cast_to<StreamingWorld>(get_parent())) {
+			world->emit_signal(SNAME("world_cells_changed"));
+		}
+	}
+}
+
 bool CrimsonTerrain::_raycast_overview(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_max_distance, Vector3 &r_hit) const {
 	if (!show_terrain_overview || !terrain_overview || !terrain_overview->is_visible_in_tree()) {
 		return false;
@@ -179,8 +250,13 @@ bool CrimsonTerrain::ensure_editor_brush_detail(const Vector3 &p_global_hit, rea
 			}
 			if (brush_preview_cells.size() == MAX_BRUSH_PREVIEWS) {
 				const Vector2i oldest = brush_preview_cells[0];
-				_remove_cell_preview(oldest);
-				_queue_overview_update(Rect2i(oldest, Vector2i(1, 1)));
+				if (editor_view_detail_region.has_point(oldest)) {
+					brush_preview_cells.remove_at(0);
+					editor_view_preview_cells.insert(oldest);
+				} else {
+					_remove_cell_preview(oldest);
+					_queue_overview_update(Rect2i(oldest, Vector2i(1, 1)));
+				}
 			}
 			_refresh_preview_cell(cell);
 			brush_preview_cells.push_back(cell);

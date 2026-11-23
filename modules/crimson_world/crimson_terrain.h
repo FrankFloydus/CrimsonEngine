@@ -86,8 +86,12 @@ class CrimsonTerrain : public Node3D {
 	HashSet<Vector2i> dirty_overview_patches;
 	HashSet<Vector2i> hidden_overview_cells;
 	Vector<Vector2i> brush_preview_cells;
+	HashSet<Vector2i> editor_view_preview_cells;
+	Rect2i editor_view_detail_region;
 	bool overview_update_queued = false;
 
+	void _update_editor_view_detail();
+	void _set_editor_view_detail_region(const Rect2i &p_region);
 	void _queue_overview_update(const Rect2i &p_cells);
 	void _update_overview();
 	void _clear_overview();

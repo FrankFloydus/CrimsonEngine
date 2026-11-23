@@ -107,7 +107,12 @@ void CrimsonTerrain::_notification(int p_what) {
 	}
 
 #ifdef TOOLS_ENABLED
+	if (p_what == NOTIFICATION_INTERNAL_PROCESS) {
+		_update_editor_view_detail();
+		return;
+	}
 	if (p_what == NOTIFICATION_ENTER_TREE || p_what == NOTIFICATION_EXIT_TREE) {
+		set_process_internal(p_what == NOTIFICATION_ENTER_TREE && show_terrain_overview);
 		if (EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton()) {
 			const Callable changed = callable_mp(this, &CrimsonTerrain::_on_ground_material_history_changed);
 			if (p_what == NOTIFICATION_ENTER_TREE) {
@@ -194,7 +199,7 @@ bool CrimsonTerrain::create_flat(Vector2i p_cell_count, int p_cell_size) {
 	cell_size = p_cell_size;
 	heights = initial_heights;
 	const bool use_overview = cell_count.x * cell_count.y > MAX_CELL_PREVIEWS;
-	show_terrain_overview = show_terrain_overview || use_overview;
+	set_show_terrain_overview(show_terrain_overview || use_overview);
 	_refresh_water_surface();
 	_update_changed_samples(Vector2i(), Vector2i(width - 1, depth - 1));
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && !use_overview) {
@@ -664,6 +669,7 @@ void CrimsonTerrain::_refresh_preview_cell(Vector2i p_cell) {
 void CrimsonTerrain::_remove_cell_preview(Vector2i p_cell) {
 #ifdef TOOLS_ENABLED
 	brush_preview_cells.erase(p_cell);
+	editor_view_preview_cells.erase(p_cell);
 #endif
 	if (MeshInstance3D *const *found = preview_cells.getptr(p_cell)) {
 		MeshInstance3D *cell = *found;
@@ -686,9 +692,10 @@ void CrimsonTerrain::set_cell_preview_visible(Vector2i p_cell, bool p_visible) {
 	}
 	int manual_preview_count = preview_cells.size();
 #ifdef TOOLS_ENABLED
-	manual_preview_count -= brush_preview_cells.size();
+	manual_preview_count -= brush_preview_cells.size() + editor_view_preview_cells.size();
 	if (manual_preview_count < MAX_CELL_PREVIEWS) {
 		brush_preview_cells.erase(p_cell);
+		editor_view_preview_cells.erase(p_cell);
 	}
 #endif
 	if (Engine::get_singleton()->is_editor_hint() && is_inside_tree() && _is_valid_cell(p_cell) && _has_height_data() &&
