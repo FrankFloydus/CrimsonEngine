@@ -40,13 +40,32 @@
 class WeatherCloudLayer : public Resource {
 	GDCLASS(WeatherCloudLayer, Resource);
 
+public:
+	enum Pattern {
+		PATTERN_LEGACY,
+		PATTERN_HIGH_VEIL,
+		PATTERN_BROKEN,
+		PATTERN_DENSE,
+		PATTERN_HORIZON,
+		PATTERN_GRAIN,
+	};
+
+private:
 	Ref<Texture2D> texture;
+	uint64_t texture_revision = 0;
 	Ref<Gradient> tint;
 	Ref<Curve> opacity_over_day;
 	Vector2 wind = Vector2(0.004, 0.0015);
+	Vector2 projection_scale;
+	Vector2 horizon_band;
 	real_t coverage = 0.45;
 	real_t opacity = 0.7;
 	real_t scale = 1.0;
+	real_t rotation_degrees = 0.0;
+	Pattern pattern = PATTERN_LEGACY;
+	bool use_texture_rgba = false;
+
+	void _on_texture_changed();
 
 protected:
 	static void _bind_methods();
@@ -54,6 +73,7 @@ protected:
 public:
 	void set_texture(const Ref<Texture2D> &p_texture);
 	Ref<Texture2D> get_texture() const { return texture; }
+	uint64_t get_texture_revision() const { return texture_revision; }
 	void set_tint(const Ref<Gradient> &p_tint);
 	Ref<Gradient> get_tint() const { return tint; }
 	void set_opacity_over_day(const Ref<Curve> &p_track);
@@ -66,9 +86,21 @@ public:
 	real_t get_opacity() const { return opacity; }
 	void set_scale(real_t p_scale);
 	real_t get_scale() const { return scale; }
+	void set_projection_scale(const Vector2 &p_scale);
+	Vector2 get_projection_scale() const { return projection_scale; }
+	void set_rotation_degrees(real_t p_degrees);
+	real_t get_rotation_degrees() const { return rotation_degrees; }
+	void set_use_texture_rgba(bool p_enabled);
+	bool get_use_texture_rgba() const { return use_texture_rgba; }
+	void set_pattern(Pattern p_pattern);
+	Pattern get_pattern() const { return pattern; }
+	void set_horizon_band(const Vector2 &p_band);
+	Vector2 get_horizon_band() const { return horizon_band; }
 	Color sample_tint(real_t p_day_phase) const;
 	real_t sample_opacity(real_t p_day_phase) const;
 };
+
+VARIANT_ENUM_CAST(WeatherCloudLayer::Pattern);
 
 class WeatherPreset : public Resource {
 	GDCLASS(WeatherPreset, Resource);

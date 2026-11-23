@@ -40,7 +40,11 @@ namespace {
 
 const char *const SKY_SHADER = R"SKY(
 shader_type sky;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 render_mode use_half_res_pass, disable_fog;
+#else
+render_mode disable_fog;
+#endif
 
 uniform vec4 sky_top : source_color = vec4(0.26, 0.52, 0.85, 1.0);
 uniform vec4 sky_horizon : source_color = vec4(0.60, 0.74, 0.87, 1.0);
@@ -68,72 +72,111 @@ uniform sampler2D lunar_surface : filter_linear_mipmap, repeat_disable;
 uniform sampler2D second_lunar_surface : filter_linear_mipmap, repeat_disable;
 
 uniform float cloud_transition = 0.0;
-uniform sampler2D default_cloud_density : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D low_cloud_from_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D low_cloud_to_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D high_cloud_from_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D high_cloud_to_texture : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform bvec2 low_cloud_textures = bvec2(false);
-uniform bvec2 high_cloud_textures = bvec2(false);
-// Current and next coverage, opacity and projection scale.
-uniform vec4 low_cloud_parameters = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 high_cloud_parameters = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 low_cloud_offsets = vec4(0.0);
-uniform vec4 high_cloud_offsets = vec4(0.0);
-uniform vec4 low_cloud_tint : source_color = vec4(1.0);
-uniform vec4 high_cloud_tint : source_color = vec4(1.0);
+uniform int cloud_layer_count = 0;
+uniform sampler2DArray cloud_texture_array : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 cloud_slices[32];
+uniform vec4 cloud_parameters[32];
+uniform vec2 cloud_offsets[32];
+uniform vec4 cloud_tints[32];
+uniform vec4 cloud_from_projections[32];
+uniform vec4 cloud_to_projections[32];
+uniform vec4 cloud_bands[32];
+
+vec3 cloud_to_linear(vec3 color) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return mix(pow((max(color, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), color / 12.92, lessThanEqual(color, vec3(0.04045)));
+#else
+	return color;
+#endif
+}
+
+vec3 cloud_from_linear(vec3 color) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return mix(1.055 * pow(max(color, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThanEqual(color, vec3(0.0031308)));
+#else
+	return color;
+#endif
+}
 
 float cloud_alpha(float density, float coverage) {
 	float edge = mix(0.90, 0.22, coverage);
 	return smoothstep(edge - 0.07, edge + 0.10, density) * smoothstep(0.0, 0.10, coverage);
 }
 
-float cloud_density(sampler2D cloud_texture, bool custom_texture, vec2 position) {
-	if (custom_texture) {
-		vec4 sample_color = texture(cloud_texture, position);
-		return sample_color.r * sample_color.a;
+float cloud_band(float elevation, vec2 band) {
+	if (band == vec2(0.0)) {
+		return 1.0;
 	}
-	return texture(default_cloud_density, position).r;
+	float edge = min(0.08, (band.y - band.x) * 0.25);
+	float lower = band.x > 0.0 ? smoothstep(band.x, band.x + edge, elevation) : 1.0;
+	float upper = band.y < 1.0 ? 1.0 - smoothstep(band.y - edge, band.y, elevation) : 1.0;
+	return lower * upper;
 }
 
-vec4 draw_cloud_layer(vec3 ray, vec2 chart, sampler2D from_texture, sampler2D to_texture, bvec2 custom_textures, vec4 parameters, vec4 offsets, vec3 tint) {
-	if (max(parameters.x, parameters.y) < 0.0001 || parameters.z <= 0.0 || ray.y <= 0.0) {
-		return vec4(0.0);
+vec4 sample_cloud(vec2 chart, vec4 projection, vec2 scroll, float slice, bool rgba, float coverage, vec3 diffuse_light, vec3 scattered_light) {
+	mat2 rotation = mat2(vec2(projection.z, projection.w), vec2(-projection.w, projection.z));
+	vec4 texel = texture(cloud_texture_array, vec3((rotation * chart) * projection.xy + scroll, slice));
+	if (rgba) {
+		return texel;
 	}
-	vec2 scaled_chart = chart * parameters.w;
-	float density;
-	float alpha;
-	if (cloud_transition <= 0.0) {
-		density = cloud_density(from_texture, custom_textures.x, scaled_chart + offsets.xy);
-		alpha = cloud_alpha(density, parameters.x);
-	} else if (cloud_transition >= 1.0) {
-		density = cloud_density(to_texture, custom_textures.y, scaled_chart + offsets.zw);
-		alpha = cloud_alpha(density, parameters.y);
-	} else {
-		float from_density = cloud_density(from_texture, custom_textures.x, scaled_chart + offsets.xy);
-		float to_density = cloud_density(to_texture, custom_textures.y, scaled_chart + offsets.zw);
-		density = mix(from_density, to_density, cloud_transition);
-		alpha = mix(cloud_alpha(from_density, parameters.x), cloud_alpha(to_density, parameters.y), cloud_transition);
-	}
-	float daylight = smoothstep(-0.16, 0.26, sun_direction.y);
-	float twilight = 1.0 - smoothstep(0.05, 0.35, abs(sun_direction.y + 0.04));
-	float forward_scatter = pow(max(dot(ray, sun_direction), 0.0), 11.0);
-	vec3 night_light = sky_top.rgb * 1.16 + sky_horizon.rgb * 0.33;
-	vec3 diffuse_light = mix(night_light, mix(sky_horizon.rgb, vec3(0.84, 0.86, 0.89), 0.62), daylight);
-	vec3 scattered_light = sun_color.rgb * forward_scatter * (daylight * 0.16 + twilight * 0.38);
-	// Dense centers stay shaded while thinner wisps catch forward scattering.
-	vec3 cloud_light = tint * (diffuse_light * (1.08 - 0.56 * density) + scattered_light * (1.3 - density));
-	alpha *= smoothstep(0.0, 0.11, ray.y) * parameters.z;
-	return vec4(cloud_light * alpha, alpha);
+	float density = texel.r * texel.a;
+	vec3 color = diffuse_light * (1.08 - 0.56 * density) + scattered_light * (1.3 - density);
+	return vec4(color, cloud_alpha(density, coverage));
 }
 
 vec4 render_clouds(vec3 ray) {
-	vec2 common_chart = ray.xz / (max(ray.y, 0.0) + 0.22);
-	vec2 low_chart = common_chart * 0.34;
-	vec2 high_chart = mat2(vec2(0.83, 0.56), vec2(-0.56, 0.83)) * common_chart * vec2(0.19, 0.29);
-	vec4 lower = draw_cloud_layer(ray, low_chart, low_cloud_from_texture, low_cloud_to_texture, low_cloud_textures, low_cloud_parameters, low_cloud_offsets, low_cloud_tint.rgb);
-	vec4 upper = draw_cloud_layer(ray, high_chart, high_cloud_from_texture, high_cloud_to_texture, high_cloud_textures, high_cloud_parameters, high_cloud_offsets, high_cloud_tint.rgb);
-	return lower + upper * (1.0 - lower.a);
+	if (ray.y <= 0.0) {
+		return vec4(0.0);
+	}
+	vec2 chart = ray.xz / (ray.y + 0.22);
+	float horizon = smoothstep(0.0, 0.11, ray.y);
+	float daylight = smoothstep(-0.16, 0.26, sun_direction.y);
+	float twilight = 1.0 - smoothstep(0.05, 0.35, abs(sun_direction.y + 0.04));
+	float forward_scatter = pow(max(dot(ray, sun_direction), 0.0), 11.0);
+	vec3 horizon_color = cloud_to_linear(sky_horizon.rgb);
+	vec3 night_light = cloud_to_linear(sky_top.rgb) * 1.16 + horizon_color * 0.33;
+	vec3 diffuse_light = mix(night_light, mix(horizon_color, vec3(0.84, 0.86, 0.89), 0.62), daylight);
+	vec3 scattered_light = cloud_to_linear(sun_color.rgb) * forward_scatter * (daylight * 0.16 + twilight * 0.38);
+	vec4 clouds = vec4(0.0);
+	for (int slot = 0; slot < cloud_layer_count; slot++) {
+		vec4 layers = cloud_slices[slot];
+		vec4 parameters = cloud_parameters[slot];
+		if (parameters.z <= 0.0 || max(layers.x, layers.y) < 0.0) {
+			continue;
+		}
+		// Layer scroll is in texture UV space, independent of projection scale.
+		vec2 scroll = cloud_offsets[slot];
+		vec4 from_projection = cloud_from_projections[slot];
+		vec4 to_projection = cloud_to_projections[slot];
+		vec4 bands = cloud_bands[slot];
+		float from_weight = (1.0 - cloud_transition) * cloud_band(ray.y, bands.xy);
+		float to_weight = cloud_transition * cloud_band(ray.y, bands.zw);
+		vec4 from = vec4(0.0);
+		vec4 to = vec4(0.0);
+		if (from_weight > 0.0 && layers.x >= 0.0 && (layers.z > 0.5 || parameters.x >= 0.0001)) {
+			from = sample_cloud(chart, from_projection, scroll, layers.x, layers.z > 0.5, parameters.x, diffuse_light, scattered_light);
+		} else {
+			from_weight = 0.0;
+		}
+		if (to_weight > 0.0 && layers.y >= 0.0 && (layers.w > 0.5 || parameters.y >= 0.0001)) {
+			to = sample_cloud(chart, to_projection, scroll, layers.y, layers.w > 0.5, parameters.y, diffuse_light, scattered_light);
+		} else {
+			to_weight = 0.0;
+		}
+		float total_weight = from_weight + to_weight;
+		if (total_weight <= 0.0) {
+			continue;
+		}
+		vec4 layer = from * from_weight + to * to_weight;
+		// Horizon masks scale opacity without darkening the color a second time.
+		layer.rgb /= total_weight;
+		float alpha = clamp(layer.a * parameters.z * horizon, 0.0, 1.0);
+		clouds += (1.0 - clouds.a) * vec4(layer.rgb * cloud_tints[slot].rgb * alpha, alpha);
+		if (clouds.a >= 0.999) {
+			break;
+		}
+	}
+	return clouds;
 }
 
 vec3 render_atmosphere(vec3 ray) {
@@ -209,20 +252,28 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	return mix(atmosphere + tint * halo * visible * 0.035, lunar_glow, disk * visible);
 }
 
+vec3 composite_sky(vec3 ray, vec4 clouds) {
+	vec3 atmosphere = render_atmosphere(ray) + render_stars(ray);
+	atmosphere = draw_sun(atmosphere, ray);
+	atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters, lunar_surface);
+	atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters, second_lunar_surface);
+	return cloud_from_linear(cloud_to_linear(atmosphere) * (1.0 - clouds.a) + clouds.rgb);
+}
+
 void sky() {
 	vec3 ray = normalize(EYEDIR);
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	if (AT_HALF_RES_PASS) {
 		vec4 clouds = render_clouds(ray);
 		COLOR = clouds.rgb;
 		ALPHA = clouds.a;
 	} else {
-		vec3 atmosphere = render_atmosphere(ray) + render_stars(ray);
-		atmosphere = draw_sun(atmosphere, ray);
-		atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters, lunar_surface);
-		atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters, second_lunar_surface);
-		// Use the same atmospheric and cloud composition in the radiance map.
-		COLOR = atmosphere * (1.0 - HALF_RES_COLOR.a) + HALF_RES_COLOR.rgb;
+		COLOR = composite_sky(ray, HALF_RES_COLOR);
 	}
+#else
+	// Compatibility has no half-res sky draw. Mobile's half-res target only has two bits of alpha.
+	COLOR = composite_sky(ray, render_clouds(ray));
+#endif
 }
 )SKY";
 
@@ -265,26 +316,6 @@ Ref<ImageTexture> texture_from_pixels(int p_width, int p_height, Image::Format p
 
 uint8_t byte_channel(float p_value) {
 	return uint8_t(CLAMP(p_value, 0.0f, 1.0f) * 255.0f + 0.5f);
-}
-
-Ref<ImageTexture> make_cloud_density() {
-	constexpr int size = 256;
-	PackedByteArray pixels;
-	pixels.resize(size * size);
-	uint8_t *data = pixels.ptrw();
-	for (int y = 0; y < size; ++y) {
-		for (int x = 0; x < size; ++x) {
-			float u = float(x) / size;
-			float v = float(y) / size;
-			float density = periodic_noise(u, v, 3, 41) * 0.36f +
-					periodic_noise(u, v, 7, 52) * 0.31f +
-					periodic_noise(u, v, 15, 63) * 0.18f +
-					periodic_noise(u, v, 31, 74) * 0.10f +
-					periodic_noise(u, v, 63, 85) * 0.05f;
-			data[y * size + x] = byte_channel((density - 0.15f) * 1.43f);
-		}
-	}
-	return texture_from_pixels(size, size, Image::FORMAT_R8, pixels);
 }
 
 Ref<Cubemap> make_star_map() {
@@ -379,11 +410,10 @@ Ref<ShaderMaterial> create_crimson_sky_material() {
 	material->set_shader_parameter(SNAME("star_map"), make_star_map());
 	material->set_shader_parameter(SNAME("lunar_surface"), make_lunar_surface(false));
 	material->set_shader_parameter(SNAME("second_lunar_surface"), make_lunar_surface(true));
-	material->set_shader_parameter(SNAME("default_cloud_density"), make_cloud_density());
 	return material;
 }
 
-void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const CrimsonSkyState &p_state) {
+void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const CrimsonSkyState &p_state, CrimsonCloudTextures &r_cloud_textures) {
 	ERR_FAIL_COND(p_material.is_null());
 	const auto set_uniform = [&](const StringName &p_name, const Variant &p_value) {
 		if (p_material->get_shader_parameter(p_name) != p_value) {
@@ -414,18 +444,42 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 	set_uniform(SNAME("star_rotation"), p_state.star_rotation);
 	set_uniform(SNAME("cloud_transition"), CLAMP(p_state.cloud_transition, 0.0f, 1.0f));
 
-	for (int layer_index = 0; layer_index < 2; ++layer_index) {
-		const CrimsonSkyState::CloudLayer &layer = p_state.cloud_layers[layer_index];
-		const bool high = layer_index == 1;
-		set_uniform(high ? SNAME("high_cloud_from_texture") : SNAME("low_cloud_from_texture"), layer.from_texture);
-		set_uniform(high ? SNAME("high_cloud_to_texture") : SNAME("low_cloud_to_texture"), layer.to_texture);
-		set_uniform(high ? SNAME("high_cloud_textures") : SNAME("low_cloud_textures"),
-				int(layer.from_texture.is_valid()) | (int(layer.to_texture.is_valid()) << 1));
-		set_uniform(high ? SNAME("high_cloud_parameters") : SNAME("low_cloud_parameters"),
-				Vector4(CLAMP(layer.from_coverage, 0.0f, 1.0f), CLAMP(layer.to_coverage, 0.0f, 1.0f),
-						CLAMP(layer.opacity, 0.0f, 1.0f), MAX(layer.scale, 0.001f)));
-		set_uniform(high ? SNAME("high_cloud_offsets") : SNAME("low_cloud_offsets"),
-				Vector4(layer.from_offset.x, layer.from_offset.y, layer.to_offset.x, layer.to_offset.y));
-		set_uniform(high ? SNAME("high_cloud_tint") : SNAME("low_cloud_tint"), layer.tint);
+	PackedVector4Array slices;
+	const Ref<Texture2DArray> atlas = r_cloud_textures.update(p_state, slices);
+	set_uniform(SNAME("cloud_layer_count"), p_state.cloud_layer_count);
+	set_uniform(SNAME("cloud_texture_array"), atlas);
+	set_uniform(SNAME("cloud_slices"), slices);
+	if (p_state.cloud_layer_count == 0) {
+		return;
 	}
+
+	const int capacity = CrimsonSkyState::MAX_CLOUD_LAYERS;
+	PackedVector4Array parameters;
+	PackedVector2Array offsets;
+	PackedVector4Array tints;
+	PackedVector4Array from_projections;
+	PackedVector4Array to_projections;
+	PackedVector4Array bands;
+	parameters.resize(capacity);
+	offsets.resize(capacity);
+	tints.resize(capacity);
+	from_projections.resize(capacity);
+	to_projections.resize(capacity);
+	bands.resize(capacity);
+	for (int i = 0; i < p_state.cloud_layer_count; ++i) {
+		const CrimsonSkyState::CloudLayer &layer = p_state.cloud_layers[i];
+		parameters.set(i, Vector4(layer.from_coverage, layer.to_coverage, layer.opacity, 0.0));
+		offsets.set(i, layer.offset);
+		const Color tint = layer.tint.srgb_to_linear();
+		tints.set(i, Vector4(tint.r, tint.g, tint.b, 1.0));
+		from_projections.set(i, layer.from_projection);
+		to_projections.set(i, layer.to_projection);
+		bands.set(i, Vector4(layer.from_band.x, layer.from_band.y, layer.to_band.x, layer.to_band.y));
+	}
+	set_uniform(SNAME("cloud_parameters"), parameters);
+	set_uniform(SNAME("cloud_offsets"), offsets);
+	set_uniform(SNAME("cloud_tints"), tints);
+	set_uniform(SNAME("cloud_from_projections"), from_projections);
+	set_uniform(SNAME("cloud_to_projections"), to_projections);
+	set_uniform(SNAME("cloud_bands"), bands);
 }

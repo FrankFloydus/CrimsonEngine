@@ -183,6 +183,26 @@ CloudPhaseSample sample_cloud_tracks(const Ref<WeatherCloudLayer> &p_layer, cons
 	return sample;
 }
 
+CrimsonCloudTextureSource get_cloud_source(const Ref<WeatherCloudLayer> &p_layer) {
+	if (p_layer.is_null()) {
+		return {};
+	}
+	const Ref<Texture2D> texture = p_layer->get_texture();
+	return { texture, p_layer->get_instance_id(), p_layer->get_texture_revision(), int(p_layer->get_pattern()), p_layer->get_use_texture_rgba() && texture.is_valid(), true };
+}
+
+Vector4 get_cloud_projection(const Ref<WeatherCloudLayer> &p_layer, int p_slot) {
+	if (p_layer.is_null()) {
+		return {};
+	}
+	const Vector2 legacy = p_slot == 1 ? Vector2(0.19, 0.29) : Vector2(0.34, 0.34);
+	const Vector2 custom = p_layer->get_projection_scale();
+	const Vector2 projection(custom.x > 0.0 ? custom.x : legacy.x, custom.y > 0.0 ? custom.y : legacy.y);
+	const real_t legacy_rotation = p_slot == 1 && custom == Vector2() ? Math::atan2(real_t(0.56), real_t(0.83)) : 0.0;
+	const real_t angle = legacy_rotation + Math::deg_to_rad(p_layer->get_rotation_degrees());
+	return Vector4(projection.x * p_layer->get_scale(), projection.y * p_layer->get_scale(), Math::cos(angle), Math::sin(angle));
+}
+
 Vector2 resolve_fog_range(const Vector2 &p_range, real_t p_density) {
 	if (p_range.y > 0.0) {
 		return p_range;
@@ -397,6 +417,7 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 		render_sun = nullptr;
 	}
 	authored_sun_id = ObjectID();
+	cloud_textures.clear();
 	render_sky.unref();
 	render_environment.unref();
 	authored_environment.unref();
@@ -463,7 +484,8 @@ bool EnvironmentController::_advance_clouds(double p_delta) {
 	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();
 	const TypedArray<WeatherCloudLayer> to_layers = to->get_cloud_layers();
 	bool changed = false;
-	for (int i = 0; i < 2; ++i) {
+	const int layer_count = MIN(MAX(from_layers.size(), to_layers.size()), CrimsonSkyState::MAX_CLOUD_LAYERS);
+	for (int i = 0; i < layer_count; ++i) {
 		const Ref<WeatherCloudLayer> from_layer = get_cloud_layer(from_layers, i);
 		const Ref<WeatherCloudLayer> to_layer = get_cloud_layer(to_layers, i);
 		const Vector2 wind_a = from_layer.is_valid() ? from_layer->get_wind() : Vector2();
@@ -710,23 +732,30 @@ void EnvironmentController::_apply_state() {
 	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();
 	const TypedArray<WeatherCloudLayer> to_layers = to->get_cloud_layers();
 	sky.cloud_transition = weight;
-	for (int i = 0; i < 2; ++i) {
+	const int layer_count = MIN(MAX(from_layers.size(), to_layers.size()), CrimsonSkyState::MAX_CLOUD_LAYERS);
+	for (int i = 0; i < layer_count; ++i) {
 		const Ref<WeatherCloudLayer> from_layer = get_cloud_layer(from_layers, i);
 		const Ref<WeatherCloudLayer> to_layer = get_cloud_layer(to_layers, i);
+		if (from_layer.is_null() && to_layer.is_null()) {
+			continue;
+		}
+		sky.cloud_layer_count = i + 1;
 		CrimsonSkyState::CloudLayer &layer = sky.cloud_layers[i];
-		layer.from_texture = from_layer.is_valid() ? from_layer->get_texture() : Ref<Texture2D>();
-		layer.to_texture = to_layer.is_valid() ? to_layer->get_texture() : Ref<Texture2D>();
+		layer.from_texture = get_cloud_source(from_layer);
+		layer.to_texture = get_cloud_source(to_layer);
 		layer.from_coverage = from_layer.is_valid() ? from_layer->get_coverage() : 0.0f;
 		layer.to_coverage = to_layer.is_valid() ? to_layer->get_coverage() : 0.0f;
-		const CloudPhaseSample cloud_a = sample_cloud_tracks(from_layer, phase);
-		const CloudPhaseSample cloud_b = from == to ? cloud_a : sample_cloud_tracks(to_layer, phase);
+		const CloudPhaseSample cloud_a = sample_cloud_tracks(from_layer.is_valid() ? from_layer : to_layer, phase);
+		const CloudPhaseSample cloud_b = from_layer == to_layer || to_layer.is_null() ? cloud_a : sample_cloud_tracks(to_layer, phase);
 		layer.tint = blend_radiance(cloud_a.tint, cloud_b.tint, weight);
 		layer.opacity = Math::lerp(cloud_a.opacity, cloud_b.opacity, weight);
-		layer.scale = Math::lerp(from_layer.is_valid() ? from_layer->get_scale() : 1.0f, to_layer.is_valid() ? to_layer->get_scale() : 1.0f, weight);
-		layer.from_offset = cloud_offsets[i];
-		layer.to_offset = cloud_offsets[i];
+		layer.offset = cloud_offsets[i];
+		layer.from_projection = get_cloud_projection(from_layer, i);
+		layer.to_projection = get_cloud_projection(to_layer, i);
+		layer.from_band = from_layer.is_valid() ? from_layer->get_horizon_band() : Vector2();
+		layer.to_band = to_layer.is_valid() ? to_layer->get_horizon_band() : Vector2();
 	}
-	update_crimson_sky_material(render_sky, sky);
+	update_crimson_sky_material(render_sky, sky, cloud_textures);
 
 	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
 	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon) {

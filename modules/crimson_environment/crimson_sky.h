@@ -30,22 +30,29 @@
 
 #pragma once
 
+#include "crimson_cloud_textures.h"
+
 #include "core/math/vector2.h"
 #include "core/math/vector3.h"
+#include "core/math/vector4.h"
 #include "scene/resources/material.h"
 #include "scene/resources/texture.h"
 
 struct CrimsonSkyState {
+	static constexpr int MAX_CLOUD_LAYERS = 32;
+
 	struct CloudLayer {
-		Ref<Texture2D> from_texture;
-		Ref<Texture2D> to_texture;
+		CrimsonCloudTextureSource from_texture;
+		CrimsonCloudTextureSource to_texture;
 		Color tint = Color(1.0f, 1.0f, 1.0f);
-		Vector2 from_offset;
-		Vector2 to_offset;
+		Vector2 offset;
+		Vector4 from_projection;
+		Vector4 to_projection;
+		Vector2 from_band;
+		Vector2 to_band;
 		float from_coverage = 0.0f;
 		float to_coverage = 0.0f;
-		float opacity = 1.0f;
-		float scale = 1.0f;
+		float opacity = 0.0f;
 	};
 
 	Color sky_top = Color(0.26f, 0.52f, 0.85f);
@@ -73,8 +80,9 @@ struct CrimsonSkyState {
 	float stars_visibility = 0.0f;
 	float star_rotation = 0.0f;
 	float cloud_transition = 0.0f;
-	CloudLayer cloud_layers[2];
+	int cloud_layer_count = 0;
+	CloudLayer cloud_layers[MAX_CLOUD_LAYERS];
 };
 
 Ref<ShaderMaterial> create_crimson_sky_material();
-void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const CrimsonSkyState &p_state);
+void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const CrimsonSkyState &p_state, CrimsonCloudTextures &r_cloud_textures);

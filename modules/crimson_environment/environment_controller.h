@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "crimson_sky.h"
 #include "crimson_weather_effects.h"
 #include "weather_preset.h"
 
@@ -71,7 +72,8 @@ class EnvironmentController : public Node {
 	Color water_sky_top;
 	Color water_sky_horizon;
 	real_t water_rain = 0.0;
-	Vector2 cloud_offsets[2];
+	Vector2 cloud_offsets[CrimsonSkyState::MAX_CLOUD_LAYERS];
+	CrimsonCloudTextures cloud_textures;
 	CrimsonWeatherEffects weather_effects;
 	RandomPCG precipitation_wind_random{ 0x7145e1ca };
 	Ref<WeatherPreset> precipitation_wind_profile;

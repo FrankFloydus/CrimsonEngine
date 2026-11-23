@@ -60,6 +60,7 @@ bool is_valid_outdoor_fog(const Vector4 &p_fog) {
 void WeatherCloudLayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_texture", "texture"), &WeatherCloudLayer::set_texture);
 	ClassDB::bind_method(D_METHOD("get_texture"), &WeatherCloudLayer::get_texture);
+	ClassDB::bind_method(D_METHOD("get_texture_revision"), &WeatherCloudLayer::get_texture_revision);
 	ClassDB::bind_method(D_METHOD("set_tint", "tint"), &WeatherCloudLayer::set_tint);
 	ClassDB::bind_method(D_METHOD("get_tint"), &WeatherCloudLayer::get_tint);
 	ClassDB::bind_method(D_METHOD("set_opacity_over_day", "track"), &WeatherCloudLayer::set_opacity_over_day);
@@ -72,18 +73,56 @@ void WeatherCloudLayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_opacity"), &WeatherCloudLayer::get_opacity);
 	ClassDB::bind_method(D_METHOD("set_scale", "scale"), &WeatherCloudLayer::set_scale);
 	ClassDB::bind_method(D_METHOD("get_scale"), &WeatherCloudLayer::get_scale);
+	ClassDB::bind_method(D_METHOD("set_projection_scale", "scale"), &WeatherCloudLayer::set_projection_scale);
+	ClassDB::bind_method(D_METHOD("get_projection_scale"), &WeatherCloudLayer::get_projection_scale);
+	ClassDB::bind_method(D_METHOD("set_rotation_degrees", "degrees"), &WeatherCloudLayer::set_rotation_degrees);
+	ClassDB::bind_method(D_METHOD("get_rotation_degrees"), &WeatherCloudLayer::get_rotation_degrees);
+	ClassDB::bind_method(D_METHOD("set_use_texture_rgba", "enabled"), &WeatherCloudLayer::set_use_texture_rgba);
+	ClassDB::bind_method(D_METHOD("get_use_texture_rgba"), &WeatherCloudLayer::get_use_texture_rgba);
+	ClassDB::bind_method(D_METHOD("set_pattern", "pattern"), &WeatherCloudLayer::set_pattern);
+	ClassDB::bind_method(D_METHOD("get_pattern"), &WeatherCloudLayer::get_pattern);
+	ClassDB::bind_method(D_METHOD("set_horizon_band", "band"), &WeatherCloudLayer::set_horizon_band);
+	ClassDB::bind_method(D_METHOD("get_horizon_band"), &WeatherCloudLayer::get_horizon_band);
+
+	BIND_ENUM_CONSTANT(PATTERN_LEGACY);
+	BIND_ENUM_CONSTANT(PATTERN_HIGH_VEIL);
+	BIND_ENUM_CONSTANT(PATTERN_BROKEN);
+	BIND_ENUM_CONSTANT(PATTERN_DENSE);
+	BIND_ENUM_CONSTANT(PATTERN_HORIZON);
+	BIND_ENUM_CONSTANT(PATTERN_GRAIN);
 
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "texture", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_texture", "get_texture");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_texture_rgba"), "set_use_texture_rgba", "get_use_texture_rgba");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "pattern", PROPERTY_HINT_ENUM, "Legacy,High Veil,Broken,Dense,Horizon,Grain"), "set_pattern", "get_pattern");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "tint", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_tint", "get_tint");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "opacity_over_day", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_opacity_over_day", "get_opacity_over_day");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "wind", PROPERTY_HINT_RANGE, "-1,1,0.0001"), "set_wind", "get_wind");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "coverage", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_coverage", "get_coverage");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "opacity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_opacity", "get_opacity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "opacity", PROPERTY_HINT_RANGE, "0,2,0.01"), "set_opacity", "get_opacity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "scale", PROPERTY_HINT_RANGE, "0.1,10,0.01,or_greater"), "set_scale", "get_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "projection_scale", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater"), "set_projection_scale", "get_projection_scale");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rotation_degrees", PROPERTY_HINT_RANGE, "-360,360,0.1,or_less,or_greater,degrees"), "set_rotation_degrees", "get_rotation_degrees");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "horizon_band", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_horizon_band", "get_horizon_band");
 }
 
 void WeatherCloudLayer::set_texture(const Ref<Texture2D> &p_texture) {
+	if (texture == p_texture) {
+		return;
+	}
+
+	const Callable changed = callable_mp(this, &WeatherCloudLayer::_on_texture_changed);
+	if (texture.is_valid()) {
+		texture->disconnect_changed(changed);
+	}
 	texture = p_texture;
+	if (texture.is_valid()) {
+		texture->connect_changed(changed);
+	}
+	_on_texture_changed();
+}
+
+void WeatherCloudLayer::_on_texture_changed() {
+	++texture_revision;
 	emit_changed();
 }
 
@@ -125,7 +164,7 @@ void WeatherCloudLayer::set_coverage(real_t p_coverage) {
 
 void WeatherCloudLayer::set_opacity(real_t p_opacity) {
 	ERR_FAIL_COND(!Math::is_finite(p_opacity));
-	opacity = CLAMP(p_opacity, 0.0, 1.0);
+	opacity = CLAMP(p_opacity, 0.0, 2.0);
 	emit_changed();
 }
 
@@ -135,12 +174,44 @@ void WeatherCloudLayer::set_scale(real_t p_scale) {
 	emit_changed();
 }
 
+void WeatherCloudLayer::set_projection_scale(const Vector2 &p_scale) {
+	ERR_FAIL_COND(!p_scale.is_finite());
+	projection_scale = p_scale.max(Vector2());
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_rotation_degrees(real_t p_degrees) {
+	ERR_FAIL_COND(!Math::is_finite(p_degrees));
+	rotation_degrees = p_degrees;
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_use_texture_rgba(bool p_enabled) {
+	use_texture_rgba = p_enabled;
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_pattern(Pattern p_pattern) {
+	ERR_FAIL_COND(p_pattern < PATTERN_LEGACY || p_pattern > PATTERN_GRAIN);
+	pattern = p_pattern;
+	emit_changed();
+}
+
+void WeatherCloudLayer::set_horizon_band(const Vector2 &p_band) {
+	ERR_FAIL_COND(!p_band.is_finite());
+	const real_t lower = CLAMP(MIN(p_band.x, p_band.y), 0.0, 1.0);
+	const real_t upper = CLAMP(MAX(p_band.x, p_band.y), 0.0, 1.0);
+	ERR_FAIL_COND_MSG(lower == upper && upper > 0.0, "The horizon band needs distinct sky heights. Set both to zero to disable it.");
+	horizon_band = Vector2(lower, upper);
+	emit_changed();
+}
+
 Color WeatherCloudLayer::sample_tint(real_t p_day_phase) const {
 	return sample_color(tint, p_day_phase, Color(1, 1, 1));
 }
 
 real_t WeatherCloudLayer::sample_opacity(real_t p_day_phase) const {
-	return CLAMP(sample_value(opacity_over_day, p_day_phase, 1.0) * opacity, 0.0, 1.0);
+	return CLAMP(sample_value(opacity_over_day, p_day_phase, 1.0) * opacity, 0.0, 2.0);
 }
 
 void WeatherPreset::_bind_methods() {
