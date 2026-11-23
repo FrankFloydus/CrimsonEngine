@@ -136,7 +136,13 @@ float ray_depth_difference(vec2 uv, float ray_z, mat4 inverse_projection, out fl
 	return ray_z - view_zw.x / view_zw.y;
 }
 
-vec4 trace_bank_reflection(vec3 surface, vec3 direction, vec3 water_up, float roughness, mat4 projection, mat4 inverse_projection) {
+float reflection_depth_support(vec2 uv, float expected_z, float tolerance, mat4 inverse_projection) {
+	float depth;
+	float deviation = abs(ray_depth_difference(uv, expected_z, inverse_projection, depth));
+	return depth > 0.0 ? 1.0 - smoothstep(0.45 * tolerance, tolerance, deviation) : 0.0;
+}
+
+vec4 trace_bank_reflection(vec3 surface, vec3 direction, vec3 water_up, float roughness, float grazing, mat4 projection, mat4 inverse_projection) {
 	const float reach = 260.0;
 	vec3 origin = surface + water_up * 0.065;
 	vec4 clip_origin = projection * vec4(origin, 1.0);
@@ -184,6 +190,19 @@ vec4 trace_bank_reflection(vec3 surface, vec3 direction, vec3 water_up, float ro
 				confidence *= 1.0 - smoothstep(reach * 0.62, reach, upper);
 				confidence *= 1.0 - smoothstep(thickness * 0.35, thickness, -difference);
 				float mip = roughness * roughness * 12.0;
+				if (grazing > 0.0) {
+					// A point hit on the depth silhouette has little support across the reflected pixel.
+					vec2 texel = 1.0 / vec2(textureSize(scene_depth, 0));
+					vec2 span = texel * mix(1.0, 2.0, grazing);
+					float tolerance = max(thickness, abs(hit.z) * 5.0 * max(texel.x, texel.y));
+					float support = 0.25 * (
+							reflection_depth_support(uv + vec2(span.x, 0.0), hit.z, tolerance, inverse_projection) +
+							reflection_depth_support(uv - vec2(span.x, 0.0), hit.z, tolerance, inverse_projection) +
+							reflection_depth_support(uv + vec2(0.0, span.y), hit.z, tolerance, inverse_projection) +
+							reflection_depth_support(uv - vec2(0.0, span.y), hit.z, tolerance, inverse_projection));
+					confidence *= mix(1.0, support * smoothstep(0.015, 0.18, hit_height), grazing);
+					mip = max(mip, 2.65 * grazing);
+				}
 				return vec4(textureLod(scene_color, uv, mip).rgb, confidence);
 			}
 			// Track the last coarse endpoint, not the refined hit, for the next segment.
@@ -251,7 +270,7 @@ vec3 sample_water_underside(vec3 point, vec3 incident, vec3 upward_normal, vec3 
 	vec3 reflected = underwater_haze / max(inverse_exposure, 0.0001);
 	vec3 water_ray = reflect(incident, -upward_normal);
 	if (reflection_weight > 0.06 && dot(water_ray, up) < -0.001) {
-		vec4 hit = trace_bank_reflection(point, water_ray, -up, 0.23, projection, inverse_projection);
+		vec4 hit = trace_bank_reflection(point, water_ray, -up, 0.23, 0.0, projection, inverse_projection);
 		reflected = mix(reflected, hit.rgb, hit.a * 0.72);
 	}
 	return mix(transmitted, reflected, reflection_weight);
@@ -372,11 +391,18 @@ void fragment() {
 		ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
 		SPECULAR = sqrt(normal_incidence / 0.16);
 
-		vec3 reflection = reflect(-viewer, NORMAL);
+		float view_elevation = dot(viewer, up);
+		float grazing = 1.0 - smoothstep(0.045, 0.45, view_elevation);
+		// Broad waves guide shallow screen-space rays. Fine ripples still affect the lighting normal.
+		vec2 reflection_slope = mix(surface_normal, swell * 0.58 + crosswind * 0.14, grazing);
+		vec3 trace_normal = normalize(view_normal_matrix * vec3(reflection_slope.x, 1.0, reflection_slope.y));
+		vec3 reflection = reflect(-viewer, trace_normal);
 		vec4 screen_reflection = vec4(0.0);
-		if (facing < 0.78 && dot(reflection, up) > 0.001) {
-			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-			screen_reflection.a *= (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - foam);
+		float ray_elevation = dot(reflection, up);
+		float reflection_weight = smoothstep(0.002, 0.10, ray_elevation) * smoothstep(0.015, 0.10, view_elevation);
+		if (facing < 0.78 && reflection_weight > 0.0) {
+			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+			screen_reflection.a *= reflection_weight * (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - foam);
 		}
 		// Godot supplies the active sky radiance and reflection probes for missed rays.
 		RADIANCE = screen_reflection;
