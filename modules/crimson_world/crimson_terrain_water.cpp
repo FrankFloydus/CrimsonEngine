@@ -115,6 +115,13 @@ uniform float water_flow_speed = 1.0;
 uniform vec2 terrain_extent = vec2(1.0);
 uniform vec4 weather_water_tint = vec4(1.0);
 uniform bool water_profile_enabled = false;
+uniform bool water_staged_ssr_enabled = false;
+uniform sampler2D water_ssr_raw : hint_default_black, repeat_disable, filter_linear;
+uniform sampler2D water_ssr_filtered : hint_default_black, repeat_disable, filter_linear;
+uniform vec3 water_ssr_eye;
+uniform vec3 water_ssr_camera_right;
+uniform vec3 water_ssr_camera_backward;
+uniform vec2 water_ssr_projection_scale;
 uniform vec3 water_shallow_color = vec3(0.063, 0.218, 0.174);
 uniform vec3 water_deep_color = vec3(0.013, 0.086, 0.093);
 uniform vec3 water_reflection_tint = vec3(0.0);
@@ -472,6 +479,16 @@ void fragment() {
 
 		float view_elevation = dot(viewer, up);
 		float grazing = 1.0 - smoothstep(0.045, 0.45, view_elevation);
+		bool staged_reflection = false;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+		// The source belongs to one camera. The same terrain can be drawn in another viewport.
+		staged_reflection = water_profile_enabled && water_staged_ssr_enabled &&
+				all(equal(textureSize(water_ssr_raw, 0), ivec2(ceil(VIEWPORT_SIZE * 0.5)))) &&
+				distance(INV_VIEW_MATRIX[3].xyz, water_ssr_eye) < 0.025 &&
+				dot(INV_VIEW_MATRIX[0].xyz, water_ssr_camera_right) > 0.99999 &&
+				dot(INV_VIEW_MATRIX[2].xyz, water_ssr_camera_backward) > 0.99999 &&
+				distance(abs(vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1])), water_ssr_projection_scale) < 0.001;
+#endif
 		// Broad waves guide shallow screen-space rays. Fine ripples still affect the lighting normal.
 		vec2 broad_slope = (swell * 0.58 + crosswind * 0.14) * depth_gains.z;
 		vec2 reflection_slope = mix(surface_normal, broad_slope, grazing);
@@ -488,12 +505,19 @@ void fragment() {
 		float trace_facing = water_profile_enabled ? max(view_elevation, 0.0) : facing;
 		vec3 footprint_origin_offset = vec3(0.0);
 		vec3 footprint_ray_offset = vec3(0.0);
-		if (water_profile_enabled) {
+		if (water_profile_enabled && !staged_reflection) {
 			// Evaluate the reflected footprint before the per-fragment visibility tests.
 			footprint_origin_offset = (dFdy(VERTEX) + dFdx(VERTEX) * 0.54) * 3.75;
 			footprint_ray_offset = (dFdy(reflection) + dFdx(reflection) * 0.54) * 3.75;
 		}
-		if (trace_facing < 0.78 && reflection_weight > 0.0 && distant_blend < 1.0) {
+		if (staged_reflection) {
+			// The flat-plane pass owns coverage. Animated surface normals only steer this lookup.
+			vec2 reflection_uv = clamp(SCREEN_UV + (optical_normal - up).xy * 0.05, vec2(0.0), vec2(1.0));
+			vec4 raw_reflection = texture(water_ssr_raw, reflection_uv);
+			vec4 filtered_reflection = texture(water_ssr_filtered, reflection_uv);
+			screen_reflection = mix(raw_reflection, filtered_reflection, 0.30);
+			screen_reflection.a = clamp(screen_reflection.a * 1.30, 0.0, 1.0) * (1.0 - distant_blend);
+		} else if (trace_facing < 0.78 && reflection_weight > 0.0 && distant_blend < 1.0) {
 			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
 			if (water_profile_enabled && grazing > 0.20) {
 				float footprint_length = length(footprint_origin_offset);
@@ -669,6 +693,7 @@ void CrimsonTerrain::_update_water_profile_uniforms() {
 	const Ref<ShaderMaterial> material = water_surface->get_material_override();
 	material->set_shader_parameter(SNAME("water_profile_enabled"), water_profile.is_valid());
 	if (water_profile.is_null()) {
+		_stop_staged_water_reflections();
 		return;
 	}
 
@@ -964,10 +989,8 @@ void CrimsonTerrain::_set_water_wet_view(bool p_enabled) {
 	}
 }
 
-void CrimsonTerrain::_update_water_immersion(Camera3D *p_camera, const Vector2 &p_extent) {
-	const Vector2 authored_origin = Vector2(water_origin_cell) * real_t(cell_size);
-	const Transform3D world_from_water = get_global_transform() * Transform3D(Basis(), Vector3(-authored_origin.x, water_level, -authored_origin.y));
-	const Transform3D water_from_camera = world_from_water.affine_inverse() * p_camera->get_camera_transform();
+void CrimsonTerrain::_update_water_immersion(Camera3D *p_camera, const Transform3D &p_world_from_water, const Vector2 &p_extent) {
+	const Transform3D water_from_camera = p_world_from_water.affine_inverse() * p_camera->get_camera_transform();
 	const Projection projection = p_camera->get_camera_projection();
 	Vector3 corners[8];
 	if (!projection.get_endpoints(water_from_camera, corners)) {
@@ -984,6 +1007,7 @@ void CrimsonTerrain::_update_water_immersion(Camera3D *p_camera, const Vector2 &
 	if (!wet) {
 		return;
 	}
+	_stop_staged_water_reflections();
 	const Ref<Environment> environment = get_world_3d()->get_environment();
 	const real_t energy = environment.is_valid() ? environment->get_ambient_light_energy() : 1.0;
 	const real_t illumination = Math::lerp(real_t(0.13), real_t(1.0), CLAMP(energy * real_t(1.25), real_t(0.0), real_t(1.0)));
@@ -993,7 +1017,65 @@ void CrimsonTerrain::_update_water_immersion(Camera3D *p_camera, const Vector2 &
 		const Ref<ShaderMaterial> material = water_surface->get_material_override();
 		material->set_shader_parameter(SNAME("underwater_haze"), Vector3(haze.r, haze.g, haze.b));
 	}
-	water_immersion.update(p_camera, world_from_water, p_extent, haze);
+	water_immersion.update(p_camera, p_world_from_water, p_extent, haze);
+}
+
+void CrimsonTerrain::_update_staged_water_reflections(Camera3D *p_camera, const Transform3D &p_world_from_water, const Vector2 &p_extent) {
+	if (water_profile.is_null() || water_has_wet_view || p_camera->get_projection() != Camera3D::PROJECTION_PERSPECTIVE ||
+			(p_camera->get_cull_mask() & water_surface->get_layer_mask()) == 0) {
+		_stop_staged_water_reflections();
+		return;
+	}
+	const Transform3D eye = p_camera->get_camera_transform();
+	const Vector3 up = p_world_from_water.basis.get_column(2).cross(p_world_from_water.basis.get_column(0)).normalized();
+	const real_t height = (eye.origin - p_world_from_water.origin).dot(up);
+	if (height <= 0.01 || height >= 117.0) {
+		_stop_staged_water_reflections();
+		return;
+	}
+
+	water_screen_reflections.update(p_camera, p_world_from_water, p_extent);
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	const bool ready = water_screen_reflections.is_ready();
+	if (ready) {
+		const Ref<Texture2D> raw = water_screen_reflections.get_raw_texture();
+		const Ref<Texture2D> filtered = water_screen_reflections.get_filtered_texture();
+		if (water_ssr_raw != raw || water_ssr_filtered != filtered) {
+			material->set_shader_parameter(SNAME("water_ssr_raw"), raw);
+			material->set_shader_parameter(SNAME("water_ssr_filtered"), filtered);
+			water_ssr_raw = raw;
+			water_ssr_filtered = filtered;
+		}
+		if (!water_ssr_enabled || water_ssr_camera != eye) {
+			material->set_shader_parameter(SNAME("water_ssr_eye"), eye.origin);
+			material->set_shader_parameter(SNAME("water_ssr_camera_right"), eye.basis.get_column(0));
+			material->set_shader_parameter(SNAME("water_ssr_camera_backward"), eye.basis.get_column(2));
+			water_ssr_camera = eye;
+		}
+		const Projection projection = p_camera->get_camera_projection();
+		const Vector2 scale(Math::abs(projection.columns[0].x), Math::abs(projection.columns[1].y));
+		if (!water_ssr_enabled || water_ssr_projection_scale != scale) {
+			material->set_shader_parameter(SNAME("water_ssr_projection_scale"), scale);
+			water_ssr_projection_scale = scale;
+		}
+	}
+	if (water_ssr_enabled != ready) {
+		material->set_shader_parameter(SNAME("water_staged_ssr_enabled"), ready);
+		water_ssr_enabled = ready;
+	}
+}
+
+void CrimsonTerrain::_stop_staged_water_reflections() {
+	if (water_surface && (water_ssr_enabled || water_ssr_raw.is_valid() || water_ssr_filtered.is_valid())) {
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("water_staged_ssr_enabled"), false);
+		material->set_shader_parameter(SNAME("water_ssr_raw"), Ref<Texture2D>());
+		material->set_shader_parameter(SNAME("water_ssr_filtered"), Ref<Texture2D>());
+		water_ssr_enabled = false;
+		water_ssr_raw.unref();
+		water_ssr_filtered.unref();
+	}
+	water_screen_reflections.stop();
 }
 
 void CrimsonTerrain::_update_water_view() {
@@ -1002,6 +1084,7 @@ void CrimsonTerrain::_update_water_view() {
 	}
 	Camera3D *camera = _get_water_camera();
 	if (!camera) {
+		_stop_staged_water_reflections();
 		_hide_water_rain();
 		_hide_water_wake();
 		_set_water_wet_view(false);
@@ -1013,7 +1096,10 @@ void CrimsonTerrain::_update_water_view() {
 		_update_water_rain(eye, extent);
 	}
 	_update_water_wake(eye, extent);
-	_update_water_immersion(camera, extent);
+	const Vector2 authored_origin = Vector2(water_origin_cell) * real_t(cell_size);
+	const Transform3D world_from_water = get_global_transform() * Transform3D(Basis(), Vector3(-authored_origin.x, water_level, -authored_origin.y));
+	_update_water_immersion(camera, world_from_water, extent);
+	_update_staged_water_reflections(camera, world_from_water, extent);
 }
 
 void CrimsonTerrain::_stop_water_reflection_updates() {
@@ -1157,6 +1243,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 		if (water_surface) {
 			water_surface->hide();
 		}
+		_stop_staged_water_reflections();
 		_stop_water_reflection_updates();
 		_set_water_view_processing();
 		return;

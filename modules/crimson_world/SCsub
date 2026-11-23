@@ -12,4 +12,6 @@ env.CommandNoCache(
     env.Run(crimson_world_builders.make_ground_texture),
 )
 
+env.RD_GLSL("crimson_water_ssr.glsl")
+
 env_modules.add_source_files(env.modules_sources, "*.cpp")

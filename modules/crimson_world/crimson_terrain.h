@@ -33,6 +33,7 @@
 #include "crimson_water_immersion.h"
 #include "crimson_water_profile.h"
 #include "crimson_water_rain.h"
+#include "crimson_water_ssr.h"
 #include "crimson_water_wake.h"
 
 #include "core/math/aabb.h"
@@ -114,6 +115,12 @@ class CrimsonTerrain : public Node3D {
 	double water_wake_entry_cooldown = 0.0;
 	bool water_wake_field_visible = false;
 	CrimsonWaterImmersion water_immersion;
+	CrimsonWaterSSR water_screen_reflections;
+	Ref<Texture2D> water_ssr_raw;
+	Ref<Texture2D> water_ssr_filtered;
+	Transform3D water_ssr_camera;
+	Vector2 water_ssr_projection_scale;
+	bool water_ssr_enabled = false;
 	Ref<Image> water_ground_heightfield;
 	String water_ground_heightfield_path;
 	Color water_underwater_haze;
@@ -126,13 +133,15 @@ class CrimsonTerrain : public Node3D {
 	Camera3D *_get_water_camera() const;
 	void _update_water_reflection_probe();
 	void _stop_water_reflection_updates();
+	void _update_staged_water_reflections(Camera3D *p_camera, const Transform3D &p_world_from_water, const Vector2 &p_extent);
+	void _stop_staged_water_reflections();
 	void _set_water_view_processing();
 	void _update_water_view();
 	void _update_water_rain(const Vector3 &p_eye, const Vector2 &p_extent);
 	void _hide_water_rain();
 	void _update_water_wake(const Vector3 &p_eye, const Vector2 &p_extent);
 	void _hide_water_wake();
-	void _update_water_immersion(Camera3D *p_camera, const Vector2 &p_extent);
+	void _update_water_immersion(Camera3D *p_camera, const Transform3D &p_world_from_water, const Vector2 &p_extent);
 	void _set_water_wet_view(bool p_enabled);
 	bool _is_wet_near_point(const Vector3 &p_point, const Vector2 &p_extent);
 
