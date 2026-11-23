@@ -60,6 +60,77 @@ Color blend_radiance(const Color &p_a, const Color &p_b, real_t p_weight) {
 	return p_a.srgb_to_linear().lerp(p_b.srgb_to_linear(), p_weight).linear_to_srgb();
 }
 
+struct TimePhaseBlend {
+	real_t from;
+	real_t to;
+	real_t weight;
+};
+
+TimePhaseBlend get_time_phase_blend(double p_hour, const Vector4 &p_windows) {
+	constexpr real_t night = 0.0;
+	constexpr real_t dawn = 0.25;
+	constexpr real_t day = 0.5;
+	constexpr real_t dusk = 0.75;
+	if (p_hour < p_windows.x || p_hour >= p_windows.w) {
+		return { night, night, 0.0 };
+	}
+	if (p_hour >= p_windows.y && p_hour <= p_windows.z) {
+		return { day, day, 0.0 };
+	}
+	const bool morning = p_hour < p_windows.y;
+	const real_t start = morning ? p_windows.x : p_windows.z;
+	const real_t end = morning ? p_windows.y : p_windows.w;
+	const real_t progress = (p_hour - start) / (end - start);
+	const real_t twilight = morning ? dawn : dusk;
+	if (progress < 0.5) {
+		return { morning ? night : day, twilight, 2.0f * progress };
+	}
+	return { twilight, morning ? day : night, 2.0f * progress - 1.0f };
+}
+
+WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, const TimePhaseBlend &p_phase) {
+	WeatherPreset::Sample a = p_preset->sample(p_phase.from);
+	if (p_phase.weight <= 0.0) {
+		return a;
+	}
+	const WeatherPreset::Sample b = p_preset->sample(p_phase.to);
+	const real_t weight = p_phase.weight;
+	a.sky_top = blend_radiance(a.sky_top, b.sky_top, weight);
+	a.sky_horizon = blend_radiance(a.sky_horizon, b.sky_horizon, weight);
+	a.sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
+	a.ambient_color = blend_radiance(a.ambient_color, b.ambient_color, weight);
+	a.fog_color = blend_radiance(a.fog_color, b.fog_color, weight);
+	a.night_key_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
+	a.water_color_multiplier = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
+	a.sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
+	a.ambient_energy = Math::lerp(a.ambient_energy, b.ambient_energy, weight);
+	a.fog_density = Math::lerp(a.fog_density, b.fog_density, weight);
+	a.night_key_energy = Math::lerp(a.night_key_energy, b.night_key_energy, weight);
+	a.image_space_contrast = Math::lerp(a.image_space_contrast, b.image_space_contrast, weight);
+	a.image_space_exposure = Math::lerp(a.image_space_exposure, b.image_space_exposure, weight);
+	for (int i = 0; i < 6; ++i) {
+		a.ambient_directions[i] = blend_radiance(a.ambient_directions[i], b.ambient_directions[i], weight);
+	}
+	return a;
+}
+
+struct CloudPhaseSample {
+	Color tint = Color(1, 1, 1);
+	real_t opacity = 0.0;
+};
+
+CloudPhaseSample sample_cloud_tracks(const Ref<WeatherCloudLayer> &p_layer, const TimePhaseBlend &p_phase) {
+	if (p_layer.is_null()) {
+		return {};
+	}
+	CloudPhaseSample sample{ p_layer->sample_tint(p_phase.from), p_layer->sample_opacity(p_phase.from) };
+	if (p_phase.weight > 0.0) {
+		sample.tint = blend_radiance(sample.tint, p_layer->sample_tint(p_phase.to), p_phase.weight);
+		sample.opacity = Math::lerp(sample.opacity, p_layer->sample_opacity(p_phase.to), p_phase.weight);
+	}
+	return sample;
+}
+
 Vector2 resolve_fog_range(const Vector2 &p_range, real_t p_density) {
 	if (p_range.y > 0.0) {
 		return p_range;
@@ -88,6 +159,10 @@ void EnvironmentController::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_start_hour"), &EnvironmentController::get_start_hour);
 	ClassDB::bind_method(D_METHOD("set_game_minutes_per_second", "rate"), &EnvironmentController::set_game_minutes_per_second);
 	ClassDB::bind_method(D_METHOD("get_game_minutes_per_second"), &EnvironmentController::get_game_minutes_per_second);
+	ClassDB::bind_method(D_METHOD("set_use_climate_phase_timing", "enabled"), &EnvironmentController::set_use_climate_phase_timing);
+	ClassDB::bind_method(D_METHOD("get_use_climate_phase_timing"), &EnvironmentController::get_use_climate_phase_timing);
+	ClassDB::bind_method(D_METHOD("set_climate_phase_hours", "hours"), &EnvironmentController::set_climate_phase_hours);
+	ClassDB::bind_method(D_METHOD("get_climate_phase_hours"), &EnvironmentController::get_climate_phase_hours);
 	ClassDB::bind_method(D_METHOD("set_sun_path_azimuth_degrees", "degrees"), &EnvironmentController::set_sun_path_azimuth_degrees);
 	ClassDB::bind_method(D_METHOD("get_sun_path_azimuth_degrees"), &EnvironmentController::get_sun_path_azimuth_degrees);
 	ClassDB::bind_method(D_METHOD("set_noon_sun_elevation_degrees", "degrees"), &EnvironmentController::set_noon_sun_elevation_degrees);
@@ -118,6 +193,9 @@ void EnvironmentController::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "initial_weather", PROPERTY_HINT_RANGE, "0,16,1,or_greater"), "set_initial_weather", "get_initial_weather");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start_hour", PROPERTY_HINT_RANGE, "0,23.99,0.01,suffix:h"), "set_start_hour", "get_start_hour");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "game_minutes_per_second", PROPERTY_HINT_RANGE, "0,60,0.01,or_greater"), "set_game_minutes_per_second", "get_game_minutes_per_second");
+	ADD_GROUP("Climate", "");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_climate_phase_timing"), "set_use_climate_phase_timing", "get_use_climate_phase_timing");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR4, "climate_phase_hours", PROPERTY_HINT_RANGE, "0,24,0.01,suffix:h"), "set_climate_phase_hours", "get_climate_phase_hours");
 	ADD_GROUP("Sun", "");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sun_path_azimuth_degrees", PROPERTY_HINT_RANGE, "-180,180,0.1,suffix:°"), "set_sun_path_azimuth_degrees", "get_sun_path_azimuth_degrees");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "noon_sun_elevation_degrees", PROPERTY_HINT_RANGE, "1,89,0.1,suffix:°"), "set_noon_sun_elevation_degrees", "get_noon_sun_elevation_degrees");
@@ -420,14 +498,19 @@ void EnvironmentController::_apply_state() {
 
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
-	const real_t day_phase = current_hour / 24.0;
-	const WeatherPreset::Sample a = from->sample(day_phase);
-	const WeatherPreset::Sample b = from == to ? a : to->sample(day_phase);
+	const real_t continuous_phase = current_hour / 24.0;
+	const TimePhaseBlend phase = use_climate_phase_timing ? get_time_phase_blend(current_hour, climate_phase_hours) : TimePhaseBlend{ continuous_phase, continuous_phase, 0.0 };
+	const WeatherPreset::Sample a = sample_weather_tracks(from, phase);
+	const WeatherPreset::Sample b = from == to ? a : sample_weather_tracks(to, phase);
 	const real_t weight = transition_progress;
 
 	const real_t solar_angle = _get_solar_angle();
 	const Vector3 sun_direction = _orbit_direction(solar_angle);
-	const real_t daylight = Math::smoothstep(real_t(-0.08), real_t(0.23), sun_direction.y);
+	const real_t solar_daylight = Math::smoothstep(real_t(-0.08), real_t(0.23), sun_direction.y);
+	// Palette times and the direction of the sun are independent.
+	const real_t daylight = use_climate_phase_timing ?
+			1.0f - 2.0f * Math::lerp(Math::abs(phase.from - 0.5f), Math::abs(phase.to - 0.5f), phase.weight) :
+			solar_daylight;
 	const real_t night = 1.0 - daylight;
 	const float sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
 	const Vector2 fog_range_a = from->get_fog_depth_range();
@@ -494,7 +577,7 @@ void EnvironmentController::_apply_state() {
 	const double elapsed_days = current_day + current_hour / 24.0;
 	sky.moon_phase = Math::fposmod(start_moon_phase + elapsed_days / moon_cycle_days, 1.0);
 	sky.moon_direction = _orbit_direction(solar_angle - Math::TAU * sky.moon_phase);
-	sky.moon_visibility = 1.0 - 0.82 * daylight;
+	sky.moon_visibility = 1.0 - 0.82 * solar_daylight;
 	sky.second_moon_phase = Math::fposmod(start_moon_phase + 0.18 + elapsed_days / (moon_cycle_days * 1.36), 1.0);
 	sky.second_moon_direction = Basis(Vector3(0, 1, 0), -0.24).xform(_orbit_direction(solar_angle - Math::TAU * sky.second_moon_phase));
 	sky.second_moon_visibility = second_moon_enabled ? sky.moon_visibility : 0.0;
@@ -513,10 +596,10 @@ void EnvironmentController::_apply_state() {
 		layer.to_texture = to_layer.is_valid() ? to_layer->get_texture() : Ref<Texture2D>();
 		layer.from_coverage = from_layer.is_valid() ? from_layer->get_coverage() : 0.0f;
 		layer.to_coverage = to_layer.is_valid() ? to_layer->get_coverage() : 0.0f;
-		const Color from_tint = from_layer.is_valid() ? from_layer->sample_tint(day_phase) : Color(1, 1, 1);
-		const Color to_tint = to_layer.is_valid() ? to_layer->sample_tint(day_phase) : Color(1, 1, 1);
-		layer.tint = blend_radiance(from_tint, to_tint, weight);
-		layer.opacity = Math::lerp(from_layer.is_valid() ? from_layer->sample_opacity(day_phase) : 0.0f, to_layer.is_valid() ? to_layer->sample_opacity(day_phase) : 0.0f, weight);
+		const CloudPhaseSample cloud_a = sample_cloud_tracks(from_layer, phase);
+		const CloudPhaseSample cloud_b = from == to ? cloud_a : sample_cloud_tracks(to_layer, phase);
+		layer.tint = blend_radiance(cloud_a.tint, cloud_b.tint, weight);
+		layer.opacity = Math::lerp(cloud_a.opacity, cloud_b.opacity, weight);
 		layer.scale = Math::lerp(from_layer.is_valid() ? from_layer->get_scale() : 1.0f, to_layer.is_valid() ? to_layer->get_scale() : 1.0f, weight);
 		layer.from_offset = cloud_offsets[i];
 		layer.to_offset = cloud_offsets[i];
@@ -634,6 +717,18 @@ void EnvironmentController::set_start_hour(double p_hour) {
 void EnvironmentController::set_game_minutes_per_second(double p_rate) {
 	ERR_FAIL_COND(!Math::is_finite(p_rate) || p_rate < 0.0);
 	game_minutes_per_second = p_rate;
+}
+
+void EnvironmentController::set_use_climate_phase_timing(bool p_enabled) {
+	use_climate_phase_timing = p_enabled;
+	state_dirty = true;
+}
+
+void EnvironmentController::set_climate_phase_hours(const Vector4 &p_hours) {
+	ERR_FAIL_COND_MSG(!p_hours.is_finite() || p_hours.x < 0.0 || p_hours.w > 24.0 || p_hours.x >= p_hours.y || p_hours.y >= p_hours.z || p_hours.z >= p_hours.w,
+			"Climate phase hours must be ordered from dawn start to dusk end, within 0 to 24 hours.");
+	climate_phase_hours = p_hours;
+	state_dirty = true;
 }
 
 void EnvironmentController::set_sun_path_azimuth_degrees(double p_degrees) {

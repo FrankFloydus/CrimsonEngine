@@ -33,6 +33,7 @@
 #include "crimson_weather_effects.h"
 #include "weather_preset.h"
 
+#include "core/math/vector4.h"
 #include "core/variant/typed_array.h"
 #include "scene/main/node.h"
 
@@ -50,6 +51,8 @@ class EnvironmentController : public Node {
 	int initial_weather = 0;
 	double start_hour = 12.0;
 	double game_minutes_per_second = 1.0;
+	bool use_climate_phase_timing = false;
+	Vector4 climate_phase_hours = Vector4(5.5, 10.0, 16.0, 20.5);
 	double sun_path_azimuth_degrees = -45.0;
 	double noon_sun_elevation_degrees = 55.0;
 	double sunrise_hour = 6.0;
@@ -115,6 +118,10 @@ public:
 	double get_start_hour() const { return start_hour; }
 	void set_game_minutes_per_second(double p_rate);
 	double get_game_minutes_per_second() const { return game_minutes_per_second; }
+	void set_use_climate_phase_timing(bool p_enabled);
+	bool get_use_climate_phase_timing() const { return use_climate_phase_timing; }
+	void set_climate_phase_hours(const Vector4 &p_hours);
+	Vector4 get_climate_phase_hours() const { return climate_phase_hours; }
 	void set_sun_path_azimuth_degrees(double p_degrees);
 	double get_sun_path_azimuth_degrees() const { return sun_path_azimuth_degrees; }
 	void set_noon_sun_elevation_degrees(double p_degrees);
