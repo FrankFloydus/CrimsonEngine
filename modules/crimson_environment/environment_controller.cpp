@@ -561,6 +561,9 @@ void EnvironmentController::_update_sun_glare(double p_delta) {
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
 	Camera3D *camera = glare_probe_radius > 0.0 && rs && rs->get_rendering_device() ? _get_render_camera() : nullptr;
+	if (camera && camera->get_projection() == Camera3D::PROJECTION_ORTHOGONAL) {
+		camera = nullptr;
+	}
 	const RID target = camera ? rs->viewport_get_render_target(camera->get_viewport()->get_viewport_rid()) : RID();
 	const ObjectID camera_id = target.is_valid() ? camera->get_instance_id() : ObjectID();
 	if (glare_camera_id != camera_id) {
