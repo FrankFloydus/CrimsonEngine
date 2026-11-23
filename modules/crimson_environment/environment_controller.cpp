@@ -727,7 +727,10 @@ void EnvironmentController::_apply_state() {
 	const real_t geometric_star_visibility = 1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y);
 	const real_t star_clock = use_climate_phase_timing ? get_star_clock_visibility(current_hour, climate_phase_hours) : geometric_star_visibility;
 	sky.stars_visibility = star_clock * Math::lerp(from->get_stars_visibility(), to->get_stars_visibility(), weight);
-	sky.star_rotation = Math::TAU * Math::fposmod(elapsed_days * 1.002738, 1.0);
+	// Climate mode turns the dome once every four game days. Sampling uses the inverse rotation.
+	sky.star_rotation = use_climate_phase_timing
+			? -Math::TAU * Math::fposmod(elapsed_days / 4.0, 1.0)
+			: Math::TAU * Math::fposmod(elapsed_days * 1.002738, 1.0);
 
 	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();
 	const TypedArray<WeatherCloudLayer> to_layers = to->get_cloud_layers();

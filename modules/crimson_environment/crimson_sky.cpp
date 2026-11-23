@@ -30,6 +30,8 @@
 
 #include "crimson_sky.h"
 
+#include "crimson_stellar_maps.h"
+
 #include "core/io/image.h"
 #include "core/math/math_funcs.h"
 #include "core/math/vector4.h"
@@ -68,6 +70,7 @@ uniform float stars_visibility = 0.0;
 uniform vec4 stars_color : source_color = vec4(1.0);
 uniform float star_rotation = 0.0;
 uniform samplerCube star_map : filter_linear_mipmap, repeat_disable;
+uniform samplerCube galaxy_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lunar_surface : filter_linear_mipmap, repeat_disable;
 uniform sampler2D second_lunar_surface : filter_linear_mipmap, repeat_disable;
 
@@ -82,7 +85,7 @@ uniform vec4 cloud_from_projections[32];
 uniform vec4 cloud_to_projections[32];
 uniform vec4 cloud_bands[32];
 
-vec3 cloud_to_linear(vec3 color) {
+vec3 sky_to_linear(vec3 color) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	return mix(pow((max(color, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), color / 12.92, lessThanEqual(color, vec3(0.04045)));
 #else
@@ -90,7 +93,7 @@ vec3 cloud_to_linear(vec3 color) {
 #endif
 }
 
-vec3 cloud_from_linear(vec3 color) {
+vec3 sky_from_linear(vec3 color) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	return mix(1.055 * pow(max(color, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThanEqual(color, vec3(0.0031308)));
 #else
@@ -133,10 +136,10 @@ vec4 render_clouds(vec3 ray) {
 	float daylight = smoothstep(-0.16, 0.26, sun_direction.y);
 	float twilight = 1.0 - smoothstep(0.05, 0.35, abs(sun_direction.y + 0.04));
 	float forward_scatter = pow(max(dot(ray, sun_direction), 0.0), 11.0);
-	vec3 horizon_color = cloud_to_linear(sky_horizon.rgb);
-	vec3 night_light = cloud_to_linear(sky_top.rgb) * 1.16 + horizon_color * 0.33;
+	vec3 horizon_color = sky_to_linear(sky_horizon.rgb);
+	vec3 night_light = sky_to_linear(sky_top.rgb) * 1.16 + horizon_color * 0.33;
 	vec3 diffuse_light = mix(night_light, mix(horizon_color, vec3(0.84, 0.86, 0.89), 0.62), daylight);
-	vec3 scattered_light = cloud_to_linear(sun_color.rgb) * forward_scatter * (daylight * 0.16 + twilight * 0.38);
+	vec3 scattered_light = sky_to_linear(sun_color.rgb) * forward_scatter * (daylight * 0.16 + twilight * 0.38);
 	vec4 clouds = vec4(0.0);
 	for (int slot = 0; slot < cloud_layer_count; slot++) {
 		vec4 layers = cloud_slices[slot];
@@ -199,15 +202,13 @@ vec3 render_stars(vec3 ray) {
 	if (stars_visibility <= 0.0 || ray.y <= 0.0 || !any(greaterThan(stars_color.rgb, vec3(0.0)))) {
 		return vec3(0.0);
 	}
-	vec3 pole = normalize(vec3(0.0, 0.83, 0.56));
+	vec3 pole = use_celestial_timing ? vec3(0.0, 1.0, 0.0) : normalize(vec3(0.0, 0.83, 0.56));
 	float angle_sine = sin(star_rotation);
 	float angle_cosine = cos(star_rotation);
 	vec3 celestial_ray = ray * angle_cosine + cross(pole, ray) * angle_sine +
 		pole * dot(pole, ray) * (1.0 - angle_cosine);
-	vec3 stars = texture(star_map, celestial_ray).rgb * 1.4;
-	float galaxy = exp(-abs(dot(celestial_ray, normalize(vec3(0.61, 0.25, 0.75)))) * 17.0);
-	stars += vec3(0.006, 0.008, 0.014) * galaxy;
-	return stars * stars_color.rgb * stars_visibility * smoothstep(0.0, 0.24, ray.y);
+	vec3 stars = texture(star_map, celestial_ray).rgb * 1.4 + texture(galaxy_map, celestial_ray).rgb;
+	return stars * sky_to_linear(stars_color.rgb) * stars_visibility * smoothstep(0.0, 0.24, ray.y);
 }
 
 vec3 draw_sun(vec3 atmosphere, vec3 ray) {
@@ -253,11 +254,11 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 }
 
 vec3 composite_sky(vec3 ray, vec4 clouds) {
-	vec3 atmosphere = render_atmosphere(ray) + render_stars(ray);
+	vec3 atmosphere = sky_from_linear(sky_to_linear(render_atmosphere(ray)) + render_stars(ray));
 	atmosphere = draw_sun(atmosphere, ray);
 	atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters, lunar_surface);
 	atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters, second_lunar_surface);
-	return cloud_from_linear(cloud_to_linear(atmosphere) * (1.0 - clouds.a) + clouds.rgb);
+	return sky_from_linear(sky_to_linear(atmosphere) * (1.0 - clouds.a) + clouds.rgb);
 }
 
 void sky() {
@@ -318,44 +319,6 @@ uint8_t byte_channel(float p_value) {
 	return uint8_t(CLAMP(p_value, 0.0f, 1.0f) * 255.0f + 0.5f);
 }
 
-Ref<Cubemap> make_star_map() {
-	constexpr int size = 512;
-	constexpr int candidates_per_face = 660;
-	Vector<Ref<Image>> faces;
-	for (int face = 0; face < 6; ++face) {
-		PackedByteArray pixels;
-		pixels.resize(size * size * 3);
-		pixels.fill(0);
-		uint8_t *data = pixels.ptrw();
-		const uint32_t seed = 409 + 79 * face;
-		for (int star = 0; star < candidates_per_face; ++star) {
-			float u = noise_value(star, 0, seed);
-			float v = noise_value(star, 1, seed);
-			float s = 2.0f * u - 1.0f;
-			float t = 2.0f * v - 1.0f;
-			// Each cubemap texel covers less solid angle near the corners.
-			if (noise_value(star, 2, seed) > Math::pow(1.0f + s * s + t * t, -1.5f)) {
-				continue;
-			}
-			float strength = 0.03f + 0.97f * Math::pow(noise_value(star, 3, seed), 7.0f);
-			float spectral_color = noise_value(star, 4, seed);
-			int x = CLAMP(int(u * size), 1, size - 2);
-			int y = CLAMP(int(v * size), 1, size - 2);
-			int offset = (y * size + x) * 3;
-			data[offset] = MAX(data[offset], byte_channel(strength * (1.0f - spectral_color * 0.24f)));
-			data[offset + 1] = MAX(data[offset + 1], byte_channel(strength * 0.88f));
-			data[offset + 2] = MAX(data[offset + 2], byte_channel(strength * (0.76f + spectral_color * 0.24f)));
-		}
-		Ref<Image> image = Image::create_from_data(size, size, false, Image::FORMAT_RGB8, pixels);
-		image->generate_mipmaps();
-		faces.push_back(image);
-	}
-	Ref<Cubemap> stars;
-	stars.instantiate();
-	ERR_FAIL_COND_V(stars->create_from_images(faces) != OK, Ref<Cubemap>());
-	return stars;
-}
-
 Ref<ImageTexture> make_lunar_surface(bool p_secondary) {
 	constexpr int size = 192;
 	// Original impact pattern with irregularly distributed basins and lighter rings.
@@ -407,7 +370,9 @@ Ref<ShaderMaterial> create_crimson_sky_material() {
 	Ref<ShaderMaterial> material;
 	material.instantiate();
 	material->set_shader(shader);
-	material->set_shader_parameter(SNAME("star_map"), make_star_map());
+	const CrimsonStellarMaps maps = get_crimson_stellar_maps();
+	material->set_shader_parameter(SNAME("star_map"), maps.stars);
+	material->set_shader_parameter(SNAME("galaxy_map"), maps.galaxy);
 	material->set_shader_parameter(SNAME("lunar_surface"), make_lunar_surface(false));
 	material->set_shader_parameter(SNAME("second_lunar_surface"), make_lunar_surface(true));
 	return material;
