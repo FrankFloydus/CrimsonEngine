@@ -72,6 +72,10 @@ uniform sampler2D crosswind_normals : hint_normal, repeat_enable, filter_linear_
 uniform sampler2D ripple_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec2 terrain_extent = vec2(1.0);
 uniform vec4 weather_water_tint = vec4(1.0);
+uniform float weather_rain_intensity = 0.0;
+uniform sampler2D rain_ripple_field : repeat_disable, filter_linear;
+uniform vec2 rain_field_origin;
+uniform float rain_field_span = 0.0;
 varying vec2 surface_xz;
 
 float ndc_depth(float depth) {
@@ -178,6 +182,19 @@ void fragment() {
 	vec2 footprint_x = dFdx(surface_xz);
 	vec2 footprint_y = dFdy(surface_xz);
 	float footprint = sqrt(abs(footprint_x.x * footprint_y.y - footprint_x.y * footprint_y.x));
+	float rain_crest = 0.0;
+	if (weather_rain_intensity > 0.0 && rain_field_span > 0.0) {
+		vec2 rain_uv = (surface_xz - rain_field_origin) / rain_field_span;
+		vec2 edge = min(rain_uv, vec2(1.0) - rain_uv);
+		float within_field = smoothstep(0.0, 0.12, min(edge.x, edge.y));
+		float pixel_span = max(length(footprint_x), length(footprint_y));
+		float rain_weight = within_field * (1.0 - smoothstep(0.028, 0.14, pixel_span));
+		if (rain_weight > 0.0) {
+			vec3 impact = textureLod(rain_ripple_field, rain_uv, 0.0).rgb;
+			surface_normal += (impact.rg - vec2(0.5)) * (0.27 * rain_weight);
+			rain_crest = impact.b * rain_weight;
+		}
+	}
 	float capillary_weight = (1.0 - smoothstep(0.007, 0.032, footprint)) *
 			(1.0 - smoothstep(6.0, 17.0, length(VERTEX)));
 	if (capillary_weight > 0.0) {
@@ -222,11 +239,12 @@ void fragment() {
 	float foam = 0.30 * shore * lace;
 
 	// Water tint and foam are shaded by the same lights and shadows as the shore.
-	ALBEDO = mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) * weather_water_tint.rgb;
+	vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * rain_crest * (1.0 - foam);
+	ALBEDO = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
 	// Broaden specular highlights only where unresolved normals would flicker.
 	vec2 dx = dFdx(surface_normal);
 	vec2 dy = dFdy(surface_normal);
-	float base_roughness = mix(0.115, 0.31, foam);
+	float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05;
 	float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
 	ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
 	SPECULAR = sqrt(normal_incidence / 0.16);
@@ -362,6 +380,71 @@ void CrimsonTerrain::set_water_weather_tint(const Color &p_tint) {
 	}
 }
 
+void CrimsonTerrain::set_water_weather_rain(real_t p_intensity) {
+	ERR_FAIL_COND(!Math::is_finite(p_intensity));
+	const real_t intensity = CLAMP(p_intensity, 0.0, 1.0);
+	if (water_weather_rain == intensity) {
+		return;
+	}
+	water_weather_rain = intensity;
+	if (water_surface) {
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("weather_rain_intensity"), intensity);
+	}
+	_set_water_rain_processing();
+}
+
+void CrimsonTerrain::_set_water_rain_processing() {
+	const bool active = is_inside_tree() && water_surface && water_enabled && has_terrain() &&
+			water_weather_rain > 0.0 && DisplayServer::get_singleton()->get_name() != "headless";
+	set_process_internal(active);
+	if (!active) {
+		_hide_water_rain();
+	}
+}
+
+void CrimsonTerrain::_hide_water_rain() {
+	if (water_rain_field_visible) {
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("rain_field_span"), 0.0);
+		material->set_shader_parameter(SNAME("rain_ripple_field"), Variant());
+		water_rain_field_visible = false;
+	}
+	water_rain_field.stop();
+}
+
+void CrimsonTerrain::_update_water_rain() {
+	const Camera3D *camera = _get_water_camera();
+	if (!camera) {
+		_hide_water_rain();
+		return;
+	}
+	const Vector3 local = to_local(camera->get_global_position());
+	const real_t height = local.y - water_level;
+	const Vector2 authored = Vector2(local.x, local.z) + Vector2(water_origin_cell) * real_t(cell_size);
+	const Rect2 water_area(Vector2(), Vector2(cell_count) * real_t(cell_size));
+	if (height < 0.0 || height >= CrimsonWaterRain::FIELD_SPAN * 0.9 ||
+			!water_area.grow(CrimsonWaterRain::FIELD_SPAN * 0.5).has_point(authored)) {
+		_hide_water_rain();
+		return;
+	}
+	const Vector2 old_origin = water_rain_field.get_origin();
+	water_rain_field.update(this, authored, water_weather_rain, get_process_delta_time());
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	if (!water_rain_field_visible) {
+		const Ref<Texture2D> texture = water_rain_field.get_texture();
+		if (texture.is_null()) {
+			return;
+		}
+		material->set_shader_parameter(SNAME("rain_ripple_field"), texture);
+		material->set_shader_parameter(SNAME("rain_field_span"), CrimsonWaterRain::FIELD_SPAN);
+		material->set_shader_parameter(SNAME("rain_field_origin"), water_rain_field.get_origin());
+		water_rain_field_visible = true;
+	} else if (old_origin != water_rain_field.get_origin()) {
+		material->set_shader_parameter(SNAME("rain_field_origin"), water_rain_field.get_origin());
+	}
+}
+
 void CrimsonTerrain::_stop_water_reflection_updates() {
 	if (water_reflection_probe) {
 		water_reflection_probe->hide();
@@ -379,7 +462,7 @@ void CrimsonTerrain::_stop_water_reflection_updates() {
 	water_reflection_next_update = 0;
 }
 
-void CrimsonTerrain::_update_water_reflection_probe() {
+Camera3D *CrimsonTerrain::_get_water_camera() const {
 	Camera3D *camera = get_viewport()->get_camera_3d();
 #ifdef TOOLS_ENABLED
 	if (Engine::get_singleton()->is_editor_hint()) {
@@ -389,6 +472,11 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 				: nullptr;
 	}
 #endif
+	return camera;
+}
+
+void CrimsonTerrain::_update_water_reflection_probe() {
+	const Camera3D *camera = _get_water_camera();
 	if (!camera) {
 		return;
 	}
@@ -474,6 +562,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 			water_surface->hide();
 		}
 		_stop_water_reflection_updates();
+		_set_water_rain_processing();
 		return;
 	}
 
@@ -496,6 +585,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 		material->set_shader_parameter(SNAME("crosswind_normals"), make_wave_normals(256, Vector2i(9, 7), 293));
 		material->set_shader_parameter(SNAME("ripple_normals"), make_wave_normals(512, Vector2i(11, 13), 467));
 		material->set_shader_parameter(SNAME("weather_water_tint"), water_weather_tint);
+		material->set_shader_parameter(SNAME("weather_rain_intensity"), water_weather_rain);
 		water_surface->set_material_override(material);
 		add_child(water_surface, false, INTERNAL_MODE_BACK);
 	}
@@ -511,6 +601,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 	const Vector2 center = extent * real_t(0.5) - origin;
 	water_surface->set_position(Vector3(center.x, water_level, center.y));
 	water_surface->show();
+	_set_water_rain_processing();
 	if (water_scene_reflections && DisplayServer::get_singleton()->get_name() != "headless" &&
 			RenderingServer::get_singleton()->get_current_rendering_method() == "forward_plus") {
 		SceneTree *tree = get_tree();

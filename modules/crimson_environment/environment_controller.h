@@ -65,6 +65,7 @@ class EnvironmentController : public Node {
 	DirectionalLight3D *render_sun = nullptr;
 	ObjectID authored_sun_id;
 	Color water_tint = Color(1, 1, 1);
+	real_t water_rain = 0.0;
 	Vector2 cloud_offsets[2];
 	CrimsonWeatherEffects weather_effects;
 
@@ -82,7 +83,7 @@ class EnvironmentController : public Node {
 	void _stop_rendering(bool p_exiting_tree = false);
 	void _reset_state();
 	void _apply_state();
-	void _publish_water_tint();
+	void _publish_water_weather();
 	real_t _get_solar_angle() const;
 	Vector3 _orbit_direction(real_t p_angle) const;
 	bool _advance_clouds(double p_delta);

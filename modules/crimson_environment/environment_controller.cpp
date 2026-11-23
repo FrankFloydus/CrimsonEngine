@@ -160,7 +160,7 @@ void EnvironmentController::_notification(int p_what) {
 			if (!Engine::get_singleton()->is_editor_hint()) {
 				_reset_state();
 				_apply_state();
-				callable_mp(this, &EnvironmentController::_publish_water_tint).call_deferred();
+				callable_mp(this, &EnvironmentController::_publish_water_weather).call_deferred();
 				set_process_internal(true);
 			}
 		} break;
@@ -229,7 +229,8 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 
 	if (render_world.is_valid()) {
 		water_tint = Color(1, 1, 1);
-		_publish_water_tint();
+		water_rain = 0.0;
+		_publish_water_weather();
 	}
 	if (render_world.is_valid() && render_world->get_environment() == render_environment) {
 		render_world->set_environment(authored_environment);
@@ -293,10 +294,11 @@ Vector3 EnvironmentController::_orbit_direction(real_t p_angle) const {
 	return orientation.xform(east * Math::cos(p_angle) + noon * Math::sin(p_angle));
 }
 
-void EnvironmentController::_publish_water_tint() {
+void EnvironmentController::_publish_water_weather() {
 	if (render_world.is_valid() && is_inside_tree()) {
 		const StringName group = vformat("_crimson_water_%d", render_world->get_scenario().get_id());
 		get_tree()->call_group(group, SNAME("set_water_weather_tint"), water_tint);
+		get_tree()->call_group(group, SNAME("set_water_weather_rain"), water_rain);
 	}
 }
 
@@ -343,8 +345,24 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 	const real_t weight = transition_progress;
 	const real_t precipitation_out = from == to ? 0.0 : weather_fade_in(1.0 - weight, 1.0 - from->get_precipitation_fade_out_end());
 	const real_t precipitation_in = from == to ? 1.0 : weather_fade_in(weight, to->get_precipitation_fade_in_start());
+	const bool rain_from = from->get_rain_intensity() > 0.0;
+	const bool rain_to = to->get_rain_intensity() > 0.0;
+	// Surface impacts use a narrower weather window than falling particles.
+	constexpr real_t water_fade_offset = 0.2;
+	real_t next_water_rain = 0.0;
+	if (rain_from && rain_to) {
+		next_water_rain = 1.0;
+	} else if (rain_to) {
+		next_water_rain = weather_fade_in(weight, MIN(real_t(1.0), to->get_precipitation_fade_in_start() + water_fade_offset));
+	} else if (rain_from) {
+		next_water_rain = weather_fade_in(1.0 - weight, MIN(real_t(1.0), 1.0 - from->get_precipitation_fade_out_end() + water_fade_offset));
+	}
+	if (water_rain != next_water_rain) {
+		water_rain = next_water_rain;
+		_publish_water_weather();
+	}
 	// The incoming weather supplies the shared shelter direction when it has precipitation.
-	const bool incoming_is_wet = to->get_rain_intensity() > 0.0 || to->get_snow_intensity() > 0.0;
+	const bool incoming_is_wet = rain_to || to->get_snow_intensity() > 0.0;
 	const Ref<WeatherPreset> &shelter_weather = incoming_is_wet ? to : from;
 	const bool shelter_uses_snow = shelter_weather->get_snow_intensity() > shelter_weather->get_rain_intensity();
 	const real_t sun_height = _orbit_direction(_get_solar_angle()).y;
@@ -477,7 +495,7 @@ void EnvironmentController::_apply_state() {
 	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
 	if (next_water_tint != water_tint) {
 		water_tint = next_water_tint;
-		_publish_water_tint();
+		_publish_water_weather();
 	}
 }
 

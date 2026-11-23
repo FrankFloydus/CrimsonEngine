@@ -30,6 +30,8 @@
 
 #pragma once
 
+#include "crimson_water_rain.h"
+
 #include "core/math/aabb.h"
 #include "core/math/rect2i.h"
 #include "core/templates/hash_map.h"
@@ -40,6 +42,7 @@
 #include "scene/resources/texture.h"
 
 class ArrayMesh;
+class Camera3D;
 class Image;
 class MeshInstance3D;
 class ReflectionProbe;
@@ -84,11 +87,18 @@ class CrimsonTerrain : public Node3D {
 	float water_reflection_fog_density = 0.0f;
 	uint64_t water_reflection_next_update = 0;
 	Color water_weather_tint = Color(1, 1, 1);
+	real_t water_weather_rain = 0.0;
+	CrimsonWaterRain water_rain_field;
+	bool water_rain_field_visible = false;
 	StringName water_rendering_group;
 
 	void _refresh_water_surface();
+	Camera3D *_get_water_camera() const;
 	void _update_water_reflection_probe();
 	void _stop_water_reflection_updates();
+	void _set_water_rain_processing();
+	void _update_water_rain();
+	void _hide_water_rain();
 
 #ifdef TOOLS_ENABLED
 	Vector<uint32_t> ground_material_versions;
@@ -231,4 +241,5 @@ public:
 	real_t get_water_level() const { return water_level; }
 	void set_water_origin_cell(Vector2i p_origin);
 	void set_water_weather_tint(const Color &p_tint);
+	void set_water_weather_rain(real_t p_intensity);
 };
