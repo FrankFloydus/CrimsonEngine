@@ -66,6 +66,12 @@ constexpr uint32_t WATER_REFLECTION_LAYER = 1u << 19;
 constexpr float WATER_REFLECTION_GRID = 80.0f;
 constexpr float WATER_REFLECTION_HEIGHT_LIMIT = 78.0f;
 constexpr uint64_t WATER_REFLECTION_UPDATE_INTERVAL_MSEC = 1250;
+constexpr float WATER_REFLECTION_SKY_COLOR_THRESHOLD = 0.035f;
+
+float water_reflection_color_delta(const Color &p_a, const Color &p_b) {
+	const Color delta = p_a - p_b;
+	return MAX(Math::abs(delta.r), MAX(Math::abs(delta.g), Math::abs(delta.b)));
+}
 
 bool has_baked_terrain_contact(const CharacterBody3D &p_body, const StreamingWorld &p_streaming, const Vector3 &p_water_up) {
 	const Node *live_cells = p_streaming.get_node_or_null(NodePath("LiveCells"));
@@ -544,6 +550,12 @@ void CrimsonTerrain::set_water_origin_cell(Vector2i p_origin) {
 	}
 }
 
+void CrimsonTerrain::set_water_reflection_sky(const Color &p_top, const Color &p_horizon) {
+	// A world can publish its sky before the terrain creates or shows its probe.
+	water_reflection_sky_top = p_top;
+	water_reflection_sky_horizon = p_horizon;
+}
+
 void CrimsonTerrain::set_water_weather_tint(const Color &p_tint) {
 	ERR_FAIL_COND(!Math::is_finite(p_tint.r) || !Math::is_finite(p_tint.g) || !Math::is_finite(p_tint.b));
 	const Color tint(MAX(p_tint.r, 0.0f), MAX(p_tint.g, 0.0f), MAX(p_tint.b, 0.0f));
@@ -910,7 +922,9 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 	const bool moved = position != water_reflection_probe->get_position();
 	const bool light_changed = Math::abs(ambient_energy - water_reflection_ambient_energy) > 0.08f ||
 			Math::abs(fog_density - water_reflection_fog_density) > 0.00015f ||
-			MAX(Math::abs(ambient.r - water_reflection_ambient.r), MAX(Math::abs(ambient.g - water_reflection_ambient.g), Math::abs(ambient.b - water_reflection_ambient.b))) > 0.07f;
+			water_reflection_color_delta(ambient, water_reflection_ambient) > 0.07f ||
+			water_reflection_color_delta(water_reflection_sky_top, water_reflection_captured_sky_top) > WATER_REFLECTION_SKY_COLOR_THRESHOLD ||
+			water_reflection_color_delta(water_reflection_sky_horizon, water_reflection_captured_sky_horizon) > WATER_REFLECTION_SKY_COLOR_THRESHOLD;
 	if (now < water_reflection_next_update || (!moved && !light_changed && cull_mask == water_reflection_probe->get_cull_mask() && water_reflection_probe->is_visible())) {
 		return;
 	}
@@ -923,6 +937,8 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 	water_reflection_probe->show();
 	// Requeue the cached probe after a significant view or lighting change.
 	water_reflection_probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
+	water_reflection_captured_sky_top = water_reflection_sky_top;
+	water_reflection_captured_sky_horizon = water_reflection_sky_horizon;
 	water_reflection_ambient = ambient;
 	water_reflection_ambient_energy = ambient_energy;
 	water_reflection_fog_density = fog_density;

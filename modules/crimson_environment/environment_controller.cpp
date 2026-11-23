@@ -450,6 +450,7 @@ void EnvironmentController::_publish_water_weather() {
 		const StringName group = vformat("_crimson_water_%d", render_world->get_scenario().get_id());
 		get_tree()->call_group(group, SNAME("set_water_weather_tint"), water_tint);
 		get_tree()->call_group(group, SNAME("set_water_weather_rain"), water_rain);
+		get_tree()->call_group(group, SNAME("set_water_reflection_sky"), water_sky_top, water_sky_horizon);
 	}
 }
 
@@ -728,8 +729,10 @@ void EnvironmentController::_apply_state() {
 	update_crimson_sky_material(render_sky, sky);
 
 	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
-	if (next_water_tint != water_tint) {
+	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon) {
 		water_tint = next_water_tint;
+		water_sky_top = sky.sky_top;
+		water_sky_horizon = sky.sky_horizon;
 		_publish_water_weather();
 	}
 }
