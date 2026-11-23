@@ -189,8 +189,9 @@ void vertex() {
 	float height = snow
 		? width * mix(0.84, 1.2, variation) * (1.0 + gust * mix(0.32, 1.25, variation))
 		: streak_speed * mix(0.013, 0.026, variation) + width * 2.0;
-	// Restrict the apparent length of fast drops that come close to the lens.
-	height = min(height, view_depth * (snow ? 0.045 : 0.084));
+	// Keep foreground rain from drawing long diagonals across the image.
+	// Centers and streak axes still follow the projected drop trajectory.
+	height = min(height, view_depth * (snow ? 0.045 : 0.060));
 	float height_support = snow ? min(support, 1.65) : 1.0;
 	VERTEX = center + width_axis * VERTEX.x * width * support + up * VERTEX.y * height * height_support;
 }
