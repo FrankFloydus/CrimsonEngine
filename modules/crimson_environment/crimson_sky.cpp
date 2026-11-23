@@ -66,6 +66,7 @@ uniform vec3 second_moon_direction = vec3(0.0, -1.0, 0.0);
 // Phase (zero is new), visibility and angular radius in radians.
 uniform vec3 moon_parameters = vec3(0.5, 0.0, 0.012);
 uniform vec3 second_moon_parameters = vec3(0.5, 0.0, 0.008);
+uniform vec2 lunar_mask_opacity = vec2(0.0);
 uniform float stars_visibility = 0.0;
 uniform vec4 stars_color : source_color = vec4(1.0);
 uniform float star_rotation = 0.0;
@@ -198,9 +199,23 @@ vec3 render_atmosphere(vec3 ray) {
 	return atmosphere;
 }
 
+float lunar_silhouette(float angle_cosine, float radius_cosine) {
+	float edge = max(fwidth(angle_cosine) * 0.48, 0.0000015);
+	return smoothstep(radius_cosine - edge, radius_cosine + edge, angle_cosine);
+}
+
 vec3 render_stars(vec3 ray) {
 	if (stars_visibility <= 0.0 || ray.y <= 0.0 || !any(greaterThan(stars_color.rgb, vec3(0.0)))) {
 		return vec3(0.0);
+	}
+	// The reference mask draws to depth before the stars with color writes disabled.
+	// Positive orbit/clock opacity enables the silhouette; the lit phase is independent.
+	float moon_mask = 0.0;
+	if (lunar_mask_opacity.x > 0.0) {
+		moon_mask = lunar_silhouette(dot(ray, moon_direction), cos(moon_parameters.z));
+	}
+	if (lunar_mask_opacity.y > 0.0) {
+		moon_mask = max(moon_mask, lunar_silhouette(dot(ray, second_moon_direction), cos(second_moon_parameters.z)));
 	}
 	vec3 pole = use_celestial_timing ? vec3(0.0, 1.0, 0.0) : normalize(vec3(0.0, 0.83, 0.56));
 	float angle_sine = sin(star_rotation);
@@ -208,7 +223,7 @@ vec3 render_stars(vec3 ray) {
 	vec3 celestial_ray = ray * angle_cosine + cross(pole, ray) * angle_sine +
 		pole * dot(pole, ray) * (1.0 - angle_cosine);
 	vec3 stars = texture(star_map, celestial_ray).rgb * 1.4 + texture(galaxy_map, celestial_ray).rgb;
-	return stars * sky_to_linear(stars_color.rgb) * stars_visibility * smoothstep(0.0, 0.24, ray.y);
+	return stars * sky_to_linear(stars_color.rgb) * stars_visibility * smoothstep(0.0, 0.24, ray.y) * (1.0 - moon_mask);
 }
 
 vec3 draw_sun(vec3 atmosphere, vec3 ray) {
@@ -236,8 +251,7 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	vec3 up = cross(direction, side);
 	vec2 moon_xy = vec2(dot(ray, side), dot(ray, up)) / sin(parameters.z);
 	float radius_squared = dot(moon_xy, moon_xy);
-	float edge = max(fwidth(angle_cosine) * 0.48, 0.0000015);
-	float disk = smoothstep(radius_cosine - edge, radius_cosine + edge, angle_cosine);
+	float disk = lunar_silhouette(angle_cosine, radius_cosine);
 	vec3 surface = vec3(moon_xy, sqrt(max(1.0 - radius_squared, 0.0)));
 	float phase_angle = parameters.x * TAU;
 	vec3 light_direction = vec3(sin(phase_angle), 0.0, -cos(phase_angle));
@@ -401,9 +415,10 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 	set_uniform(SNAME("moon_direction"), p_state.moon_direction.normalized());
 	set_uniform(SNAME("second_moon_direction"), p_state.second_moon_direction.normalized());
 	set_uniform(SNAME("moon_parameters"), Vector3(Math::fposmod(p_state.moon_phase, 1.0f),
-			CLAMP(p_state.moon_visibility, 0.0f, 1.0f), CLAMP(p_state.moon_angular_radius, 0.001f, 0.14f)));
+			CLAMP(p_state.moon_visibility, 0.0f, 1.0f), CLAMP(p_state.moon_angular_radius, 0.001f, 0.25f)));
 	set_uniform(SNAME("second_moon_parameters"), Vector3(Math::fposmod(p_state.second_moon_phase, 1.0f),
-			CLAMP(p_state.second_moon_visibility, 0.0f, 1.0f), CLAMP(p_state.second_moon_angular_radius, 0.001f, 0.14f)));
+			CLAMP(p_state.second_moon_visibility, 0.0f, 1.0f), CLAMP(p_state.second_moon_angular_radius, 0.001f, 0.25f)));
+	set_uniform(SNAME("lunar_mask_opacity"), p_state.lunar_mask_opacity);
 	set_uniform(SNAME("stars_visibility"), CLAMP(p_state.stars_visibility, 0.0f, 1.0f));
 	set_uniform(SNAME("stars_color"), p_state.stars_color);
 	set_uniform(SNAME("star_rotation"), p_state.star_rotation);

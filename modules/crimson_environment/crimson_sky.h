@@ -77,6 +77,7 @@ struct CrimsonSkyState {
 	float second_moon_visibility = 0.0f;
 	float moon_angular_radius = 0.012f;
 	float second_moon_angular_radius = 0.008f;
+	Vector2 lunar_mask_opacity;
 	float stars_visibility = 0.0f;
 	float star_rotation = 0.0f;
 	float cloud_transition = 0.0f;

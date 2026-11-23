@@ -134,6 +134,13 @@ real_t get_lunar_visibility(real_t p_angle, real_t p_rise_begin, real_t p_set_en
 	return CLAMP(MIN(rise, set), 0.0, 1.0);
 }
 
+real_t get_lunar_mask_opacity(real_t p_angle, real_t p_rise_begin, real_t p_set_end, real_t p_star_clock) {
+	constexpr real_t margin = 0.5;
+	const real_t rise = (p_angle - p_rise_begin + margin) / margin;
+	const real_t set = (p_set_end + margin - p_angle) / margin;
+	return MIN(p_star_clock, CLAMP(MIN(rise, set), 0.0, 1.0));
+}
+
 WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, const TimePhaseBlend &p_phase) {
 	WeatherPreset::Sample a = p_preset->sample(p_phase.from);
 	if (p_phase.weight <= 0.0) {
@@ -703,6 +710,8 @@ void EnvironmentController::_apply_state() {
 	}
 	sky.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight) * sky.sun_disc_visibility;
 	sky.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
+	const real_t geometric_star_visibility = 1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y);
+	const real_t star_clock = use_climate_phase_timing ? get_star_clock_visibility(current_hour, climate_phase_hours) : geometric_star_visibility;
 	const double elapsed_days = current_day + current_hour / 24.0;
 	sky.moon_phase = Math::fposmod(start_moon_phase + elapsed_days / moon_cycle_days, 1.0);
 	sky.moon_direction = _orbit_direction(solar_angle - Math::TAU * sky.moon_phase);
@@ -722,10 +731,18 @@ void EnvironmentController::_apply_state() {
 		sky.moon_visibility = get_lunar_visibility(primary_angle, 45.0, 135.0);
 		sky.second_moon_visibility = get_lunar_visibility(secondary_angle, 40.0, 140.0);
 		sky.second_moon_color = sky.moon_color;
+		// The silhouette covers 252 of the 256 texels across a quad at distance 512.
+		constexpr real_t aperture_ratio = 252.0 / 256.0;
+		constexpr real_t quad_distance = 512.0;
+		sky.moon_angular_radius = Math::atan(94.0 * aperture_ratio / quad_distance);
+		sky.second_moon_angular_radius = Math::atan(40.0 * aperture_ratio / quad_distance);
+		const bool has_lunar_tint = sky.moon_color.r > 0.0 || sky.moon_color.g > 0.0 || sky.moon_color.b > 0.0;
+		if (has_lunar_tint) {
+			sky.lunar_mask_opacity = Vector2(get_lunar_mask_opacity(primary_angle, 45.0, 135.0, star_clock),
+					second_moon_enabled ? get_lunar_mask_opacity(secondary_angle, 40.0, 140.0, star_clock) : 0.0);
+		}
 	}
 	sky.second_moon_visibility = second_moon_enabled ? sky.second_moon_visibility : 0.0;
-	const real_t geometric_star_visibility = 1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y);
-	const real_t star_clock = use_climate_phase_timing ? get_star_clock_visibility(current_hour, climate_phase_hours) : geometric_star_visibility;
 	sky.stars_visibility = star_clock * Math::lerp(from->get_stars_visibility(), to->get_stars_visibility(), weight);
 	// Climate mode turns the dome once every four game days. Sampling uses the inverse rotation.
 	sky.star_rotation = use_climate_phase_timing
