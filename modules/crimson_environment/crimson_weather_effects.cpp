@@ -153,6 +153,8 @@ void vertex() {
 	visibility *= outdoor_visibility((MODEL_MATRIX * vec4(center, 1.0)).xyz);
 	visibility *= INSTANCE_ID >= opaque_particle_count ? partial_pass_opacity : 1.0;
 
+	vec3 view_center = (MODELVIEW_MATRIX * vec4(center, 1.0)).xyz;
+	float view_depth = max(-view_center.z, 0.10);
 	vec3 face = -center / max(distance_from_eye, 0.001);
 	vec3 up = normalize(-velocity);
 	vec3 width_axis;
@@ -165,9 +167,12 @@ void vertex() {
 		// Keep the flake surface facing the camera when it stretches in gusts.
 		up = normalize(cross(face, width_axis));
 	} else {
-		// Draw the streak in the image plane. Real drop positions still move
-		// in 3D, while the streak avoids the screen-edge fan from forward wind.
-		vec2 projected = -(mat3(VIEW_MATRIX) * velocity).xy;
+		// Differentiate the homogeneous divide so the streak follows the
+		// projected drop, including in an orthographic editor viewport.
+		vec3 view_velocity = mat3(VIEW_MATRIX) * velocity;
+		float clip_w = PROJECTION_MATRIX[2].w * view_center.z + PROJECTION_MATRIX[3].w;
+		float clip_w_velocity = PROJECTION_MATRIX[2].w * view_velocity.z;
+		vec2 projected = -(view_velocity.xy - view_center.xy * (clip_w_velocity / max(clip_w, 0.10)));
 		streak_speed = length(projected);
 		vec2 axis = streak_speed > 0.001 ? projected / streak_speed : vec2(0.0, 1.0);
 		vec3 camera_right = INV_VIEW_MATRIX[0].xyz;
@@ -177,7 +182,6 @@ void vertex() {
 	}
 	float size_seed = variation * variation;
 	float width = snow ? mix(0.010, 0.039, size_seed) : mix(0.0085, 0.018, size_seed);
-	float view_depth = max(-(mat3(VIEW_MATRIX) * center).z, 0.10);
 	float focal_pixels = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5;
 	float pixel_width = width * focal_pixels / view_depth;
 	float support = clamp((snow ? 1.10 : 1.28) / max(pixel_width, 0.001), 1.0, 3.2);
