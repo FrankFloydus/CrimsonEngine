@@ -61,7 +61,7 @@ void CrimsonTerrain::set_show_terrain_overview(bool p_enabled) {
 	if (!Engine::get_singleton()->is_editor_hint() || !is_inside_tree()) {
 		return;
 	}
-	set_process_internal(show_terrain_overview);
+	_set_water_view_processing();
 	if (!_has_height_data()) {
 		return;
 	}

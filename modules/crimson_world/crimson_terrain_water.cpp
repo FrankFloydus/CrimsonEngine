@@ -32,6 +32,7 @@
 
 #include "core/config/engine.h"
 #include "core/io/image.h"
+#include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "scene/3d/camera_3d.h"
@@ -63,7 +64,7 @@ constexpr uint64_t WATER_REFLECTION_UPDATE_INTERVAL_MSEC = 1250;
 
 constexpr const char *WATER_SHADER = R"CRIMSON_WATER(
 shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx, specular_occlusion_disabled;
+render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, specular_occlusion_disabled;
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear_mipmap;
@@ -76,6 +77,8 @@ uniform float weather_rain_intensity = 0.0;
 uniform sampler2D rain_ripple_field : repeat_disable, filter_linear;
 uniform vec2 rain_field_origin;
 uniform float rain_field_span = 0.0;
+uniform vec3 underwater_haze = vec3(0.023, 0.078, 0.094);
+uniform bool underwater_surface_visible = false;
 varying vec2 surface_xz;
 
 float ndc_depth(float depth) {
@@ -172,6 +175,48 @@ vec2 sample_wave(sampler2D normal_texture, mat2 rotation, float period, vec2 scr
 	return transpose(rotation) * (texture(normal_texture, coordinates).xy * 2.0 - 1.0);
 }
 
+vec3 sample_water_underside(vec3 point, vec3 incident, vec3 upward_normal, vec3 up,
+		vec2 screen_uv, mat4 projection, mat4 inverse_projection, float inverse_exposure) {
+	// From below, incident light outside Snell's window reflects back into the water.
+	const float water_ior = 1.333;
+	vec3 air_ray = refract(incident, -upward_normal, water_ior);
+	float facing = clamp(dot(incident, upward_normal), 0.0, 1.0);
+	float reflection_weight = 1.0;
+	vec3 transmitted = vec3(0.0);
+	float upward_exit = dot(air_ray, up);
+	if (upward_exit > 0.0) {
+		float air_facing = clamp(dot(air_ray, upward_normal), 0.0, 1.0);
+		float s = (water_ior * facing - air_facing) / max(water_ior * facing + air_facing, 0.001);
+		float p = (facing - water_ior * air_facing) / max(facing + water_ior * air_facing, 0.001);
+		reflection_weight = mix(1.0, 0.5 * (s * s + p * p), smoothstep(0.0, 0.06, upward_exit));
+		float depth = textureLod(scene_depth, screen_uv, 0.0).r;
+		float reach = 24.0;
+		if (depth > 0.0) {
+			reach = clamp(distance(point, view_position(screen_uv, depth, inverse_projection)), 0.15, 42.0);
+		}
+		vec4 clip = projection * vec4(point + air_ray * reach, 1.0);
+		vec2 air_uv = clip.xy / max(clip.w, 0.001) * 0.5 + 0.5;
+		vec2 edge = min(air_uv, vec2(1.0) - air_uv);
+		float confidence = clip.w > 0.0 ? smoothstep(0.003, 0.095, min(edge.x, edge.y)) : 0.0;
+		if (confidence > 0.0) {
+			float shifted_depth = textureLod(scene_depth, air_uv, 0.0).r;
+			if (shifted_depth > 0.0) {
+				vec3 air_hit = view_position(air_uv, shifted_depth, inverse_projection);
+				confidence *= smoothstep(0.0, 0.18, dot(air_hit - point, up));
+			}
+		}
+		transmitted = textureLod(scene_color, mix(screen_uv, air_uv, confidence), 0.25).rgb;
+	}
+
+	vec3 reflected = underwater_haze / max(inverse_exposure, 0.0001);
+	vec3 water_ray = reflect(incident, -upward_normal);
+	if (reflection_weight > 0.06 && dot(water_ray, up) < -0.001) {
+		vec4 hit = trace_bank_reflection(point, water_ray, -up, 0.23, projection, inverse_projection);
+		reflected = mix(reflected, hit.rgb, hit.a * 0.72);
+	}
+	return mix(transmitted, reflected, reflection_weight);
+}
+
 void fragment() {
 	vec2 swell = sample_wave(swell_normals, mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)), 24.0, vec2(-0.027, 0.014));
 	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058));
@@ -208,58 +253,70 @@ void fragment() {
 	mat3 view_normal_matrix = mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX;
 	vec3 up = normalize(view_normal_matrix * vec3(0.0, 1.0, 0.0));
 	NORMAL = normalize(view_normal_matrix * vec3(surface_normal.x, 1.0, surface_normal.y));
-
-	float depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
-	vec3 bed = depth > 0.0 ? view_position(SCREEN_UV, depth, INV_PROJECTION_MATRIX) : VERTEX - up * 40.0;
-	float depth_y = max(dot(VERTEX - bed, up), 0.0);
-
-	vec2 refraction_uv = clamp(SCREEN_UV + (NORMAL - up).xy * (0.036 * smoothstep(0.0, 1.35, depth_y)),
-			vec2(0.002), vec2(0.998));
-	float shifted_depth = textureLod(scene_depth, refraction_uv, 0.0).r;
-	vec3 shifted_bed = shifted_depth > 0.0 ? view_position(refraction_uv, shifted_depth, INV_PROJECTION_MATRIX) : VERTEX;
-	// A refracted sample has to land on an opaque surface below the water plane.
-	float safe_offset = smoothstep(0.012, 0.48, dot(VERTEX - shifted_bed, up)) *
-			smoothstep(0.012, 0.53, VERTEX.z - shifted_bed.z);
-	vec3 refracted_bed = mix(bed, shifted_bed, safe_offset);
-	float path_length = clamp(distance(VERTEX, refracted_bed), 0.0, 48.0);
-	vec3 behind = vec3(0.0);
-	if (depth > 0.0 || safe_offset > 0.0) {
-		behind = textureLod(scene_color, mix(SCREEN_UV, refraction_uv, safe_offset), 0.0).rgb;
-	}
-
-	const float normal_incidence = 0.0204; // Air/water interface, IOR about 1.333.
 	vec3 viewer = abs(PROJECTION_MATRIX[3][3]) > 0.5 ? vec3(0.0, 0.0, 1.0) : VIEW;
-	float facing = clamp(dot(viewer, NORMAL), 0.0, 1.0);
-	float fresnel = normal_incidence + (1.0 - normal_incidence) * pow(1.0 - facing, 5.0);
-	vec3 transmission = exp(-vec3(0.49, 0.22, 0.145) * path_length);
-	vec3 water_tint = mix(vec3(0.063, 0.218, 0.174), vec3(0.013, 0.086, 0.093), smoothstep(0.35, 7.0, depth_y));
+	if (!FRONT_FACING) {
+		if (!underwater_surface_visible) {
+			discard;
+		}
+		EMISSION = sample_water_underside(VERTEX, -viewer, NORMAL, up, SCREEN_UV, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, EXPOSURE) * EXPOSURE;
+		NORMAL = -NORMAL;
+		ALBEDO = vec3(0.0);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		ALPHA = 1.0;
+	} else {
 
-	float shore = smoothstep(0.015, 0.045, depth_y) * (1.0 - smoothstep(0.12, 0.46, depth_y));
-	float lace = smoothstep(-0.17, 0.24, crosswind.y + ripples.x * 0.6);
-	float foam = 0.30 * shore * lace;
+		float depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
+		vec3 bed = depth > 0.0 ? view_position(SCREEN_UV, depth, INV_PROJECTION_MATRIX) : VERTEX - up * 40.0;
+		float depth_y = max(dot(VERTEX - bed, up), 0.0);
 
-	// Water tint and foam are shaded by the same lights and shadows as the shore.
-	vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * rain_crest * (1.0 - foam);
-	ALBEDO = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
-	// Broaden specular highlights only where unresolved normals would flicker.
-	vec2 dx = dFdx(surface_normal);
-	vec2 dy = dFdy(surface_normal);
-	float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05;
-	float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
-	ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
-	SPECULAR = sqrt(normal_incidence / 0.16);
+		vec2 refraction_uv = clamp(SCREEN_UV + (NORMAL - up).xy * (0.036 * smoothstep(0.0, 1.35, depth_y)),
+				vec2(0.002), vec2(0.998));
+		float shifted_depth = textureLod(scene_depth, refraction_uv, 0.0).r;
+		vec3 shifted_bed = shifted_depth > 0.0 ? view_position(refraction_uv, shifted_depth, INV_PROJECTION_MATRIX) : VERTEX;
+		// A refracted sample has to land on an opaque surface below the water plane.
+		float safe_offset = smoothstep(0.012, 0.48, dot(VERTEX - shifted_bed, up)) *
+				smoothstep(0.012, 0.53, VERTEX.z - shifted_bed.z);
+		vec3 refracted_bed = mix(bed, shifted_bed, safe_offset);
+		float path_length = clamp(distance(VERTEX, refracted_bed), 0.0, 48.0);
+		vec3 behind = vec3(0.0);
+		if (depth > 0.0 || safe_offset > 0.0) {
+			behind = textureLod(scene_color, mix(SCREEN_UV, refraction_uv, safe_offset), 0.0).rgb;
+		}
 
-	vec3 reflection = reflect(-viewer, NORMAL);
-	vec4 screen_reflection = vec4(0.0);
-	if (facing < 0.78 && dot(reflection, up) > 0.001) {
-		screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-		screen_reflection.a *= (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - foam);
+		const float normal_incidence = 0.0204; // Air/water interface, IOR about 1.333.
+		float facing = clamp(dot(viewer, NORMAL), 0.0, 1.0);
+		float fresnel = normal_incidence + (1.0 - normal_incidence) * pow(1.0 - facing, 5.0);
+		vec3 transmission = exp(-vec3(0.49, 0.22, 0.145) * path_length);
+		vec3 water_tint = mix(vec3(0.063, 0.218, 0.174), vec3(0.013, 0.086, 0.093), smoothstep(0.35, 7.0, depth_y));
+
+		float shore = smoothstep(0.015, 0.045, depth_y) * (1.0 - smoothstep(0.12, 0.46, depth_y));
+		float lace = smoothstep(-0.17, 0.24, crosswind.y + ripples.x * 0.6);
+		float foam = 0.30 * shore * lace;
+
+		// Water tint and foam are shaded by the same lights and shadows as the shore.
+		vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * rain_crest * (1.0 - foam);
+		ALBEDO = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
+		// Broaden specular highlights only where unresolved normals would flicker.
+		vec2 dx = dFdx(surface_normal);
+		vec2 dy = dFdy(surface_normal);
+		float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05;
+		float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
+		ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
+		SPECULAR = sqrt(normal_incidence / 0.16);
+
+		vec3 reflection = reflect(-viewer, NORMAL);
+		vec4 screen_reflection = vec4(0.0);
+		if (facing < 0.78 && dot(reflection, up) > 0.001) {
+			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+			screen_reflection.a *= (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - foam);
+		}
+		// Godot supplies the active sky radiance and reflection probes for missed rays.
+		RADIANCE = screen_reflection;
+		// Screen color is already lit. Add only its transmitted portion at render exposure.
+		EMISSION = behind * transmission * ((1.0 - fresnel) * (1.0 - foam)) * EXPOSURE;
+		ALPHA = 1.0;
 	}
-	// Godot supplies the active sky radiance and reflection probes for missed rays.
-	RADIANCE = screen_reflection;
-	// Screen color is already lit. Add only its transmitted portion at render exposure.
-	EMISSION = behind * transmission * ((1.0 - fresnel) * (1.0 - foam)) * EXPOSURE;
-	ALPHA = 1.0;
 }
 )CRIMSON_WATER";
 
@@ -391,15 +448,18 @@ void CrimsonTerrain::set_water_weather_rain(real_t p_intensity) {
 		const Ref<ShaderMaterial> material = water_surface->get_material_override();
 		material->set_shader_parameter(SNAME("weather_rain_intensity"), intensity);
 	}
-	_set_water_rain_processing();
+	if (intensity <= 0.0) {
+		_hide_water_rain();
+	}
 }
 
-void CrimsonTerrain::_set_water_rain_processing() {
+void CrimsonTerrain::_set_water_view_processing() {
 	const bool active = is_inside_tree() && water_surface && water_enabled && has_terrain() &&
-			water_weather_rain > 0.0 && DisplayServer::get_singleton()->get_name() != "headless";
-	set_process_internal(active);
+			DisplayServer::get_singleton()->get_name() != "headless";
+	set_process_internal(active || (Engine::get_singleton()->is_editor_hint() && show_terrain_overview));
 	if (!active) {
 		_hide_water_rain();
+		_set_water_wet_view(false);
 	}
 }
 
@@ -413,17 +473,11 @@ void CrimsonTerrain::_hide_water_rain() {
 	water_rain_field.stop();
 }
 
-void CrimsonTerrain::_update_water_rain() {
-	const Camera3D *camera = _get_water_camera();
-	if (!camera) {
-		_hide_water_rain();
-		return;
-	}
-	const Vector3 local = to_local(camera->get_global_position());
-	const real_t height = local.y - water_level;
-	const Vector2 authored = Vector2(local.x, local.z) + Vector2(water_origin_cell) * real_t(cell_size);
-	const Rect2 water_area(Vector2(), Vector2(cell_count) * real_t(cell_size));
-	if (height < 0.0 || height >= CrimsonWaterRain::FIELD_SPAN * 0.9 ||
+void CrimsonTerrain::_update_water_rain(const Vector3 &p_eye, const Vector2 &p_extent) {
+	const real_t height = p_eye.y - water_level;
+	const Vector2 authored = Vector2(p_eye.x, p_eye.z) + Vector2(water_origin_cell) * real_t(cell_size);
+	const Rect2 water_area(Vector2(), p_extent);
+	if (height <= -CrimsonWaterRain::FIELD_SPAN * 0.45 || height >= CrimsonWaterRain::FIELD_SPAN * 0.9 ||
 			!water_area.grow(CrimsonWaterRain::FIELD_SPAN * 0.5).has_point(authored)) {
 		_hide_water_rain();
 		return;
@@ -443,6 +497,106 @@ void CrimsonTerrain::_update_water_rain() {
 	} else if (old_origin != water_rain_field.get_origin()) {
 		material->set_shader_parameter(SNAME("rain_field_origin"), water_rain_field.get_origin());
 	}
+}
+
+bool CrimsonTerrain::_is_wet_near_point(const Vector3 &p_point, const Vector2 &p_extent) {
+	const Vector2 position(p_point.x, p_point.z);
+	if (p_point.y >= 0.0 || !Rect2(Vector2(), p_extent).has_point(position)) {
+		return false;
+	}
+
+	// Editing already owns the detailed surface. Runtime can classify the water
+	// column with the compact bake without bringing the full sculpt data into play.
+	const bool detailed = _has_height_data();
+	if (!detailed) {
+		const String path = get_distant_heightfield_path();
+		if (water_ground_heightfield_path != path) {
+			water_ground_heightfield_path = path;
+			water_ground_heightfield = ResourceLoader::exists(path, "Image") ? ResourceLoader::load(path, "Image") : Ref<Resource>();
+		}
+		if (water_ground_heightfield.is_null() || water_ground_heightfield->get_format() != Image::FORMAT_RF ||
+				water_ground_heightfield->get_size() != cell_count * DISTANT_SEGMENTS_PER_CELL + Vector2i(1, 1)) {
+			return true;
+		}
+	}
+
+	const int segments = detailed ? SEGMENTS_PER_CELL : DISTANT_SEGMENTS_PER_CELL;
+	const Size2i sample_count = cell_count * segments + Vector2i(1, 1);
+	const Vector2 sample = position * (real_t(segments) / cell_size);
+	const Vector2i northwest = Vector2i(sample.floor()).min(sample_count - Vector2i(2, 2));
+	const Vector2 weight = sample - Vector2(northwest);
+	const auto height = [&](int p_x, int p_z) -> real_t {
+		const Vector2i texel = northwest + Vector2i(p_x, p_z);
+		return detailed ? heights[texel.y * sample_count.x + texel.x] : water_ground_heightfield->get_pixelv(texel).r;
+	};
+	const real_t ne = height(1, 0);
+	const real_t sw = height(0, 1);
+	// Interpolate the same two triangles used by a baked terrain quad.
+	const real_t ground = weight.x + weight.y <= 1.0
+			? height(0, 0) * (1.0 - weight.x - weight.y) + ne * weight.x + sw * weight.y
+			: height(1, 1) * (weight.x + weight.y - 1.0) + ne * (1.0 - weight.y) + sw * (1.0 - weight.x);
+	return ground < water_level && p_point.y + water_level + 0.01 >= ground;
+}
+
+void CrimsonTerrain::_set_water_wet_view(bool p_enabled) {
+	if (water_has_wet_view == p_enabled) {
+		return;
+	}
+	water_has_wet_view = p_enabled;
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	material->set_shader_parameter(SNAME("underwater_surface_visible"), p_enabled);
+	if (!p_enabled) {
+		water_immersion.stop();
+	}
+}
+
+void CrimsonTerrain::_update_water_immersion(Camera3D *p_camera, const Vector2 &p_extent) {
+	const Vector2 authored_origin = Vector2(water_origin_cell) * real_t(cell_size);
+	const Transform3D world_from_water = get_global_transform() * Transform3D(Basis(), Vector3(-authored_origin.x, water_level, -authored_origin.y));
+	const Transform3D water_from_camera = world_from_water.affine_inverse() * p_camera->get_camera_transform();
+	const Projection projection = p_camera->get_camera_projection();
+	Vector3 corners[8];
+	if (!projection.get_endpoints(water_from_camera, corners)) {
+		_set_water_wet_view(false);
+		return;
+	}
+	// The near plane can straddle the surface while the eye is still above it.
+	const Vector3 center = (corners[4] + corners[5] + corners[6] + corners[7]) * 0.25;
+	bool wet = _is_wet_near_point(center, p_extent);
+	for (int i = 4; i < 8 && !wet; ++i) {
+		wet = _is_wet_near_point(corners[i], p_extent);
+	}
+	_set_water_wet_view(wet);
+	if (!wet) {
+		return;
+	}
+	const Ref<Environment> environment = get_world_3d()->get_environment();
+	const real_t energy = environment.is_valid() ? environment->get_ambient_light_energy() : 1.0;
+	const real_t illumination = Math::lerp(real_t(0.13), real_t(1.0), CLAMP(energy * real_t(1.25), real_t(0.0), real_t(1.0)));
+	const Color haze = Color(0.036, 0.083, 0.075) * water_weather_tint * illumination;
+	if (water_underwater_haze != haze) {
+		water_underwater_haze = haze;
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("underwater_haze"), Vector3(haze.r, haze.g, haze.b));
+	}
+	water_immersion.update(p_camera, world_from_water, p_extent, haze);
+}
+
+void CrimsonTerrain::_update_water_view() {
+	if (!water_surface || !water_enabled || !has_terrain()) {
+		return;
+	}
+	Camera3D *camera = _get_water_camera();
+	if (!camera) {
+		_hide_water_rain();
+		_set_water_wet_view(false);
+		return;
+	}
+	const Vector2 extent = Vector2(cell_count) * real_t(cell_size);
+	if (water_weather_rain > 0.0) {
+		_update_water_rain(to_local(camera->get_camera_transform().origin), extent);
+	}
+	_update_water_immersion(camera, extent);
 }
 
 void CrimsonTerrain::_stop_water_reflection_updates() {
@@ -472,7 +626,7 @@ Camera3D *CrimsonTerrain::_get_water_camera() const {
 				: nullptr;
 	}
 #endif
-	return camera;
+	return camera && camera->get_world_3d() == get_world_3d() ? camera : nullptr;
 }
 
 void CrimsonTerrain::_update_water_reflection_probe() {
@@ -494,6 +648,7 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 		if (water_reflection_probe && water_reflection_probe->is_visible()) {
 			water_reflection_probe->hide();
 			water_surface->set_layer_mask(1);
+			water_reflection_next_update = 0;
 		}
 		return;
 	}
@@ -562,7 +717,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 			water_surface->hide();
 		}
 		_stop_water_reflection_updates();
-		_set_water_rain_processing();
+		_set_water_view_processing();
 		return;
 	}
 
@@ -601,7 +756,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 	const Vector2 center = extent * real_t(0.5) - origin;
 	water_surface->set_position(Vector3(center.x, water_level, center.y));
 	water_surface->show();
-	_set_water_rain_processing();
+	_set_water_view_processing();
 	if (water_scene_reflections && DisplayServer::get_singleton()->get_name() != "headless" &&
 			RenderingServer::get_singleton()->get_current_rendering_method() == "forward_plus") {
 		SceneTree *tree = get_tree();

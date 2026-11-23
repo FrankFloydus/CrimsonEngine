@@ -107,11 +107,12 @@ void CrimsonTerrain::_notification(int p_what) {
 	if (p_what == NOTIFICATION_READY) {
 		_refresh_water_surface();
 	} else if (p_what == NOTIFICATION_INTERNAL_PROCESS) {
-		_update_water_rain();
+		_update_water_view();
 	} else if (p_what == NOTIFICATION_EXIT_TREE) {
 		_stop_water_reflection_updates();
 		set_process_internal(false);
 		_hide_water_rain();
+		_set_water_wet_view(false);
 	}
 	if (!Engine::get_singleton()->is_editor_hint()) {
 		return;

@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "crimson_water_immersion.h"
 #include "crimson_water_rain.h"
 
 #include "core/math/aabb.h"
@@ -90,15 +91,24 @@ class CrimsonTerrain : public Node3D {
 	real_t water_weather_rain = 0.0;
 	CrimsonWaterRain water_rain_field;
 	bool water_rain_field_visible = false;
+	CrimsonWaterImmersion water_immersion;
+	Ref<Image> water_ground_heightfield;
+	String water_ground_heightfield_path;
+	Color water_underwater_haze;
+	bool water_has_wet_view = false;
 	StringName water_rendering_group;
 
 	void _refresh_water_surface();
 	Camera3D *_get_water_camera() const;
 	void _update_water_reflection_probe();
 	void _stop_water_reflection_updates();
-	void _set_water_rain_processing();
-	void _update_water_rain();
+	void _set_water_view_processing();
+	void _update_water_view();
+	void _update_water_rain(const Vector3 &p_eye, const Vector2 &p_extent);
 	void _hide_water_rain();
+	void _update_water_immersion(Camera3D *p_camera, const Vector2 &p_extent);
+	void _set_water_wet_view(bool p_enabled);
+	bool _is_wet_near_point(const Vector3 &p_point, const Vector2 &p_extent);
 
 #ifdef TOOLS_ENABLED
 	Vector<uint32_t> ground_material_versions;
