@@ -97,14 +97,15 @@ real_t get_star_clock_visibility(double p_hour, const Vector4 &p_windows) {
 	return 1.0 - morning + evening;
 }
 
-struct SolarDiskState {
-	Vector3 direction;
+struct ClimateSolarState {
+	Vector3 disc_direction;
+	Vector3 key_direction;
 	real_t visibility;
 	real_t angular_radius;
 	real_t occlusion_radius;
 };
 
-SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
+ClimateSolarState sample_climate_solar(double p_hour, const Vector4 &p_windows) {
 	// The disk ramps are centered on the authored windows, before their
 	// outer half-hour extension used by weather palettes.
 	constexpr double color_extension = 0.5;
@@ -115,18 +116,29 @@ SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
 	const double dusk_midpoint = (p_windows.z + dusk_end) * 0.5;
 	const double rise_start = dawn_midpoint - fade_half_width;
 	const double set_end = dusk_midpoint + fade_half_width;
-	const double rise = CLAMP(Math::inverse_lerp(rise_start, dawn_midpoint + fade_half_width, p_hour), 0.0, 1.0);
-	const double set = CLAMP(Math::inverse_lerp(dusk_midpoint - fade_half_width, set_end, p_hour), 0.0, 1.0);
-	const double travel = CLAMP(Math::inverse_lerp(rise_start, set_end, p_hour), 0.0, 1.0);
+	constexpr double hours_per_day = 24.0;
+	// Extreme custom windows can exceed a full day after adding their fade intervals.
+	constexpr double minimum_return_hours = 0.001;
+	const double authored_visible_hours = set_end - rise_start;
+	const double visible_hours = authored_visible_hours < hours_per_day ? authored_visible_hours : hours_per_day - minimum_return_hours;
+	const double elapsed = Math::fposmod(p_hour - rise_start, hours_per_day);
+	const bool rising_to_setting = elapsed <= visible_hours;
+	const double arc_progress = rising_to_setting ? elapsed / visible_hours : (elapsed - visible_hours) / (hours_per_day - visible_hours);
+	const double travel = rising_to_setting ? arc_progress : 1.0 - arc_progress;
+	const double rise = CLAMP(elapsed / (2.0 * fade_half_width), 0.0, 1.0);
+	const double set = CLAMP((visible_hours - elapsed) / (2.0 * fade_half_width), 0.0, 1.0);
+
 	constexpr real_t east_extreme = 400.0;
 	constexpr real_t north_distance = 25.0;
+	constexpr real_t key_height = 100.0;
 	const real_t east = east_extreme * (1.0 - 2.0 * travel);
-	const Vector3 position(east, east_extreme - Math::abs(east), -north_distance);
-	const real_t distance = position.length();
+	const Vector3 disc_position(east, east_extreme - Math::abs(east), -north_distance);
+	const Vector3 key_direction = Vector3(east, key_height, -north_distance).normalized();
+	const real_t distance = disc_position.length();
 	// The core occupies about 3.4% of the solar billboard's full width.
 	constexpr real_t core_half_width = 425.0 * (17.5 / 512.0);
 	constexpr real_t proxy_half_width = 17.0;
-	return { position / distance, real_t(MIN(rise, 1.0 - set)), Math::atan(core_half_width / distance), Math::atan(proxy_half_width / distance) };
+	return { disc_position / distance, key_direction, real_t(MIN(rise, set)), Math::atan(core_half_width / distance), Math::atan(proxy_half_width / distance) };
 }
 
 Vector3 get_lunar_direction(real_t p_angle_degrees, real_t p_orbit_tilt) {
@@ -160,6 +172,7 @@ WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, 
 	a.sky_lower = blend_radiance(a.sky_lower, b.sky_lower, weight);
 	a.sky_horizon = blend_radiance(a.sky_horizon, b.sky_horizon, weight);
 	a.sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
+	a.world_light_color = blend_radiance(a.world_light_color, b.world_light_color, weight);
 	a.sun_disc_color = blend_radiance(a.sun_disc_color, b.sun_disc_color, weight);
 	a.sun_glare_color = blend_radiance(a.sun_glare_color, b.sun_glare_color, weight);
 	a.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
@@ -739,20 +752,46 @@ void EnvironmentController::_apply_state() {
 	render_environment->set_fog_density(fog_density);
 	render_environment->set_fog_enabled(fog_density > 0.0f);
 
-	// Drive the authored world key separately from the disks. During the night
-	// it returns across the upper hemisphere while the visual sun is below it.
-	const real_t key_angle = solar_angle <= Math::PI ? solar_angle : Math::TAU - solar_angle;
-	Vector3 key_direction = _orbit_direction(key_angle);
-	key_direction.y = MAX(key_direction.y, real_t(0.12));
+	const Basis celestial_orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
+	const ClimateSolarState climate_solar = use_climate_phase_timing ? sample_climate_solar(current_hour, climate_phase_hours) : ClimateSolarState{};
+	Vector3 key_direction;
+	if (use_climate_phase_timing) {
+		key_direction = celestial_orientation.xform(climate_solar.key_direction);
+	} else {
+		const real_t key_angle = solar_angle <= Math::PI ? solar_angle : Math::TAU - solar_angle;
+		key_direction = _orbit_direction(key_angle);
+		key_direction.y = MAX(key_direction.y, real_t(0.12));
+	}
 	const Color sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
-	const Color night_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
-	const float night_energy = Math::lerp(a.night_key_energy, b.night_key_energy, weight);
 	const float lightning = weather_effects.get_lightning_energy();
 	const Color lightning_color(0.78, 0.85, 1.0);
 	const float lightning_weight = MIN(lightning, 1.0f);
+	const bool authored_from = use_climate_phase_timing && from->get_world_light_color().is_valid();
+	const bool authored_to = use_climate_phase_timing && to->get_world_light_color().is_valid();
+	Color key_color;
+	float key_energy;
+	if ((authored_from && weight < 1.0) || (authored_to && weight > 0.0)) {
+		const auto endpoint_radiance = [night](const WeatherPreset::Sample &p_weather, bool p_authored) {
+			if (p_authored) {
+				return p_weather.world_light_color.srgb_to_linear();
+			}
+			return p_weather.sun_color.srgb_to_linear().lerp(p_weather.night_key_color.srgb_to_linear(), night) *
+					MAX(p_weather.sun_energy, p_weather.night_key_energy * night);
+		};
+		Color radiance = endpoint_radiance(a, authored_from).lerp(endpoint_radiance(b, authored_to), weight);
+		radiance += lightning_color.srgb_to_linear() * lightning;
+		key_energy = MAX(0.0f, MAX(radiance.r, MAX(radiance.g, radiance.b)));
+		key_color = key_energy > 0.0f ? (radiance / key_energy).linear_to_srgb() : Color(0, 0, 0);
+		key_color.a = 1.0f;
+	} else {
+		const Color night_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
+		const float night_energy = Math::lerp(a.night_key_energy, b.night_key_energy, weight);
+		key_color = blend_radiance(blend_radiance(sun_color, night_color, night), lightning_color, lightning_weight);
+		key_energy = MAX(sun_energy, night_energy * night) + lightning;
+	}
 	render_sun->set_global_basis(Basis::looking_at(-key_direction));
-	render_sun->set_color(blend_radiance(blend_radiance(sun_color, night_color, night), lightning_color, lightning_weight));
-	render_sun->set_param(Light3D::PARAM_ENERGY, MAX(sun_energy, night_energy * night) + lightning);
+	render_sun->set_color(key_color);
+	render_sun->set_param(Light3D::PARAM_ENERGY, key_energy);
 
 	// The original scene grade is retained as the daylight target. A strong
 	// display-space contrast clips the darkest materials to black at night.
@@ -779,14 +818,12 @@ void EnvironmentController::_apply_state() {
 	sky.sun_disc_color = blend_radiance(a.sun_disc_color, b.sun_disc_color, weight);
 	sky.sun_glare_color = blend_radiance(a.sun_glare_color, b.sun_glare_color, weight);
 	sky.sun_disc_visibility = Math::smoothstep(real_t(-0.009), real_t(0.009), sun_direction.y);
-	const Basis celestial_orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
 	glare_probe_radius = 0.0;
 	if (use_climate_phase_timing) {
-		const SolarDiskState disk = sample_solar_disk(current_hour, climate_phase_hours);
-		sky.sun_disc_direction = celestial_orientation.xform(disk.direction);
-		sky.sun_disc_visibility = disk.visibility;
-		sky.sun_disc_radius = disk.angular_radius;
-		glare_probe_radius = disk.occlusion_radius;
+		sky.sun_disc_direction = celestial_orientation.xform(climate_solar.disc_direction);
+		sky.sun_disc_visibility = climate_solar.visibility;
+		sky.sun_disc_radius = climate_solar.angular_radius;
+		glare_probe_radius = climate_solar.occlusion_radius;
 	}
 	sky.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight) * sky.sun_disc_visibility;
 	glare_direction = Basis::from_euler(render_environment->get_sky_rotation()).xform(sky.sun_disc_direction);

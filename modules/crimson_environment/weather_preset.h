@@ -109,6 +109,7 @@ class WeatherPreset : public Resource {
 	Ref<Gradient> sky_lower;
 	Ref<Gradient> sky_horizon;
 	Ref<Gradient> sun_color;
+	Ref<Gradient> world_light_color;
 	Ref<Gradient> sun_disc_color;
 	Ref<Gradient> sun_glare_color;
 	Ref<Gradient> stars_color;
@@ -156,6 +157,7 @@ public:
 		Color sky_horizon = Color(0.60, 0.74, 0.87);
 		Color sky_lower = sky_top.lerp(sky_horizon, 0.52f);
 		Color sun_color = Color(1.0, 0.95, 0.86);
+		Color world_light_color = Color(0, 0, 0);
 		Color sun_disc_color = sun_color;
 		Color sun_glare_color = Color(0.0, 0.0, 0.0);
 		Color stars_color = Color(1.0, 1.0, 1.0);
@@ -183,6 +185,9 @@ public:
 	Ref<Gradient> get_sky_horizon() const { return sky_horizon; }
 	void set_sun_color(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_sun_color() const { return sun_color; }
+	// The climate key track stores full radiance in source-color encoding.
+	void set_world_light_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_world_light_color() const { return world_light_color; }
 	void set_sun_disc_color(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_sun_disc_color() const { return sun_disc_color; }
 	void set_sun_glare_color(const Ref<Gradient> &p_track);

@@ -223,6 +223,8 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_sky_horizon"), &WeatherPreset::get_sky_horizon);
 	ClassDB::bind_method(D_METHOD("set_sun_color", "track"), &WeatherPreset::set_sun_color);
 	ClassDB::bind_method(D_METHOD("get_sun_color"), &WeatherPreset::get_sun_color);
+	ClassDB::bind_method(D_METHOD("set_world_light_color", "track"), &WeatherPreset::set_world_light_color);
+	ClassDB::bind_method(D_METHOD("get_world_light_color"), &WeatherPreset::get_world_light_color);
 	ClassDB::bind_method(D_METHOD("set_sun_disc_color", "track"), &WeatherPreset::set_sun_disc_color);
 	ClassDB::bind_method(D_METHOD("get_sun_disc_color"), &WeatherPreset::get_sun_disc_color);
 	ClassDB::bind_method(D_METHOD("set_sun_glare_color", "track"), &WeatherPreset::set_sun_glare_color);
@@ -307,6 +309,9 @@ void WeatherPreset::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stars_visibility", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_stars_visibility", "get_stars_visibility");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "moon_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_moon_color", "get_moon_color");
 
+	ADD_GROUP("World Lighting", "world_light_");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "world_light_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_world_light_color", "get_world_light_color");
+
 	ADD_GROUP("Night Lighting", "night_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "night_key_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_night_key_color", "get_night_key_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "night_key_energy", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_night_key_energy", "get_night_key_energy");
@@ -350,7 +355,7 @@ void WeatherPreset::_bind_methods() {
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
 	if (sky_top.ptr() == p_track || sky_lower.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
-			sun_disc_color.ptr() == p_track || sun_glare_color.ptr() == p_track || stars_color.ptr() == p_track || moon_color.ptr() == p_track ||
+			world_light_color.ptr() == p_track || sun_disc_color.ptr() == p_track || sun_glare_color.ptr() == p_track || stars_color.ptr() == p_track || moon_color.ptr() == p_track ||
 			ambient_color.ptr() == p_track || fog_color.ptr() == p_track || fog_far_color.ptr() == p_track ||
 			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track ||
 			night_key_color.ptr() == p_track || night_key_energy.ptr() == p_track ||
@@ -399,6 +404,10 @@ void WeatherPreset::set_sky_horizon(const Ref<Gradient> &p_track) {
 
 void WeatherPreset::set_sun_color(const Ref<Gradient> &p_track) {
 	_set_track(sun_color, p_track);
+}
+
+void WeatherPreset::set_world_light_color(const Ref<Gradient> &p_track) {
+	_set_track(world_light_color, p_track);
 }
 
 void WeatherPreset::set_sun_disc_color(const Ref<Gradient> &p_track) {
@@ -612,6 +621,7 @@ WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	value.sky_horizon = sample_color(sky_horizon, phase, fallback_horizon);
 	value.sky_lower = sample_color(sky_lower, phase, value.sky_top.lerp(value.sky_horizon, 0.52f));
 	value.sun_color = sample_color(sun_color, phase, value.sun_color.lerp(twilight_sun, twilight));
+	value.world_light_color = sample_color(world_light_color, phase, value.world_light_color);
 	value.sun_disc_color = sample_color(sun_disc_color, phase, value.sun_color);
 	value.sun_glare_color = sample_color(sun_glare_color, phase, value.sun_glare_color);
 	value.stars_color = sample_color(stars_color, phase, value.stars_color);
