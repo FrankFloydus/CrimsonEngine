@@ -56,8 +56,6 @@ constexpr int RAIN_CAPACITY = 4700;
 constexpr int SNOW_CAPACITY = 4200;
 constexpr int RAIN_DISTANCE_CAPACITY = 7700;
 constexpr int SNOW_DISTANCE_CAPACITY = 9200;
-constexpr real_t RAIN_FALL_SPEED = 13.4;
-constexpr real_t SNOW_FALL_SPEED = 1.95;
 constexpr int PARTICLES_PER_PASS = 1000;
 constexpr int SAMPLE_RATE = 16000;
 const Vector3 NEAR_VOLUME(18.0, 12.0, 18.0);
@@ -135,7 +133,7 @@ void vertex() {
 	variation = INSTANCE_CUSTOM.w;
 	vec3 velocity = vec3(wind.x, -fall_speed, wind.y);
 	vec3 drift = displacement;
-	float gust = smoothstep(4.0, 17.0, length(wind));
+	float gust = smoothstep(0.75, 3.4, length(wind) / fall_speed);
 	rotation = variation * TAU;
 	if (snow) {
 		float phase = variation * 23.0 + INSTANCE_CUSTOM.z * 5.0;
@@ -256,7 +254,6 @@ MultiMeshInstance3D *make_particles(Node3D *p_root, bool p_snow, bool p_far_laye
 	material->set_shader_parameter(SNAME("snow"), p_snow);
 	material->set_shader_parameter(SNAME("far_layer"), p_far_layer);
 	material->set_shader_parameter(SNAME("volume"), volume);
-	material->set_shader_parameter(SNAME("fall_speed"), p_snow ? SNOW_FALL_SPEED : RAIN_FALL_SPEED);
 
 	MultiMeshInstance3D *particles = memnew(MultiMeshInstance3D);
 	if (p_far_layer) {
@@ -271,7 +268,7 @@ MultiMeshInstance3D *make_particles(Node3D *p_root, bool p_snow, bool p_far_laye
 	return particles;
 }
 
-void update_particles(MultiMeshInstance3D *p_particles, real_t p_intensity, const Vector3 &p_volume, const Vector3 &p_center, const Vector3 &p_displacement, const Vector2 &p_wind, real_t p_luminance) {
+void update_particles(MultiMeshInstance3D *p_particles, real_t p_intensity, const Vector3 &p_volume, const Vector3 &p_center, const Vector3 &p_displacement, const Vector2 &p_wind, real_t p_fall_speed, real_t p_luminance) {
 	const Ref<MultiMesh> mesh = p_particles->get_multimesh();
 	const int capacity = mesh->get_instance_count();
 	const real_t particle_count = p_intensity * capacity;
@@ -286,6 +283,7 @@ void update_particles(MultiMeshInstance3D *p_particles, real_t p_intensity, cons
 	material->set_shader_parameter(SNAME("center_mod"), p_center.posmodv(p_volume));
 	material->set_shader_parameter(SNAME("displacement"), p_displacement.posmodv(p_volume));
 	material->set_shader_parameter(SNAME("wind"), p_wind);
+	material->set_shader_parameter(SNAME("fall_speed"), p_fall_speed);
 	// Keep completed passes visible and fade just the last pass, including a
 	// smaller final pass when the batch capacity isn't a multiple of 1,000.
 	const int opaque_count = ((visible - 1) / PARTICLES_PER_PASS) * PARTICLES_PER_PASS;
@@ -391,7 +389,7 @@ void CrimsonWeatherEffects::_update_audio(Node3D *p_root, real_t p_rain, bool p_
 	}
 }
 
-void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_center, const Vector2 &p_wind, bool p_snow) {
+void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_center, const Vector2 &p_wind, real_t p_fall_speed) {
 #ifdef RD_ENABLED
 	RenderingServer *renderer = RenderingServer::get_singleton();
 	if (!shelter_field && !renderer->get_rendering_device()) {
@@ -399,7 +397,7 @@ void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_cen
 	}
 
 	// Aim the shared capture along the active weather's precipitation path.
-	const Vector3 upstream = Vector3(-p_wind.x, p_snow ? SNOW_FALL_SPEED : RAIN_FALL_SPEED, -p_wind.y).normalized();
+	const Vector3 upstream = Vector3(-p_wind.x, p_fall_speed, -p_wind.y).normalized();
 	const Vector3 anchor = (p_center + upstream * 8.0).snappedf(SHELTER_SNAP);
 	const uint64_t now = OS::get_singleton()->get_ticks_msec();
 	if (shelter_field && shelter_next_update > now) {
@@ -446,7 +444,7 @@ void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_cen
 #endif
 }
 
-void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, bool p_shelter_snow, double p_delta, bool p_play_audio, real_t p_luminance) {
+void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, real_t p_rain_fall_speed, real_t p_snow_fall_speed, real_t p_shelter_fall_speed, double p_delta, bool p_play_audio, real_t p_luminance) {
 	const real_t rain = CLAMP(p_rain, 0.0, 1.0);
 	const real_t snow = CLAMP(p_snow, 0.0, 1.0);
 	_update_lightning(CLAMP(p_thunder, 0.0, 1.0), p_delta);
@@ -496,21 +494,21 @@ void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_r
 		snow_fall -= reposition.y;
 	}
 	horizontal_drift = (horizontal_drift + wind * p_delta).posmod(FAR_VOLUME.x);
-	rain_fall = Math::fposmod(rain_fall + RAIN_FALL_SPEED * p_delta, double(FAR_VOLUME.y));
-	snow_fall = Math::fposmod(snow_fall + SNOW_FALL_SPEED * p_delta, double(FAR_VOLUME.y));
+	rain_fall = Math::fposmod(rain_fall + p_rain_fall_speed * p_delta, double(FAR_VOLUME.y));
+	snow_fall = Math::fposmod(snow_fall + p_snow_fall_speed * p_delta, double(FAR_VOLUME.y));
 	root->set_global_position(center);
 	root->show();
 	if (rain > 0.0 || snow > 0.0) {
-		_update_shelter(root, center, wind, p_shelter_snow);
+		_update_shelter(root, center, wind, p_shelter_fall_speed);
 	}
 	const Vector3 rain_displacement(horizontal_drift.x, -rain_fall, horizontal_drift.y);
 	const Vector3 snow_displacement(horizontal_drift.x, -snow_fall, horizontal_drift.y);
 	const real_t storm = Math::smoothstep(real_t(0.65), real_t(0.96), rain);
-	const real_t blizzard = Math::smoothstep(real_t(0.66), real_t(1.0), snow) * Math::smoothstep(real_t(4.0), real_t(14.0), wind.length());
-	update_particles(rain_mesh, rain, NEAR_VOLUME, center, rain_displacement, wind, luminance);
-	update_particles(snow_mesh, snow, NEAR_VOLUME, center, snow_displacement, wind, luminance);
-	update_particles(rain_distance_mesh, rain * Math::lerp(real_t(0.44), real_t(0.92), storm), FAR_VOLUME, center, rain_displacement, wind, luminance);
-	update_particles(snow_distance_mesh, snow * Math::lerp(real_t(0.31), real_t(1.0), blizzard), FAR_VOLUME, center, snow_displacement, wind, luminance);
+	const real_t blizzard = Math::smoothstep(real_t(0.66), real_t(1.0), snow) * Math::smoothstep(real_t(1.25), real_t(3.3), wind.length() / p_snow_fall_speed);
+	update_particles(rain_mesh, rain, NEAR_VOLUME, center, rain_displacement, wind, p_rain_fall_speed, luminance);
+	update_particles(snow_mesh, snow, NEAR_VOLUME, center, snow_displacement, wind, p_snow_fall_speed, luminance);
+	update_particles(rain_distance_mesh, rain * Math::lerp(real_t(0.44), real_t(0.92), storm), FAR_VOLUME, center, rain_displacement, wind, p_rain_fall_speed, luminance);
+	update_particles(snow_distance_mesh, snow * Math::lerp(real_t(0.31), real_t(1.0), blizzard), FAR_VOLUME, center, snow_displacement, wind, p_snow_fall_speed, luminance);
 
 	// A headless run can advance and exit before the dummy mixer gets a
 	// callback to retire streams. Build the same audio resources without

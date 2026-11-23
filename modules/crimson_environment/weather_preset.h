@@ -94,6 +94,10 @@ class WeatherPreset : public Resource {
 	real_t snow_intensity = 0.0;
 	real_t thunder_intensity = 0.0;
 	Vector2 precipitation_wind;
+	real_t rain_fall_speed = 13.4;
+	real_t snow_fall_speed = 1.95;
+	bool precipitation_use_incoming_wind_direction = false;
+	real_t precipitation_wind_direction_variation = 0.0;
 	real_t precipitation_fade_in_start = 0.0;
 	real_t precipitation_fade_out_end = 1.0;
 
@@ -167,6 +171,14 @@ public:
 	real_t get_thunder_intensity() const { return thunder_intensity; }
 	void set_precipitation_wind(const Vector2 &p_wind);
 	Vector2 get_precipitation_wind() const { return precipitation_wind; }
+	void set_rain_fall_speed(real_t p_speed);
+	real_t get_rain_fall_speed() const { return rain_fall_speed; }
+	void set_snow_fall_speed(real_t p_speed);
+	real_t get_snow_fall_speed() const { return snow_fall_speed; }
+	void set_precipitation_use_incoming_wind_direction(bool p_enabled);
+	bool is_precipitation_using_incoming_wind_direction() const { return precipitation_use_incoming_wind_direction; }
+	void set_precipitation_wind_direction_variation(real_t p_degrees);
+	real_t get_precipitation_wind_direction_variation() const { return precipitation_wind_direction_variation; }
 	void set_precipitation_fade_in_start(real_t p_progress);
 	real_t get_precipitation_fade_in_start() const { return precipitation_fade_in_start; }
 	void set_precipitation_fade_out_end(real_t p_progress);

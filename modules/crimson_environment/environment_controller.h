@@ -68,6 +68,9 @@ class EnvironmentController : public Node {
 	real_t water_rain = 0.0;
 	Vector2 cloud_offsets[2];
 	CrimsonWeatherEffects weather_effects;
+	RandomPCG precipitation_wind_random{ 0x7145e1ca };
+	Ref<WeatherPreset> precipitation_wind_profile;
+	real_t precipitation_wind_direction_sample = 0.0;
 
 	double current_hour = 12.0;
 	int64_t current_day = 0;
@@ -87,6 +90,7 @@ class EnvironmentController : public Node {
 	real_t _get_solar_angle() const;
 	Vector3 _orbit_direction(real_t p_angle) const;
 	bool _advance_clouds(double p_delta);
+	Vector2 _get_precipitation_wind(const Ref<WeatherPreset> &p_from, const Ref<WeatherPreset> &p_to, real_t p_weight);
 	bool _update_weather_effects(double p_delta);
 	void _tick(double p_delta);
 	void _on_preset_changed();

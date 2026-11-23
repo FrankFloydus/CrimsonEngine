@@ -183,6 +183,14 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_thunder_intensity"), &WeatherPreset::get_thunder_intensity);
 	ClassDB::bind_method(D_METHOD("set_precipitation_wind", "wind"), &WeatherPreset::set_precipitation_wind);
 	ClassDB::bind_method(D_METHOD("get_precipitation_wind"), &WeatherPreset::get_precipitation_wind);
+	ClassDB::bind_method(D_METHOD("set_rain_fall_speed", "speed"), &WeatherPreset::set_rain_fall_speed);
+	ClassDB::bind_method(D_METHOD("get_rain_fall_speed"), &WeatherPreset::get_rain_fall_speed);
+	ClassDB::bind_method(D_METHOD("set_snow_fall_speed", "speed"), &WeatherPreset::set_snow_fall_speed);
+	ClassDB::bind_method(D_METHOD("get_snow_fall_speed"), &WeatherPreset::get_snow_fall_speed);
+	ClassDB::bind_method(D_METHOD("set_precipitation_use_incoming_wind_direction", "enabled"), &WeatherPreset::set_precipitation_use_incoming_wind_direction);
+	ClassDB::bind_method(D_METHOD("is_precipitation_using_incoming_wind_direction"), &WeatherPreset::is_precipitation_using_incoming_wind_direction);
+	ClassDB::bind_method(D_METHOD("set_precipitation_wind_direction_variation", "degrees"), &WeatherPreset::set_precipitation_wind_direction_variation);
+	ClassDB::bind_method(D_METHOD("get_precipitation_wind_direction_variation"), &WeatherPreset::get_precipitation_wind_direction_variation);
 	ClassDB::bind_method(D_METHOD("set_precipitation_fade_in_start", "progress"), &WeatherPreset::set_precipitation_fade_in_start);
 	ClassDB::bind_method(D_METHOD("get_precipitation_fade_in_start"), &WeatherPreset::get_precipitation_fade_in_start);
 	ClassDB::bind_method(D_METHOD("set_precipitation_fade_out_end", "progress"), &WeatherPreset::set_precipitation_fade_out_end);
@@ -225,6 +233,10 @@ void WeatherPreset::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "snow_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_snow_intensity", "get_snow_intensity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "thunder_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_thunder_intensity", "get_thunder_intensity");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "precipitation_wind", PROPERTY_HINT_RANGE, "-40,40,0.1,suffix:m/s"), "set_precipitation_wind", "get_precipitation_wind");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "rain_fall_speed", PROPERTY_HINT_RANGE, "0.01,40,0.01,or_greater,suffix:m/s"), "set_rain_fall_speed", "get_rain_fall_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "snow_fall_speed", PROPERTY_HINT_RANGE, "0.01,40,0.01,or_greater,suffix:m/s"), "set_snow_fall_speed", "get_snow_fall_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "precipitation_use_incoming_wind_direction"), "set_precipitation_use_incoming_wind_direction", "is_precipitation_using_incoming_wind_direction");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "precipitation_wind_direction_variation", PROPERTY_HINT_RANGE, "0,90,0.01,degrees"), "set_precipitation_wind_direction_variation", "get_precipitation_wind_direction_variation");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "precipitation_fade_in_start", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_precipitation_fade_in_start", "get_precipitation_fade_in_start");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "precipitation_fade_out_end", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_precipitation_fade_out_end", "get_precipitation_fade_out_end");
 }
@@ -393,6 +405,29 @@ void WeatherPreset::set_thunder_intensity(real_t p_intensity) {
 void WeatherPreset::set_precipitation_wind(const Vector2 &p_wind) {
 	ERR_FAIL_COND(!p_wind.is_finite());
 	precipitation_wind = p_wind;
+	emit_changed();
+}
+
+void WeatherPreset::set_rain_fall_speed(real_t p_speed) {
+	ERR_FAIL_COND(!Math::is_finite(p_speed));
+	rain_fall_speed = MAX(real_t(0.01), p_speed);
+	emit_changed();
+}
+
+void WeatherPreset::set_snow_fall_speed(real_t p_speed) {
+	ERR_FAIL_COND(!Math::is_finite(p_speed));
+	snow_fall_speed = MAX(real_t(0.01), p_speed);
+	emit_changed();
+}
+
+void WeatherPreset::set_precipitation_use_incoming_wind_direction(bool p_enabled) {
+	precipitation_use_incoming_wind_direction = p_enabled;
+	emit_changed();
+}
+
+void WeatherPreset::set_precipitation_wind_direction_variation(real_t p_degrees) {
+	ERR_FAIL_COND(!Math::is_finite(p_degrees));
+	precipitation_wind_direction_variation = CLAMP(p_degrees, 0.0, 90.0);
 	emit_changed();
 }
 

@@ -256,6 +256,7 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 void EnvironmentController::_reset_state() {
 	current_hour = start_hour;
 	current_day = 0;
+	precipitation_wind_profile.unref();
 	for (Vector2 &offset : cloud_offsets) {
 		offset = Vector2();
 	}
@@ -325,6 +326,29 @@ bool EnvironmentController::_advance_clouds(double p_delta) {
 	return changed;
 }
 
+Vector2 EnvironmentController::_get_precipitation_wind(const Ref<WeatherPreset> &p_from, const Ref<WeatherPreset> &p_to, real_t p_weight) {
+	const Vector2 from = p_from->get_precipitation_wind();
+	const Vector2 to = p_to->get_precipitation_wind();
+	if (!p_to->is_precipitation_using_incoming_wind_direction()) {
+		precipitation_wind_profile.unref();
+		return from.lerp(to, p_weight);
+	}
+	if (precipitation_wind_profile != p_to) {
+		precipitation_wind_profile = p_to;
+		// Favor the nominal heading by choosing the closest of four samples.
+		precipitation_wind_direction_sample = precipitation_wind_random.random(-1.0f, 1.0f);
+		for (int i = 1; i < 4; ++i) {
+			const real_t sample = precipitation_wind_random.random(-1.0f, 1.0f);
+			if (Math::abs(sample) < Math::abs(precipitation_wind_direction_sample)) {
+				precipitation_wind_direction_sample = sample;
+			}
+		}
+	}
+	const real_t direction_offset = Math::deg_to_rad(p_to->get_precipitation_wind_direction_variation()) * precipitation_wind_direction_sample;
+	const Vector2 heading = to.is_zero_approx() ? from : to;
+	return heading.normalized().rotated(direction_offset) * Math::lerp(from.length(), to.length(), p_weight);
+}
+
 bool EnvironmentController::_update_weather_effects(double p_delta) {
 	if (render_world.is_null() || !_valid_weather(weather_from) || !_valid_weather(weather_to)) {
 		return false;
@@ -365,15 +389,22 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 	const bool incoming_is_wet = rain_to || to->get_snow_intensity() > 0.0;
 	const Ref<WeatherPreset> &shelter_weather = incoming_is_wet ? to : from;
 	const bool shelter_uses_snow = shelter_weather->get_snow_intensity() > shelter_weather->get_rain_intensity();
+	const real_t shelter_fall_speed = shelter_uses_snow ? shelter_weather->get_snow_fall_speed() : shelter_weather->get_rain_fall_speed();
+	const real_t outgoing_rain = from->get_rain_intensity() * precipitation_out;
+	const real_t incoming_rain = to->get_rain_intensity() * precipitation_in;
+	const real_t outgoing_snow = from->get_snow_intensity() * precipitation_out;
+	const real_t incoming_snow = to->get_snow_intensity() * precipitation_in;
+	const real_t rain = incoming_rain + outgoing_rain;
+	const real_t snow = incoming_snow + outgoing_snow;
+	const real_t rain_fall_speed = rain > 0.0 ? Math::lerp(from->get_rain_fall_speed(), to->get_rain_fall_speed(), incoming_rain / rain) : to->get_rain_fall_speed();
+	const real_t snow_fall_speed = snow > 0.0 ? Math::lerp(from->get_snow_fall_speed(), to->get_snow_fall_speed(), incoming_snow / snow) : to->get_snow_fall_speed();
 	const real_t sun_height = _orbit_direction(_get_solar_angle()).y;
 	const real_t daylight = Math::smoothstep(real_t(-0.22), real_t(0.24), sun_height);
 	const real_t before = weather_effects.get_lightning_energy();
-	weather_effects.update(this, camera,
-			from->get_rain_intensity() * precipitation_out + to->get_rain_intensity() * precipitation_in,
-			from->get_snow_intensity() * precipitation_out + to->get_snow_intensity() * precipitation_in,
+	weather_effects.update(this, camera, rain, snow,
 			Math::lerp(from->get_thunder_intensity(), to->get_thunder_intensity(), weight),
-			from->get_precipitation_wind().lerp(to->get_precipitation_wind(), weight),
-			shelter_uses_snow, p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
+			_get_precipitation_wind(from, to, weight), rain_fall_speed, snow_fall_speed, shelter_fall_speed,
+			p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
 	return !Math::is_equal_approx(before, weather_effects.get_lightning_energy());
 }
 
