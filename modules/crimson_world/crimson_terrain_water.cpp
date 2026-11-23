@@ -474,15 +474,43 @@ void fragment() {
 		float grazing = 1.0 - smoothstep(0.045, 0.45, view_elevation);
 		// Broad waves guide shallow screen-space rays. Fine ripples still affect the lighting normal.
 		vec2 broad_slope = (swell * 0.58 + crosswind * 0.14) * depth_gains.z;
-		vec2 reflection_slope = mix(surface_normal, broad_slope, grazing) * reflection_normal_strength;
+		vec2 reflection_slope = mix(surface_normal, broad_slope, grazing);
+		if (water_profile_enabled) {
+			// A reflected bank follows the main swell without jumping with capillary detail.
+			reflection_slope = swell * (0.34 * depth_gains.z);
+		}
+		reflection_slope *= reflection_normal_strength;
 		vec3 trace_normal = normalize(view_normal_matrix * vec3(reflection_slope.x, 1.0, reflection_slope.y));
 		vec3 reflection = reflect(-viewer, trace_normal);
 		vec4 screen_reflection = vec4(0.0);
 		float ray_elevation = dot(reflection, up);
 		float reflection_weight = smoothstep(0.002, 0.10, ray_elevation) * smoothstep(0.015, 0.10, view_elevation);
-		if (facing < 0.78 && reflection_weight > 0.0 && distant_blend < 1.0) {
+		float trace_facing = water_profile_enabled ? max(view_elevation, 0.0) : facing;
+		vec3 footprint_origin_offset = vec3(0.0);
+		vec3 footprint_ray_offset = vec3(0.0);
+		if (water_profile_enabled) {
+			// Evaluate the reflected footprint before the per-fragment visibility tests.
+			footprint_origin_offset = (dFdy(VERTEX) + dFdx(VERTEX) * 0.54) * 3.75;
+			footprint_ray_offset = (dFdy(reflection) + dFdx(reflection) * 0.54) * 3.75;
+		}
+		if (trace_facing < 0.78 && reflection_weight > 0.0 && distant_blend < 1.0) {
 			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-			screen_reflection.a *= reflection_weight * (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - distant_blend);
+			if (water_profile_enabled && grazing > 0.20) {
+				float footprint_length = length(footprint_origin_offset);
+				float footprint_scale = min(footprint_length, 0.72) / max(footprint_length, 0.0001);
+				vec3 first_direction = normalize(reflection + footprint_ray_offset * footprint_scale);
+				vec3 second_direction = normalize(reflection - footprint_ray_offset * footprint_scale);
+				vec4 first_hit = trace_bank_reflection(VERTEX + footprint_origin_offset * footprint_scale, first_direction, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+				vec4 second_hit = trace_bank_reflection(VERTEX - footprint_origin_offset * footprint_scale, second_direction, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
+				float neighbor_weight = 0.34 * smoothstep(0.20, 0.45, grazing);
+				float center_weight = 1.0 - 2.0 * neighbor_weight;
+				// Filter coverage and premultiplied color together so a missed ray fades to the probe.
+				vec3 premultiplied_color = screen_reflection.rgb * (screen_reflection.a * center_weight) +
+						(first_hit.rgb * first_hit.a + second_hit.rgb * second_hit.a) * neighbor_weight;
+				float coverage = screen_reflection.a * center_weight + (first_hit.a + second_hit.a) * neighbor_weight;
+				screen_reflection = vec4(premultiplied_color / max(coverage, 0.00001), coverage);
+			}
+			screen_reflection.a *= reflection_weight * (1.0 - smoothstep(0.61, 0.78, trace_facing)) * (1.0 - distant_blend);
 		}
 		float transmitted_weight = (1.0 - fresnel) * (1.0 - foam);
 		if (water_profile_enabled) {
