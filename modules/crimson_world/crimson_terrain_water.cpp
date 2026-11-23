@@ -512,7 +512,10 @@ void fragment() {
 		}
 		if (staged_reflection) {
 			// The flat-plane pass owns coverage. Animated surface normals only steer this lookup.
-			vec2 reflection_uv = clamp(SCREEN_UV + (optical_normal - up).xy * 0.05, vec2(0.0), vec2(1.0));
+			vec3 plane_normal = normalize(vec3(surface_normal.x, 1.0, surface_normal.y));
+			// Map east and north from the water plane into the top-left-origin texture.
+			vec2 reflection_warp = vec2(plane_normal.x, -plane_normal.z) * 0.05;
+			vec2 reflection_uv = clamp(SCREEN_UV + reflection_warp, vec2(0.0), vec2(1.0));
 			vec4 raw_reflection = texture(water_ssr_raw, reflection_uv);
 			vec4 filtered_reflection = texture(water_ssr_filtered, reflection_uv);
 			screen_reflection = mix(raw_reflection, filtered_reflection, 0.30);
