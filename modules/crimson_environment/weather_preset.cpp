@@ -150,6 +150,16 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_sky_horizon"), &WeatherPreset::get_sky_horizon);
 	ClassDB::bind_method(D_METHOD("set_sun_color", "track"), &WeatherPreset::set_sun_color);
 	ClassDB::bind_method(D_METHOD("get_sun_color"), &WeatherPreset::get_sun_color);
+	ClassDB::bind_method(D_METHOD("set_sun_disc_color", "track"), &WeatherPreset::set_sun_disc_color);
+	ClassDB::bind_method(D_METHOD("get_sun_disc_color"), &WeatherPreset::get_sun_disc_color);
+	ClassDB::bind_method(D_METHOD("set_sun_glare_color", "track"), &WeatherPreset::set_sun_glare_color);
+	ClassDB::bind_method(D_METHOD("get_sun_glare_color"), &WeatherPreset::get_sun_glare_color);
+	ClassDB::bind_method(D_METHOD("set_sun_glare_strength", "strength"), &WeatherPreset::set_sun_glare_strength);
+	ClassDB::bind_method(D_METHOD("get_sun_glare_strength"), &WeatherPreset::get_sun_glare_strength);
+	ClassDB::bind_method(D_METHOD("set_stars_color", "track"), &WeatherPreset::set_stars_color);
+	ClassDB::bind_method(D_METHOD("get_stars_color"), &WeatherPreset::get_stars_color);
+	ClassDB::bind_method(D_METHOD("set_moon_color", "track"), &WeatherPreset::set_moon_color);
+	ClassDB::bind_method(D_METHOD("get_moon_color"), &WeatherPreset::get_moon_color);
 	ClassDB::bind_method(D_METHOD("set_ambient_color", "track"), &WeatherPreset::set_ambient_color);
 	ClassDB::bind_method(D_METHOD("get_ambient_color"), &WeatherPreset::get_ambient_color);
 	ClassDB::bind_method(D_METHOD("set_fog_color", "track"), &WeatherPreset::set_fog_color);
@@ -210,11 +220,18 @@ void WeatherPreset::_bind_methods() {
 	ADD_GROUP("Sky", "sky_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_top", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_top", "get_sky_top");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_horizon", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_horizon", "get_sky_horizon");
-	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stars_visibility", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_stars_visibility", "get_stars_visibility");
 
 	ADD_GROUP("Sun", "sun_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sun_color", "get_sun_color");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_energy", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_sun_energy", "get_sun_energy");
+
+	ADD_GROUP("Celestial", "");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_disc_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sun_disc_color", "get_sun_disc_color");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sun_glare_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sun_glare_color", "get_sun_glare_color");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sun_glare_strength", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_sun_glare_strength", "get_sun_glare_strength");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "stars_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_stars_color", "get_stars_color");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "stars_visibility", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_stars_visibility", "get_stars_visibility");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "moon_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_moon_color", "get_moon_color");
 
 	ADD_GROUP("Night Lighting", "night_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "night_key_color", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_night_key_color", "get_night_key_color");
@@ -259,6 +276,7 @@ void WeatherPreset::_bind_methods() {
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
 	if (sky_top.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
+			sun_disc_color.ptr() == p_track || sun_glare_color.ptr() == p_track || stars_color.ptr() == p_track || moon_color.ptr() == p_track ||
 			ambient_color.ptr() == p_track || fog_color.ptr() == p_track || fog_far_color.ptr() == p_track ||
 			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track ||
 			night_key_color.ptr() == p_track || night_key_energy.ptr() == p_track ||
@@ -303,6 +321,31 @@ void WeatherPreset::set_sky_horizon(const Ref<Gradient> &p_track) {
 
 void WeatherPreset::set_sun_color(const Ref<Gradient> &p_track) {
 	_set_track(sun_color, p_track);
+}
+
+void WeatherPreset::set_sun_disc_color(const Ref<Gradient> &p_track) {
+	_set_track(sun_disc_color, p_track);
+}
+
+void WeatherPreset::set_sun_glare_color(const Ref<Gradient> &p_track) {
+	_set_track(sun_glare_color, p_track);
+}
+
+void WeatherPreset::set_stars_color(const Ref<Gradient> &p_track) {
+	_set_track(stars_color, p_track);
+}
+
+void WeatherPreset::set_moon_color(const Ref<Gradient> &p_track) {
+	_set_track(moon_color, p_track);
+}
+
+void WeatherPreset::set_sun_glare_strength(real_t p_strength) {
+	ERR_FAIL_COND(!Math::is_finite(p_strength));
+	const real_t strength = CLAMP(p_strength, 0.0, 1.0);
+	if (sun_glare_strength != strength) {
+		sun_glare_strength = strength;
+		emit_changed();
+	}
 }
 
 void WeatherPreset::set_ambient_color(const Ref<Gradient> &p_track) {
@@ -490,6 +533,11 @@ WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	value.sky_top = sample_color(sky_top, phase, night_sky.lerp(value.sky_top, daylight));
 	value.sky_horizon = sample_color(sky_horizon, phase, fallback_horizon);
 	value.sun_color = sample_color(sun_color, phase, value.sun_color.lerp(twilight_sun, twilight));
+	value.sun_disc_color = sample_color(sun_disc_color, phase, value.sun_color);
+	value.sun_glare_color = sample_color(sun_glare_color, phase, value.sun_glare_color);
+	value.stars_color = sample_color(stars_color, phase, value.stars_color);
+	value.moon_color = sample_color(moon_color, phase, value.moon_color);
+	value.sun_glare_strength = sun_glare_strength;
 	value.ambient_color = sample_color(ambient_color, phase, night_ambient.lerp(value.ambient_color, daylight));
 	value.fog_color = sample_color(fog_color, phase, fallback_horizon);
 	value.fog_far_color = sample_color(fog_far_color, phase, value.fog_color);

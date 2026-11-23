@@ -88,6 +88,52 @@ TimePhaseBlend get_time_phase_blend(double p_hour, const Vector4 &p_windows) {
 	return { twilight, morning ? day : night, 2.0f * progress - 1.0f };
 }
 
+real_t get_star_clock_visibility(double p_hour, const Vector4 &p_windows) {
+	const double dawn_midpoint = (p_windows.x + p_windows.y) * 0.5;
+	const double dusk_midpoint = (p_windows.z + p_windows.w) * 0.5;
+	const double morning = CLAMP(Math::inverse_lerp(double(p_windows.x), dawn_midpoint, p_hour), 0.0, 1.0);
+	const double evening = CLAMP(Math::inverse_lerp(dusk_midpoint, double(p_windows.w), p_hour), 0.0, 1.0);
+	return 1.0 - morning + evening;
+}
+
+struct SolarDiskState {
+	Vector3 direction;
+	real_t visibility;
+};
+
+SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
+	// The disk ramps are centered on the authored windows, before their
+	// outer half-hour extension used by weather palettes.
+	constexpr double color_extension = 0.5;
+	constexpr double fade_half_width = 1.0;
+	const double dawn_begin = MIN(double(p_windows.x) + color_extension, double(p_windows.y));
+	const double dusk_end = MAX(double(p_windows.w) - color_extension, double(p_windows.z));
+	const double dawn_midpoint = (dawn_begin + p_windows.y) * 0.5;
+	const double dusk_midpoint = (p_windows.z + dusk_end) * 0.5;
+	const double rise_start = dawn_midpoint - fade_half_width;
+	const double set_end = dusk_midpoint + fade_half_width;
+	const double rise = CLAMP(Math::inverse_lerp(rise_start, dawn_midpoint + fade_half_width, p_hour), 0.0, 1.0);
+	const double set = CLAMP(Math::inverse_lerp(dusk_midpoint - fade_half_width, set_end, p_hour), 0.0, 1.0);
+	const double travel = CLAMP(Math::inverse_lerp(rise_start, set_end, p_hour), 0.0, 1.0);
+	constexpr real_t east_extreme = 400.0;
+	constexpr real_t north_distance = 25.0;
+	const real_t east = east_extreme * (1.0 - 2.0 * travel);
+	return { Vector3(east, east_extreme - Math::abs(east), -north_distance).normalized(), real_t(MIN(rise, 1.0 - set)) };
+}
+
+Vector3 get_lunar_direction(real_t p_angle_degrees, real_t p_orbit_tilt) {
+	const real_t angle = Math::deg_to_rad(p_angle_degrees);
+	const real_t tilt = Math::deg_to_rad(p_orbit_tilt);
+	const real_t arc_radius = Math::cos(tilt);
+	return Vector3(Math::sin(tilt), arc_radius * Math::sin(angle), -arc_radius * Math::cos(angle));
+}
+
+real_t get_lunar_visibility(real_t p_angle, real_t p_rise_begin, real_t p_set_end) {
+	const real_t rise = Math::inverse_lerp(p_rise_begin, real_t(55.0), p_angle);
+	const real_t set = Math::inverse_lerp(p_set_end, real_t(125.0), p_angle);
+	return CLAMP(MIN(rise, set), 0.0, 1.0);
+}
+
 WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, const TimePhaseBlend &p_phase) {
 	WeatherPreset::Sample a = p_preset->sample(p_phase.from);
 	if (p_phase.weight <= 0.0) {
@@ -98,12 +144,17 @@ WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, 
 	a.sky_top = blend_radiance(a.sky_top, b.sky_top, weight);
 	a.sky_horizon = blend_radiance(a.sky_horizon, b.sky_horizon, weight);
 	a.sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
+	a.sun_disc_color = blend_radiance(a.sun_disc_color, b.sun_disc_color, weight);
+	a.sun_glare_color = blend_radiance(a.sun_glare_color, b.sun_glare_color, weight);
+	a.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
+	a.moon_color = blend_radiance(a.moon_color, b.moon_color, weight);
 	a.ambient_color = blend_radiance(a.ambient_color, b.ambient_color, weight);
 	a.fog_color = blend_radiance(a.fog_color, b.fog_color, weight);
 	a.fog_far_color = blend_radiance(a.fog_far_color, b.fog_far_color, weight);
 	a.night_key_color = blend_radiance(a.night_key_color, b.night_key_color, weight);
 	a.water_color_multiplier = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
 	a.sun_energy = Math::lerp(a.sun_energy, b.sun_energy, weight);
+	a.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight);
 	a.ambient_energy = Math::lerp(a.ambient_energy, b.ambient_energy, weight);
 	a.fog_density = Math::lerp(a.fog_density, b.fog_density, weight);
 	a.night_key_energy = Math::lerp(a.night_key_energy, b.night_key_energy, weight);
@@ -614,17 +665,45 @@ void EnvironmentController::_apply_state() {
 	sky.sky_top = blend_radiance(blend_radiance(a.sky_top, b.sky_top, weight), lightning_color, lightning_weight * 0.42f);
 	sky.sky_horizon = blend_radiance(blend_radiance(a.sky_horizon, b.sky_horizon, weight), lightning_color, lightning_weight * 0.65f);
 	sky.sun_direction = sun_direction;
+	sky.sun_disc_direction = sun_direction;
 	sky.sun_color = sun_color;
 	sky.sun_energy = sun_energy;
+	sky.use_celestial_timing = use_climate_phase_timing;
+	sky.sun_disc_color = blend_radiance(a.sun_disc_color, b.sun_disc_color, weight);
+	sky.sun_glare_color = blend_radiance(a.sun_glare_color, b.sun_glare_color, weight);
+	sky.sun_disc_visibility = Math::smoothstep(real_t(-0.009), real_t(0.009), sun_direction.y);
+	const Basis celestial_orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
+	if (use_climate_phase_timing) {
+		const SolarDiskState disk = sample_solar_disk(current_hour, climate_phase_hours);
+		sky.sun_disc_direction = celestial_orientation.xform(disk.direction);
+		sky.sun_disc_visibility = disk.visibility;
+	}
+	sky.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight) * sky.sun_disc_visibility;
+	sky.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
 	const double elapsed_days = current_day + current_hour / 24.0;
 	sky.moon_phase = Math::fposmod(start_moon_phase + elapsed_days / moon_cycle_days, 1.0);
 	sky.moon_direction = _orbit_direction(solar_angle - Math::TAU * sky.moon_phase);
+	sky.moon_color = blend_radiance(a.moon_color, b.moon_color, weight);
 	sky.moon_visibility = 1.0 - 0.82 * solar_daylight;
 	sky.second_moon_phase = Math::fposmod(start_moon_phase + 0.18 + elapsed_days / (moon_cycle_days * 1.36), 1.0);
 	sky.second_moon_direction = Basis(Vector3(0, 1, 0), -0.24).xform(_orbit_direction(solar_angle - Math::TAU * sky.second_moon_phase));
-	sky.second_moon_visibility = second_moon_enabled ? sky.moon_visibility : 0.0;
-	sky.stars_visibility = (1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y)) *
-			Math::lerp(from->get_stars_visibility(), to->get_stars_visibility(), weight);
+	sky.second_moon_visibility = sky.moon_visibility;
+	if (use_climate_phase_timing) {
+		const double moon_age = Math::fposmod(start_moon_phase + current_day / moon_cycle_days, 1.0);
+		sky.moon_phase = Math::floor(moon_age * 8.0) / 8.0;
+		sky.second_moon_phase = sky.moon_phase;
+		const real_t primary_angle = Math::fposmod(90.0 + current_hour * 15.0, 360.0);
+		const real_t secondary_angle = Math::fposmod(90.0 + elapsed_days * 24.0 * 18.0, 360.0);
+		sky.moon_direction = celestial_orientation.xform(get_lunar_direction(primary_angle, 35.0));
+		sky.second_moon_direction = celestial_orientation.xform(get_lunar_direction(secondary_angle, 50.0));
+		sky.moon_visibility = get_lunar_visibility(primary_angle, 45.0, 135.0);
+		sky.second_moon_visibility = get_lunar_visibility(secondary_angle, 40.0, 140.0);
+		sky.second_moon_color = sky.moon_color;
+	}
+	sky.second_moon_visibility = second_moon_enabled ? sky.second_moon_visibility : 0.0;
+	const real_t geometric_star_visibility = 1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y);
+	const real_t star_clock = use_climate_phase_timing ? get_star_clock_visibility(current_hour, climate_phase_hours) : geometric_star_visibility;
+	sky.stars_visibility = star_clock * Math::lerp(from->get_stars_visibility(), to->get_stars_visibility(), weight);
 	sky.star_rotation = Math::TAU * Math::fposmod(elapsed_days * 1.002738, 1.0);
 
 	const TypedArray<WeatherCloudLayer> from_layers = from->get_cloud_layers();

@@ -46,7 +46,13 @@ uniform vec4 sky_top : source_color = vec4(0.26, 0.52, 0.85, 1.0);
 uniform vec4 sky_horizon : source_color = vec4(0.60, 0.74, 0.87, 1.0);
 uniform vec4 sun_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
+uniform vec3 sun_disc_direction = vec3(0.0, 1.0, 0.0);
 uniform float sun_energy = 1.0;
+uniform vec4 sun_disc_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
+uniform vec4 sun_glare_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
+uniform float sun_disc_visibility = 1.0;
+uniform float sun_glare_strength = 0.0;
+uniform bool use_celestial_timing = false;
 uniform vec4 moon_color : source_color = vec4(0.87, 0.90, 1.0, 1.0);
 uniform vec4 second_moon_color : source_color = vec4(0.96, 0.84, 0.75, 1.0);
 uniform vec3 moon_direction = vec3(0.0, -1.0, 0.0);
@@ -55,9 +61,11 @@ uniform vec3 second_moon_direction = vec3(0.0, -1.0, 0.0);
 uniform vec3 moon_parameters = vec3(0.5, 0.0, 0.012);
 uniform vec3 second_moon_parameters = vec3(0.5, 0.0, 0.008);
 uniform float stars_visibility = 0.0;
+uniform vec4 stars_color : source_color = vec4(1.0);
 uniform float star_rotation = 0.0;
 uniform samplerCube star_map : filter_linear_mipmap, repeat_disable;
 uniform sampler2D lunar_surface : filter_linear_mipmap, repeat_disable;
+uniform sampler2D second_lunar_surface : filter_linear_mipmap, repeat_disable;
 
 uniform float cloud_transition = 0.0;
 uniform sampler2D default_cloud_density : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -145,7 +153,7 @@ vec3 render_atmosphere(vec3 ray) {
 }
 
 vec3 render_stars(vec3 ray) {
-	if (stars_visibility <= 0.0 || ray.y <= 0.0) {
+	if (stars_visibility <= 0.0 || ray.y <= 0.0 || !any(greaterThan(stars_color.rgb, vec3(0.0)))) {
 		return vec3(0.0);
 	}
 	vec3 pole = normalize(vec3(0.0, 0.83, 0.56));
@@ -156,20 +164,21 @@ vec3 render_stars(vec3 ray) {
 	vec3 stars = texture(star_map, celestial_ray).rgb * 1.4;
 	float galaxy = exp(-abs(dot(celestial_ray, normalize(vec3(0.61, 0.25, 0.75)))) * 17.0);
 	stars += vec3(0.006, 0.008, 0.014) * galaxy;
-	return stars * stars_visibility * smoothstep(0.0, 0.24, ray.y);
+	return stars * stars_color.rgb * stars_visibility * smoothstep(0.0, 0.24, ray.y);
 }
 
 vec3 draw_sun(vec3 atmosphere, vec3 ray) {
-	float angle_cosine = dot(ray, sun_direction);
-	float altitude = smoothstep(-0.009, 0.009, sun_direction.y);
+	float angle_cosine = dot(ray, sun_disc_direction);
 	float edge = max(fwidth(angle_cosine) * 0.50, 0.0000010);
 	float disk = smoothstep(0.999989 - edge, 0.999989 + edge, angle_cosine);
-	float strength = (2.1 + min(sun_energy, 4.0) * 3.5) * altitude;
-	return atmosphere + sun_color.rgb * disk * strength;
+	float strength = use_celestial_timing ? 5.8 : 2.1 + min(sun_energy, 4.0) * 3.5;
+	float halo = pow(max(angle_cosine, 0.0), 128.0);
+	return atmosphere + sun_disc_color.rgb * (disk * strength * sun_disc_visibility) +
+			sun_glare_color.rgb * (halo * sun_glare_strength);
 }
 
-vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parameters) {
-	if (parameters.y <= 0.0 || direction.y <= -parameters.z) {
+vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parameters, sampler2D surface_map) {
+	if (parameters.y <= 0.0 || direction.y <= -parameters.z || !any(greaterThan(tint, vec3(0.0)))) {
 		return atmosphere;
 	}
 	float angle_cosine = dot(ray, direction);
@@ -188,10 +197,13 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	float phase_angle = parameters.x * TAU;
 	vec3 light_direction = vec3(sin(phase_angle), 0.0, -cos(phase_angle));
 	float illuminated = max(dot(surface, light_direction), 0.0);
-	float grain = texture(lunar_surface, moon_xy * 0.5 + 0.5).r;
+	float grain = texture(surface_map, moon_xy * 0.5 + 0.5).r;
 	float visible = parameters.y * smoothstep(-parameters.z, parameters.z, ray.y);
 	vec3 lunar_glow = tint * (0.035 + illuminated * 2.10) * grain;
 	float halo = exp(-(1.0 - angle_cosine) * 1300.0) * (0.5 - 0.5 * cos(phase_angle));
+	if (use_celestial_timing) {
+		return atmosphere + tint * (illuminated * 2.10 * grain * disk + halo * 0.035) * visible;
+	}
 	return mix(atmosphere + tint * halo * visible * 0.035, lunar_glow, disk * visible);
 }
 
@@ -204,8 +216,8 @@ void sky() {
 	} else {
 		vec3 atmosphere = render_atmosphere(ray) + render_stars(ray);
 		atmosphere = draw_sun(atmosphere, ray);
-		atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters);
-		atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters);
+		atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters, lunar_surface);
+		atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters, second_lunar_surface);
 		// Use the same atmospheric and cloud composition in the radiance map.
 		COLOR = atmosphere * (1.0 - HALF_RES_COLOR.a) + HALF_RES_COLOR.rgb;
 	}
@@ -311,15 +323,23 @@ Ref<Cubemap> make_star_map() {
 	return stars;
 }
 
-Ref<ImageTexture> make_lunar_surface() {
+Ref<ImageTexture> make_lunar_surface(bool p_secondary) {
 	constexpr int size = 192;
 	// Original impact pattern with irregularly distributed basins and lighter rings.
-	constexpr float craters[][3] = {
+	constexpr float primary_craters[][3] = {
 		{ 0.33f, 0.42f, 0.118f }, { 0.59f, 0.32f, 0.093f }, { 0.53f, 0.66f, 0.072f },
 		{ 0.70f, 0.53f, 0.104f }, { 0.43f, 0.24f, 0.048f }, { 0.27f, 0.59f, 0.049f },
 		{ 0.43f, 0.49f, 0.034f }, { 0.62f, 0.74f, 0.041f }, { 0.72f, 0.34f, 0.028f },
 		{ 0.39f, 0.74f, 0.032f }, { 0.57f, 0.55f, 0.026f }, { 0.78f, 0.56f, 0.035f },
 	};
+	constexpr float secondary_craters[][3] = {
+		{ 0.42f, 0.31f, 0.068f }, { 0.59f, 0.64f, 0.146f }, { 0.65f, 0.28f, 0.053f },
+		{ 0.27f, 0.48f, 0.035f }, { 0.35f, 0.65f, 0.074f }, { 0.63f, 0.49f, 0.034f },
+		{ 0.51f, 0.32f, 0.036f }, { 0.67f, 0.72f, 0.048f }, { 0.73f, 0.35f, 0.032f },
+		{ 0.31f, 0.56f, 0.045f }, { 0.45f, 0.55f, 0.056f }, { 0.70f, 0.49f, 0.044f },
+	};
+	const auto &craters = p_secondary ? secondary_craters : primary_craters;
+	const uint32_t noise_seed = p_secondary ? 1181 : 720;
 	PackedByteArray pixels;
 	pixels.resize(size * size);
 	uint8_t *data = pixels.ptrw();
@@ -327,8 +347,8 @@ Ref<ImageTexture> make_lunar_surface() {
 		for (int x = 0; x < size; ++x) {
 			float u = (float(x) + 0.5f) / size;
 			float v = (float(y) + 0.5f) / size;
-			float albedo = 0.36f + 0.23f * periodic_noise(u, v, 5, 720) +
-					0.12f * periodic_noise(u, v, 17, 721) + 0.10f * periodic_noise(u, v, 57, 722);
+			float albedo = 0.36f + 0.23f * periodic_noise(u, v, 5, noise_seed) +
+					0.12f * periodic_noise(u, v, 17, noise_seed + 1) + 0.10f * periodic_noise(u, v, 57, noise_seed + 2);
 			for (const auto &crater : craters) {
 				float du = (u - crater[0]) / crater[2];
 				float dv = (v - crater[1]) / crater[2];
@@ -355,7 +375,8 @@ Ref<ShaderMaterial> create_crimson_sky_material() {
 	material.instantiate();
 	material->set_shader(shader);
 	material->set_shader_parameter(SNAME("star_map"), make_star_map());
-	material->set_shader_parameter(SNAME("lunar_surface"), make_lunar_surface());
+	material->set_shader_parameter(SNAME("lunar_surface"), make_lunar_surface(false));
+	material->set_shader_parameter(SNAME("second_lunar_surface"), make_lunar_surface(true));
 	material->set_shader_parameter(SNAME("default_cloud_density"), make_cloud_density());
 	return material;
 }
@@ -371,7 +392,13 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 	set_uniform(SNAME("sky_horizon"), p_state.sky_horizon);
 	set_uniform(SNAME("sun_color"), p_state.sun_color);
 	set_uniform(SNAME("sun_direction"), p_state.sun_direction.normalized());
+	set_uniform(SNAME("sun_disc_direction"), p_state.sun_disc_direction.normalized());
 	set_uniform(SNAME("sun_energy"), MAX(0.0f, p_state.sun_energy));
+	set_uniform(SNAME("sun_disc_color"), p_state.sun_disc_color);
+	set_uniform(SNAME("sun_glare_color"), p_state.sun_glare_color);
+	set_uniform(SNAME("sun_disc_visibility"), CLAMP(p_state.sun_disc_visibility, 0.0f, 1.0f));
+	set_uniform(SNAME("sun_glare_strength"), CLAMP(p_state.sun_glare_strength, 0.0f, 1.0f));
+	set_uniform(SNAME("use_celestial_timing"), p_state.use_celestial_timing);
 	set_uniform(SNAME("moon_color"), p_state.moon_color);
 	set_uniform(SNAME("second_moon_color"), p_state.second_moon_color);
 	set_uniform(SNAME("moon_direction"), p_state.moon_direction.normalized());
@@ -381,6 +408,7 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 	set_uniform(SNAME("second_moon_parameters"), Vector3(Math::fposmod(p_state.second_moon_phase, 1.0f),
 			CLAMP(p_state.second_moon_visibility, 0.0f, 1.0f), CLAMP(p_state.second_moon_angular_radius, 0.001f, 0.14f)));
 	set_uniform(SNAME("stars_visibility"), CLAMP(p_state.stars_visibility, 0.0f, 1.0f));
+	set_uniform(SNAME("stars_color"), p_state.stars_color);
 	set_uniform(SNAME("star_rotation"), p_state.star_rotation);
 	set_uniform(SNAME("cloud_transition"), CLAMP(p_state.cloud_transition, 0.0f, 1.0f));
 

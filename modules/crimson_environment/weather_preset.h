@@ -76,6 +76,10 @@ class WeatherPreset : public Resource {
 	Ref<Gradient> sky_top;
 	Ref<Gradient> sky_horizon;
 	Ref<Gradient> sun_color;
+	Ref<Gradient> sun_disc_color;
+	Ref<Gradient> sun_glare_color;
+	Ref<Gradient> stars_color;
+	Ref<Gradient> moon_color;
 	Ref<Gradient> ambient_color;
 	Ref<Gradient> fog_color;
 	Ref<Gradient> fog_far_color;
@@ -89,6 +93,7 @@ class WeatherPreset : public Resource {
 	Ref<Curve> image_space_contrast;
 	Ref<Curve> image_space_exposure;
 	TypedArray<WeatherCloudLayer> cloud_layers;
+	real_t sun_glare_strength = 0.0;
 	real_t stars_visibility = 1.0;
 	Vector2 fog_depth_range;
 	real_t fog_depth_opacity = 0.95;
@@ -117,6 +122,11 @@ public:
 		Color sky_top = Color(0.26, 0.52, 0.85);
 		Color sky_horizon = Color(0.60, 0.74, 0.87);
 		Color sun_color = Color(1.0, 0.95, 0.86);
+		Color sun_disc_color = sun_color;
+		Color sun_glare_color = Color(0.0, 0.0, 0.0);
+		Color stars_color = Color(1.0, 1.0, 1.0);
+		Color moon_color = Color(0.87, 0.90, 1.0);
+		real_t sun_glare_strength = 0.0;
 		Color ambient_color = Color(0.75, 0.81, 0.90);
 		Color fog_color = Color(0.60, 0.74, 0.87);
 		Color fog_far_color = fog_color;
@@ -137,6 +147,16 @@ public:
 	Ref<Gradient> get_sky_horizon() const { return sky_horizon; }
 	void set_sun_color(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_sun_color() const { return sun_color; }
+	void set_sun_disc_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_sun_disc_color() const { return sun_disc_color; }
+	void set_sun_glare_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_sun_glare_color() const { return sun_glare_color; }
+	void set_stars_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_stars_color() const { return stars_color; }
+	void set_moon_color(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_moon_color() const { return moon_color; }
+	void set_sun_glare_strength(real_t p_strength);
+	real_t get_sun_glare_strength() const { return sun_glare_strength; }
 	void set_ambient_color(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_ambient_color() const { return ambient_color; }
 	void set_fog_color(const Ref<Gradient> &p_track);
