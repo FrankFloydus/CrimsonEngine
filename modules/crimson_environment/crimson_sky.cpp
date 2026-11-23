@@ -61,6 +61,7 @@ uniform vec4 sun_glare_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float sun_disc_visibility = 1.0;
 uniform float sun_disc_radius = 0.00469;
 uniform float sun_glare_strength = 0.0;
+uniform float sun_glare_scale = 1.0;
 uniform bool use_celestial_timing = false;
 uniform vec4 moon_color : source_color = vec4(0.87, 0.90, 1.0, 1.0);
 uniform vec4 second_moon_color : source_color = vec4(0.96, 0.84, 0.75, 1.0);
@@ -248,7 +249,7 @@ vec3 render_stars(vec3 ray) {
 	return stars * sky_to_linear(stars_color.rgb) * stars_visibility * smoothstep(0.0, 0.24, ray.y) * (1.0 - moon_mask);
 }
 
-vec3 draw_sun(vec3 atmosphere, vec3 ray) {
+vec3 draw_sun(vec3 atmosphere, vec3 ray, float glare_scale) {
 	float angle_cosine = dot(ray, sun_disc_direction);
 	if (use_celestial_timing) {
 		if (sun_disc_visibility <= 0.0 || angle_cosine <= 0.0) {
@@ -265,8 +266,11 @@ vec3 draw_sun(vec3 atmosphere, vec3 ray) {
 		float halo_radius = radius / 2.5;
 		float surround = exp2(-halo_radius * halo_radius) * (1.0 - smoothstep(1.5, 6.9, radius));
 		float body = (0.35 * core + 0.65 * surround) * 1.65 * sun_disc_visibility;
-		vec2 glare_offset = offset / vec2(10.81, 5.728);
-		float glare = exp2(-dot(glare_offset, glare_offset)) * sun_glare_strength;
+		float glare = 0.0;
+		if (glare_scale >= 0.25) {
+			vec2 glare_offset = offset / (vec2(10.81, 5.728) * glare_scale);
+			glare = exp2(-dot(glare_offset, glare_offset)) * sun_glare_strength;
+		}
 		return sky_from_linear(sky_to_linear(atmosphere) + sky_to_linear(sun_disc_color.rgb) * body +
 				sky_to_linear(sun_glare_color.rgb) * glare);
 	}
@@ -309,9 +313,9 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	return mix(atmosphere + tint * halo * visible * 0.035, lunar_glow, disk * visible);
 }
 
-vec3 composite_sky(vec3 ray, vec4 clouds) {
+vec3 composite_sky(vec3 ray, vec4 clouds, float glare_scale) {
 	vec3 atmosphere = sky_from_linear(sky_to_linear(render_atmosphere(ray)) + render_stars(ray));
-	atmosphere = draw_sun(atmosphere, ray);
+	atmosphere = draw_sun(atmosphere, ray, glare_scale);
 	atmosphere = draw_moon(atmosphere, ray, moon_direction, moon_color.rgb, moon_parameters, lunar_surface);
 	atmosphere = draw_moon(atmosphere, ray, second_moon_direction, second_moon_color.rgb, second_moon_parameters, second_lunar_surface);
 	return sky_from_linear(sky_to_linear(atmosphere) * (1.0 - clouds.a) + clouds.rgb);
@@ -319,17 +323,19 @@ vec3 composite_sky(vec3 ray, vec4 clouds) {
 
 void sky() {
 	vec3 ray = normalize(EYEDIR);
+	// World radiance stays independent of occlusion from the current camera.
+	float glare_scale = AT_CUBEMAP_PASS ? 1.0 : sun_glare_scale;
 #if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	if (AT_HALF_RES_PASS) {
 		vec4 clouds = render_clouds(ray);
 		COLOR = clouds.rgb;
 		ALPHA = clouds.a;
 	} else {
-		COLOR = composite_sky(ray, HALF_RES_COLOR);
+		COLOR = composite_sky(ray, HALF_RES_COLOR, glare_scale);
 	}
 #else
 	// Compatibility has no half-res sky draw. Mobile's half-res target only has two bits of alpha.
-	COLOR = composite_sky(ray, render_clouds(ray));
+	COLOR = composite_sky(ray, render_clouds(ray), glare_scale);
 #endif
 }
 )SKY";

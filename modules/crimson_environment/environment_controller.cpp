@@ -43,6 +43,7 @@
 #include "scene/main/viewport.h"
 #include "scene/resources/3d/world_3d.h"
 #include "scene/resources/environment.h"
+#include "scene/resources/material.h"
 #include "scene/resources/sky.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -100,6 +101,7 @@ struct SolarDiskState {
 	Vector3 direction;
 	real_t visibility;
 	real_t angular_radius;
+	real_t occlusion_radius;
 };
 
 SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
@@ -123,7 +125,8 @@ SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
 	const real_t distance = position.length();
 	// The core occupies about 3.4% of the solar billboard's full width.
 	constexpr real_t core_half_width = 425.0 * (17.5 / 512.0);
-	return { position / distance, real_t(MIN(rise, 1.0 - set)), Math::atan(core_half_width / distance) };
+	constexpr real_t proxy_half_width = 17.0;
+	return { position / distance, real_t(MIN(rise, 1.0 - set)), Math::atan(core_half_width / distance), Math::atan(proxy_half_width / distance) };
 }
 
 Vector3 get_lunar_direction(real_t p_angle_degrees, real_t p_orbit_tilt) {
@@ -409,6 +412,11 @@ bool EnvironmentController::_start_rendering() {
 
 void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 	weather_effects.reset(p_exiting_tree);
+	sun_visibility.stop();
+	glare_camera_id = ObjectID();
+	glare_probe_active = false;
+	glare_probe_radius = 0.0;
+	glare_scale = 1.0f;
 
 	if (render_world.is_valid()) {
 		water_tint = Color(1, 1, 1);
@@ -535,21 +543,70 @@ Vector2 EnvironmentController::_get_precipitation_wind(const Ref<WeatherPreset> 
 	return heading.normalized().rotated(direction_offset) * Math::lerp(from.length(), to.length(), p_weight);
 }
 
+Camera3D *EnvironmentController::_get_render_camera() const {
+	Camera3D *camera = get_viewport()->get_camera_3d();
+#ifdef TOOLS_ENABLED
+	if (Engine::get_singleton()->is_editor_hint()) {
+		Node3DEditor *editor = Node3DEditor::get_singleton();
+		Node3DEditorViewport *editor_viewport = editor && editor->is_visible_in_tree() ? editor->get_last_used_viewport() : nullptr;
+		camera = editor_viewport ? editor_viewport->get_camera_3d() : nullptr;
+	}
+#endif
+	return camera && camera->is_inside_tree() && camera->get_world_3d() == render_world ? camera : nullptr;
+}
+
+void EnvironmentController::_update_sun_glare(double p_delta) {
+	if (render_sky.is_null()) {
+		return;
+	}
+	RenderingServer *rs = RenderingServer::get_singleton();
+	Camera3D *camera = glare_probe_radius > 0.0 && rs && rs->get_rendering_device() ? _get_render_camera() : nullptr;
+	const RID target = camera ? rs->viewport_get_render_target(camera->get_viewport()->get_viewport_rid()) : RID();
+	const ObjectID camera_id = target.is_valid() ? camera->get_instance_id() : ObjectID();
+	if (glare_camera_id != camera_id) {
+		sun_visibility.stop();
+		glare_probe_active = false;
+		glare_camera_id = camera_id;
+	}
+	const float previous_scale = glare_scale;
+	if (target.is_valid()) {
+		sun_visibility.update(render_world, target, glare_direction, glare_probe_radius, true);
+		const bool active = sun_visibility.can_sample(camera->get_compositor());
+		if (active && !glare_probe_active) {
+			glare_scale = 0.0f;
+		}
+		glare_probe_active = active;
+		if (active) {
+			const float visible = sun_visibility.get_visible_fraction();
+			if (visible >= 0.0f) {
+				const float desired = visible * visible;
+				const float rate = float(4.0 * p_delta);
+				if (desired >= 0.25f) {
+					glare_scale = MIN(desired, glare_scale + rate);
+				} else {
+					glare_scale -= rate;
+					if (glare_scale < 0.25f) {
+						glare_scale = 0.0f;
+					}
+				}
+			}
+		} else {
+			glare_scale = 1.0f;
+		}
+	} else {
+		glare_scale = 1.0f;
+	}
+	if (glare_scale != previous_scale) {
+		render_sky->set_shader_parameter(SNAME("sun_glare_scale"), glare_scale);
+	}
+}
+
 bool EnvironmentController::_update_weather_effects(double p_delta) {
 	if (render_world.is_null() || !_valid_weather(weather_from) || !_valid_weather(weather_to)) {
 		return false;
 	}
 	const bool editor_mode = Engine::get_singleton()->is_editor_hint();
-	Camera3D *camera = get_viewport()->get_camera_3d();
-#ifdef TOOLS_ENABLED
-	if (editor_mode) {
-		Node3DEditor *editor = Node3DEditor::get_singleton();
-		camera = editor && editor->is_visible_in_tree() ? editor->get_last_used_viewport()->get_camera_3d() : nullptr;
-	}
-#endif
-	if (camera && (!camera->is_inside_tree() || camera->get_world_3d() != render_world)) {
-		camera = nullptr;
-	}
+	Camera3D *camera = _get_render_camera();
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
 	const real_t weight = transition_progress;
@@ -713,13 +770,19 @@ void EnvironmentController::_apply_state() {
 	sky.sun_glare_color = blend_radiance(a.sun_glare_color, b.sun_glare_color, weight);
 	sky.sun_disc_visibility = Math::smoothstep(real_t(-0.009), real_t(0.009), sun_direction.y);
 	const Basis celestial_orientation(Vector3(0, 1, 0), Math::deg_to_rad(sun_path_azimuth_degrees));
+	glare_probe_radius = 0.0;
 	if (use_climate_phase_timing) {
 		const SolarDiskState disk = sample_solar_disk(current_hour, climate_phase_hours);
 		sky.sun_disc_direction = celestial_orientation.xform(disk.direction);
 		sky.sun_disc_visibility = disk.visibility;
 		sky.sun_disc_radius = disk.angular_radius;
+		glare_probe_radius = disk.occlusion_radius;
 	}
 	sky.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight) * sky.sun_disc_visibility;
+	glare_direction = Basis::from_euler(render_environment->get_sky_rotation()).xform(sky.sun_disc_direction);
+	if (sky.sun_glare_strength <= 0.0f || (sky.sun_glare_color.r <= 0.0f && sky.sun_glare_color.g <= 0.0f && sky.sun_glare_color.b <= 0.0f)) {
+		glare_probe_radius = 0.0;
+	}
 	sky.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
 	const real_t geometric_star_visibility = 1.0 - Math::smoothstep(real_t(-0.28), real_t(-0.04), sun_direction.y);
 	const real_t star_clock = use_climate_phase_timing ? get_star_clock_visibility(current_hour, climate_phase_hours) : geometric_star_visibility;
@@ -824,6 +887,7 @@ void EnvironmentController::_tick(double p_delta) {
 	if (state_dirty) {
 		_apply_state();
 	}
+	_update_sun_glare(p_delta);
 }
 
 void EnvironmentController::_set_weather_pair(int p_from, int p_to, double p_progress, double p_duration) {

@@ -31,6 +31,7 @@
 #pragma once
 
 #include "crimson_sky.h"
+#include "crimson_sun_visibility.h"
 #include "crimson_weather_effects.h"
 #include "weather_preset.h"
 
@@ -38,6 +39,7 @@
 #include "core/variant/typed_array.h"
 #include "scene/main/node.h"
 
+class Camera3D;
 class DirectionalLight3D;
 class Environment;
 class ShaderMaterial;
@@ -75,6 +77,12 @@ class EnvironmentController : public Node {
 	real_t water_rain = 0.0;
 	Vector2 cloud_offsets[CrimsonSkyState::MAX_CLOUD_LAYERS];
 	CrimsonCloudTextures cloud_textures;
+	CrimsonSunVisibility sun_visibility;
+	ObjectID glare_camera_id;
+	Vector3 glare_direction;
+	real_t glare_probe_radius = 0.0;
+	float glare_scale = 1.0f;
+	bool glare_probe_active = false;
 	CrimsonWeatherEffects weather_effects;
 	RandomPCG precipitation_wind_random{ 0x7145e1ca };
 	Ref<WeatherPreset> precipitation_wind_profile;
@@ -95,6 +103,8 @@ class EnvironmentController : public Node {
 	void _reset_state();
 	void _apply_state();
 	void _publish_water_weather();
+	Camera3D *_get_render_camera() const;
+	void _update_sun_glare(double p_delta);
 	real_t _get_solar_angle() const;
 	Vector3 _orbit_direction(real_t p_angle) const;
 	bool _advance_clouds(double p_delta);
