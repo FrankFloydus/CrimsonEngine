@@ -421,6 +421,8 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 	if (render_world.is_valid()) {
 		water_tint = Color(1, 1, 1);
 		water_rain = 0.0;
+		water_key_direction = Vector3();
+		water_key_radiance = Color(0.0, 0.0, 0.0);
 		_publish_water_weather();
 	}
 	if (render_world.is_valid() && render_world->get_environment() == render_environment) {
@@ -493,6 +495,7 @@ void EnvironmentController::_publish_water_weather() {
 		get_tree()->call_group(group, SNAME("set_water_weather_tint"), water_tint);
 		get_tree()->call_group(group, SNAME("set_water_weather_rain"), water_rain);
 		get_tree()->call_group(group, SNAME("set_water_reflection_sky"), water_sky_top, water_sky_horizon, water_sky_lower);
+		get_tree()->call_group(group, SNAME("set_water_reflection_key"), water_key_direction, water_key_radiance);
 	}
 }
 
@@ -856,11 +859,17 @@ void EnvironmentController::_apply_state() {
 	update_crimson_sky_material(render_sky, sky, cloud_textures);
 
 	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
-	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon || sky.sky_lower != water_sky_lower) {
+	const Vector3 next_water_key_direction = key_direction.normalized();
+	Color next_water_key_radiance = render_sun->get_color().srgb_to_linear() * render_sun->get_param(Light3D::PARAM_ENERGY);
+	next_water_key_radiance.a = 1.0f;
+	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon ||
+			sky.sky_lower != water_sky_lower || next_water_key_direction != water_key_direction || next_water_key_radiance != water_key_radiance) {
 		water_tint = next_water_tint;
 		water_sky_top = sky.sky_top;
 		water_sky_horizon = sky.sky_horizon;
 		water_sky_lower = sky.sky_lower;
+		water_key_direction = next_water_key_direction;
+		water_key_radiance = next_water_key_radiance;
 		_publish_water_weather();
 	}
 }

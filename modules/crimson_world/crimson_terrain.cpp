@@ -90,6 +90,7 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_water_flow_speed", "speed"), &CrimsonTerrain::set_water_flow_speed);
 	ClassDB::bind_method(D_METHOD("get_water_flow_speed"), &CrimsonTerrain::get_water_flow_speed);
 	ClassDB::bind_method(D_METHOD("set_water_reflection_sky", "top", "horizon", "lower"), &CrimsonTerrain::set_water_reflection_sky, DEFVAL(Color()));
+	ClassDB::bind_method(D_METHOD("set_water_reflection_key", "direction", "radiance"), &CrimsonTerrain::set_water_reflection_key);
 	ClassDB::bind_method(D_METHOD("set_water_weather_tint", "tint"), &CrimsonTerrain::set_water_weather_tint);
 	ClassDB::bind_method(D_METHOD("set_water_weather_rain", "intensity"), &CrimsonTerrain::set_water_weather_rain);
 

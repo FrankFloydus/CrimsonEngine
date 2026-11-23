@@ -63,10 +63,13 @@ namespace {
 // Reserve render layer 20 while the water-only probe is active. Reflection probes'
 // capture and receiving masks let terrain water keep its capture separate from props.
 constexpr uint32_t WATER_REFLECTION_LAYER = 1u << 19;
-constexpr float WATER_REFLECTION_GRID = 80.0f;
+constexpr float WATER_REFLECTION_EDGE_MARGIN = 40.0f;
 constexpr float WATER_REFLECTION_HEIGHT_LIMIT = 78.0f;
+constexpr float WATER_REFLECTION_HORIZONTAL_UPDATE = 12.0f;
+constexpr float WATER_REFLECTION_VERTICAL_UPDATE = 3.0f;
 constexpr uint64_t WATER_REFLECTION_UPDATE_INTERVAL_MSEC = 1250;
-constexpr float WATER_REFLECTION_SKY_COLOR_THRESHOLD = 0.035f;
+constexpr float WATER_REFLECTION_COLOR_THRESHOLD = 0.035f;
+constexpr real_t WATER_REFLECTION_KEY_DIRECTION_DOT = 0.999390827; // Cosine of 2 degrees.
 
 float water_reflection_color_delta(const Color &p_a, const Color &p_b) {
 	const Color delta = p_a - p_b;
@@ -557,6 +560,12 @@ void CrimsonTerrain::set_water_reflection_sky(const Color &p_top, const Color &p
 	water_reflection_sky_lower = p_lower;
 }
 
+void CrimsonTerrain::set_water_reflection_key(const Vector3 &p_direction, const Color &p_radiance) {
+	ERR_FAIL_COND(!p_direction.is_finite() || !Math::is_finite(p_radiance.r) || !Math::is_finite(p_radiance.g) || !Math::is_finite(p_radiance.b));
+	water_reflection_key_direction = p_direction.normalized();
+	water_reflection_key_radiance = p_radiance;
+}
+
 void CrimsonTerrain::set_water_weather_tint(const Color &p_tint) {
 	ERR_FAIL_COND(!Math::is_finite(p_tint.r) || !Math::is_finite(p_tint.g) || !Math::is_finite(p_tint.b));
 	const Color tint(MAX(p_tint.r, 0.0f), MAX(p_tint.g, 0.0f), MAX(p_tint.b, 0.0f));
@@ -878,15 +887,18 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 	if (!camera) {
 		return;
 	}
-	const Vector3 camera_position = to_local(camera->get_global_position());
+	const Transform3D eye_transform = camera->get_camera_transform();
+	const Vector3 camera_position = to_local(eye_transform.origin);
 	const Vector2 extent = Vector2(cell_count) * real_t(cell_size);
 	const Vector2 origin = Vector2(water_origin_cell) * real_t(cell_size);
 	const Vector2 authored_xz = Vector2(camera_position.x, camera_position.z) + origin;
 	const real_t camera_height = camera_position.y - water_level;
+	const real_t camera_far = camera->get_far();
 	const Rect2 probe_area(Vector2(), extent);
 	const bool capture = camera_height > 0.05 && camera_height < WATER_REFLECTION_HEIGHT_LIMIT &&
-			probe_area.grow(0.5 * WATER_REFLECTION_GRID).has_point(authored_xz) &&
-			-camera->get_global_basis().get_column(2).y < 0.5 &&
+			Math::is_finite(camera_far) && camera_far > 0.01 &&
+			probe_area.grow(WATER_REFLECTION_EDGE_MARGIN).has_point(authored_xz) &&
+			-eye_transform.basis.get_column(2).y < 0.5 &&
 			(camera->get_cull_mask() & WATER_REFLECTION_LAYER) != 0;
 	if (!capture) {
 		if (water_reflection_probe && water_reflection_probe->is_visible()) {
@@ -897,20 +909,23 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 		return;
 	}
 
-	const Vector2 candidate = authored_xz.snapped(Vector2(WATER_REFLECTION_GRID, WATER_REFLECTION_GRID)).clamp(Vector2(), extent) - origin;
-	const Vector3 position(candidate.x, water_level + 2.5, candidate.y);
+	// ReflectionProbe clamps its range to preserve depth precision with a 1 cm near plane.
+	const float capture_far = MIN(float(camera_far), 262'144.0f);
+	// The renderer can extend the capture to fit its influence box. Keep that box inside short clips.
+	const Vector3 probe_size = Vector3(1500.0, 340.0, 1500.0).min(Vector3(capture_far, capture_far, capture_far) * 2.0);
+	const uint32_t cull_mask = camera->get_cull_mask() & ~WATER_REFLECTION_LAYER;
 	if (!water_reflection_probe) {
 		water_reflection_probe = memnew(ReflectionProbe);
 		water_reflection_probe->set_name(SNAME("TerrainWaterReflection"));
-		water_reflection_probe->set_size(Vector3(1500.0, 340.0, 1500.0));
-		water_reflection_probe->set_max_distance(1200.0);
+		water_reflection_probe->set_size(probe_size);
+		water_reflection_probe->set_max_distance(capture_far);
 		water_reflection_probe->set_blend_distance(160.0);
 		water_reflection_probe->set_mesh_lod_threshold(4.0);
 		water_reflection_probe->set_intensity(0.58);
 		water_reflection_probe->set_ambient_mode(ReflectionProbe::AMBIENT_DISABLED);
-		water_reflection_probe->set_cull_mask(camera->get_cull_mask() & ~WATER_REFLECTION_LAYER);
+		water_reflection_probe->set_cull_mask(cull_mask);
 		water_reflection_probe->set_reflection_mask(WATER_REFLECTION_LAYER);
-		water_reflection_probe->set_position(position);
+		water_reflection_probe->set_position(camera_position);
 		water_surface->set_layer_mask(WATER_REFLECTION_LAYER);
 		add_child(water_reflection_probe, false, INTERNAL_MODE_BACK);
 	}
@@ -918,16 +933,21 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 	const Color ambient = environment.is_valid() ? environment->get_ambient_light_color() : Color();
 	const float ambient_energy = environment.is_valid() ? environment->get_ambient_light_energy() : 0.0f;
 	const float fog_density = environment.is_valid() ? environment->get_fog_density() : 0.0f;
-	const uint32_t cull_mask = camera->get_cull_mask() & ~WATER_REFLECTION_LAYER;
 	const uint64_t now = OS::get_singleton()->get_ticks_msec();
-	const bool moved = position != water_reflection_probe->get_position();
+	const Vector3 drift = camera_position - water_reflection_probe->get_position();
+	const bool moved = Vector2(drift.x, drift.z).length_squared() >= WATER_REFLECTION_HORIZONTAL_UPDATE * WATER_REFLECTION_HORIZONTAL_UPDATE ||
+			Math::abs(drift.y) >= WATER_REFLECTION_VERTICAL_UPDATE;
+	const bool range_changed = capture_far != water_reflection_probe->get_max_distance();
+	const bool key_turned = !water_reflection_key_direction.is_zero_approx() && water_reflection_color_delta(water_reflection_key_radiance, Color()) > 0.0f &&
+			water_reflection_key_direction.dot(water_reflection_captured_key_direction) < WATER_REFLECTION_KEY_DIRECTION_DOT;
 	const bool light_changed = Math::abs(ambient_energy - water_reflection_ambient_energy) > 0.08f ||
 			Math::abs(fog_density - water_reflection_fog_density) > 0.00015f ||
 			water_reflection_color_delta(ambient, water_reflection_ambient) > 0.07f ||
-			water_reflection_color_delta(water_reflection_sky_top, water_reflection_captured_sky_top) > WATER_REFLECTION_SKY_COLOR_THRESHOLD ||
-			water_reflection_color_delta(water_reflection_sky_horizon, water_reflection_captured_sky_horizon) > WATER_REFLECTION_SKY_COLOR_THRESHOLD ||
-			water_reflection_color_delta(water_reflection_sky_lower, water_reflection_captured_sky_lower) > WATER_REFLECTION_SKY_COLOR_THRESHOLD;
-	if (now < water_reflection_next_update || (!moved && !light_changed && cull_mask == water_reflection_probe->get_cull_mask() && water_reflection_probe->is_visible())) {
+			water_reflection_color_delta(water_reflection_sky_top, water_reflection_captured_sky_top) > WATER_REFLECTION_COLOR_THRESHOLD ||
+			water_reflection_color_delta(water_reflection_sky_horizon, water_reflection_captured_sky_horizon) > WATER_REFLECTION_COLOR_THRESHOLD ||
+			water_reflection_color_delta(water_reflection_sky_lower, water_reflection_captured_sky_lower) > WATER_REFLECTION_COLOR_THRESHOLD ||
+			water_reflection_color_delta(water_reflection_key_radiance, water_reflection_captured_key_radiance) > WATER_REFLECTION_COLOR_THRESHOLD || key_turned;
+	if (now < water_reflection_next_update || (!moved && !range_changed && !light_changed && cull_mask == water_reflection_probe->get_cull_mask() && water_reflection_probe->is_visible())) {
 		return;
 	}
 
@@ -935,13 +955,20 @@ void CrimsonTerrain::_update_water_reflection_probe() {
 	if (cull_mask != water_reflection_probe->get_cull_mask()) {
 		water_reflection_probe->set_cull_mask(cull_mask);
 	}
-	water_reflection_probe->set_position(position);
+	if (range_changed) {
+		water_reflection_probe->set_size(probe_size);
+		water_reflection_probe->set_max_distance(capture_far);
+	}
+	water_reflection_probe->set_position(camera_position);
+	water_reflection_probe->reset_physics_interpolation();
 	water_reflection_probe->show();
 	// Requeue the cached probe after a significant view or lighting change.
 	water_reflection_probe->set_update_mode(ReflectionProbe::UPDATE_ONCE);
 	water_reflection_captured_sky_top = water_reflection_sky_top;
 	water_reflection_captured_sky_horizon = water_reflection_sky_horizon;
 	water_reflection_captured_sky_lower = water_reflection_sky_lower;
+	water_reflection_captured_key_direction = water_reflection_key_direction;
+	water_reflection_captured_key_radiance = water_reflection_key_radiance;
 	water_reflection_ambient = ambient;
 	water_reflection_ambient_energy = ambient_energy;
 	water_reflection_fog_density = fog_density;
