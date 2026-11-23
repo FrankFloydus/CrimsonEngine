@@ -31,6 +31,7 @@
 #pragma once
 
 #include "crimson_water_immersion.h"
+#include "crimson_water_profile.h"
 #include "crimson_water_rain.h"
 #include "crimson_water_wake.h"
 
@@ -81,6 +82,7 @@ class CrimsonTerrain : public Node3D {
 	bool water_enabled = false;
 	bool water_scene_reflections = true;
 	real_t water_level = -1.0;
+	Ref<CrimsonWaterProfile> water_profile;
 	Ref<Texture2D> water_flow_map;
 	real_t water_flow_speed = 1.0;
 	Vector2i water_origin_cell;
@@ -94,6 +96,8 @@ class CrimsonTerrain : public Node3D {
 	Color water_reflection_captured_sky_lower;
 	Vector3 water_reflection_key_direction;
 	Color water_reflection_key_radiance;
+	Vector3 water_solar_direction;
+	Color water_solar_radiance;
 	Vector3 water_reflection_captured_key_direction;
 	Color water_reflection_captured_key_radiance;
 	Color water_reflection_ambient;
@@ -117,6 +121,7 @@ class CrimsonTerrain : public Node3D {
 	StringName water_rendering_group;
 
 	void _refresh_water_surface();
+	void _update_water_profile_uniforms();
 	void _update_water_flow_uniforms();
 	Camera3D *_get_water_camera() const;
 	void _update_water_reflection_probe();
@@ -270,6 +275,8 @@ public:
 	bool get_water_scene_reflections() const { return water_scene_reflections; }
 	void set_water_level(real_t p_level);
 	real_t get_water_level() const { return water_level; }
+	void set_water_profile(const Ref<CrimsonWaterProfile> &p_profile);
+	Ref<CrimsonWaterProfile> get_water_profile() const { return water_profile; }
 	void set_water_flow_map(const Ref<Texture2D> &p_texture);
 	Ref<Texture2D> get_water_flow_map() const { return water_flow_map; }
 	void set_water_flow_speed(real_t p_speed);
@@ -277,6 +284,7 @@ public:
 	void set_water_origin_cell(Vector2i p_origin);
 	void set_water_reflection_sky(const Color &p_top, const Color &p_horizon, const Color &p_lower = Color());
 	void set_water_reflection_key(const Vector3 &p_direction, const Color &p_radiance);
+	void set_water_solar_light(const Vector3 &p_direction, const Color &p_radiance);
 	void set_water_weather_tint(const Color &p_tint);
 	void set_water_weather_rain(real_t p_intensity);
 };

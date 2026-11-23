@@ -423,6 +423,8 @@ void EnvironmentController::_stop_rendering(bool p_exiting_tree) {
 		water_rain = 0.0;
 		water_key_direction = Vector3();
 		water_key_radiance = Color(0.0, 0.0, 0.0);
+		water_solar_direction = Vector3();
+		water_solar_radiance = Color(0.0, 0.0, 0.0);
 		_publish_water_weather();
 	}
 	if (render_world.is_valid() && render_world->get_environment() == render_environment) {
@@ -496,6 +498,7 @@ void EnvironmentController::_publish_water_weather() {
 		get_tree()->call_group(group, SNAME("set_water_weather_rain"), water_rain);
 		get_tree()->call_group(group, SNAME("set_water_reflection_sky"), water_sky_top, water_sky_horizon, water_sky_lower);
 		get_tree()->call_group(group, SNAME("set_water_reflection_key"), water_key_direction, water_key_radiance);
+		get_tree()->call_group(group, SNAME("set_water_solar_light"), water_solar_direction, water_solar_radiance);
 	}
 }
 
@@ -862,14 +865,21 @@ void EnvironmentController::_apply_state() {
 	const Vector3 next_water_key_direction = key_direction.normalized();
 	Color next_water_key_radiance = render_sun->get_color().srgb_to_linear() * render_sun->get_param(Light3D::PARAM_ENERGY);
 	next_water_key_radiance.a = 1.0f;
+	// Surface highlights follow the actual weather-filtered sun, separately from the world lighting key.
+	const Vector3 next_water_solar_direction = glare_direction.normalized();
+	Color next_water_solar_radiance = sun_color.srgb_to_linear() * (5.0f * CLAMP(sky.sun_glare_strength, 0.0f, 1.0f));
+	next_water_solar_radiance.a = 1.0f;
 	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon ||
-			sky.sky_lower != water_sky_lower || next_water_key_direction != water_key_direction || next_water_key_radiance != water_key_radiance) {
+			sky.sky_lower != water_sky_lower || next_water_key_direction != water_key_direction || next_water_key_radiance != water_key_radiance ||
+			next_water_solar_direction != water_solar_direction || next_water_solar_radiance != water_solar_radiance) {
 		water_tint = next_water_tint;
 		water_sky_top = sky.sky_top;
 		water_sky_horizon = sky.sky_horizon;
 		water_sky_lower = sky.sky_lower;
 		water_key_direction = next_water_key_direction;
 		water_key_radiance = next_water_key_radiance;
+		water_solar_direction = next_water_solar_direction;
+		water_solar_radiance = next_water_solar_radiance;
 		_publish_water_weather();
 	}
 }

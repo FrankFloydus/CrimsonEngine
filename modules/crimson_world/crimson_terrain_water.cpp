@@ -76,6 +76,10 @@ float water_reflection_color_delta(const Color &p_a, const Color &p_b) {
 	return MAX(Math::abs(delta.r), MAX(Math::abs(delta.g), Math::abs(delta.b)));
 }
 
+Vector3 water_rgb(const Color &p_color) {
+	return Vector3(p_color.r, p_color.g, p_color.b);
+}
+
 bool has_baked_terrain_contact(const CharacterBody3D &p_body, const StreamingWorld &p_streaming, const Vector3 &p_water_up) {
 	const Node *live_cells = p_streaming.get_node_or_null(NodePath("LiveCells"));
 	if (!live_cells) {
@@ -110,6 +114,16 @@ uniform bool water_flow_enabled = false;
 uniform float water_flow_speed = 1.0;
 uniform vec2 terrain_extent = vec2(1.0);
 uniform vec4 weather_water_tint = vec4(1.0);
+uniform bool water_profile_enabled = false;
+uniform vec3 water_shallow_color = vec3(0.063, 0.218, 0.174);
+uniform vec3 water_deep_color = vec3(0.013, 0.086, 0.093);
+uniform vec3 water_reflection_tint = vec3(0.0);
+uniform vec3 water_optics_fog = vec3(0.0, 6.0, 1.0);
+uniform vec4 water_optics_surface = vec4(1.0, 0.0204, 0.036, 1.0);
+uniform vec4 water_optics_depth = vec4(0.0);
+uniform vec4 water_optics_sun = vec4(1.0, 0.0, 1.0, 0.0);
+uniform vec3 water_solar_direction = vec3(0.0);
+uniform vec3 water_solar_radiance = vec3(0.0);
 uniform float weather_rain_intensity = 0.0;
 uniform sampler2D rain_ripple_field : repeat_disable, filter_linear;
 uniform vec2 rain_field_origin;
@@ -121,6 +135,22 @@ uniform float wake_field_span = 0.0;
 uniform vec3 underwater_haze = vec3(0.023, 0.078, 0.094);
 uniform bool underwater_surface_visible = false;
 varying vec2 surface_xz;
+
+vec3 water_to_linear(vec3 color) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return mix(pow((max(color, vec3(0.0)) + 0.055) / 1.055, vec3(2.4)), color / 12.92, lessThanEqual(color, vec3(0.04045)));
+#else
+	return color;
+#endif
+}
+
+vec3 water_from_linear(vec3 color) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return mix(1.055 * pow(max(color, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThanEqual(color, vec3(0.0031308)));
+#else
+	return color;
+#endif
+}
 
 float ndc_depth(float depth) {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -305,7 +335,8 @@ void fragment() {
 	vec2 swell = sample_wave(swell_normals, mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)), 24.0, vec2(-0.027, 0.014), flow_offsets, flow_blend);
 	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058), flow_offsets, flow_blend);
 	vec2 ripples = sample_wave(ripple_normals, mat2(vec2(0.669, -0.743), vec2(0.743, 0.669)), 5.3, vec2(-0.082, -0.029), flow_offsets, flow_blend);
-	vec2 surface_normal = swell * 0.58 + crosswind * 0.35 + ripples * 0.23;
+	vec2 wave_slope = swell * 0.58 + crosswind * 0.35 + ripples * 0.23;
+	vec2 surface_normal = wave_slope;
 
 	// A finer sample only contributes where the eye can resolve capillary waves.
 	vec2 footprint_x = dFdx(surface_xz);
@@ -364,26 +395,64 @@ void fragment() {
 		float depth = textureLod(scene_depth, SCREEN_UV, 0.0).r;
 		vec3 bed = depth > 0.0 ? view_position(SCREEN_UV, depth, INV_PROJECTION_MATRIX) : VERTEX - up * 40.0;
 		float depth_y = max(dot(VERTEX - bed, up), 0.0);
+		vec4 depth_gains = vec4(1.0);
+		float reflection_normal_strength = 1.0;
+		float optical_path = 0.0;
+		float optical_far = max(water_optics_fog.y, max(water_optics_fog.x, 0.0) + 0.001);
+		if (water_profile_enabled) {
+			optical_path = depth > 0.0 ? distance(VERTEX, bed) : optical_far;
+			float along_view = clamp(optical_path / optical_far, 0.0, 1.0);
+			float below_surface = depth > 0.0 ? clamp(depth_y / optical_far, 0.0, 1.0) : 1.0;
+			depth_gains = mix(vec4(1.0), vec4(vec2(along_view), vec2(below_surface)), water_optics_depth);
+			surface_normal += wave_slope * (depth_gains.z - 1.0);
+			reflection_normal_strength = water_optics_surface.w;
+		}
+		vec3 optical_normal = normalize(view_normal_matrix * vec3(surface_normal.x, 1.0, surface_normal.y));
+		NORMAL = normalize(view_normal_matrix * vec3(surface_normal.x * reflection_normal_strength, 1.0, surface_normal.y * reflection_normal_strength));
 
-		vec2 refraction_uv = clamp(SCREEN_UV + (NORMAL - up).xy * (0.036 * smoothstep(0.0, 1.35, depth_y)),
-				vec2(0.002), vec2(0.998));
+		vec2 refraction_uv = SCREEN_UV;
+		if (water_profile_enabled) {
+			// Displace on the surface plane in meters before projecting into the scene buffers.
+			vec3 displacement = (optical_normal - up * dot(optical_normal, up)) * (water_optics_surface.z * depth_gains.y);
+			vec4 clip = PROJECTION_MATRIX * vec4(VERTEX + displacement, 1.0);
+			if (clip.w > 0.0) {
+				vec2 shifted_uv = clip.xy / clip.w * 0.5 + 0.5;
+				if (all(greaterThan(shifted_uv, vec2(0.002))) && all(lessThan(shifted_uv, vec2(0.998)))) {
+					refraction_uv = shifted_uv;
+				}
+			}
+		} else {
+			refraction_uv = clamp(SCREEN_UV + (optical_normal - up).xy * (0.036 * smoothstep(0.0, 1.35, depth_y)),
+					vec2(0.002), vec2(0.998));
+		}
 		float shifted_depth = textureLod(scene_depth, refraction_uv, 0.0).r;
 		vec3 shifted_bed = shifted_depth > 0.0 ? view_position(refraction_uv, shifted_depth, INV_PROJECTION_MATRIX) : VERTEX;
 		// A refracted sample has to land on an opaque surface below the water plane.
 		float safe_offset = smoothstep(0.012, 0.48, dot(VERTEX - shifted_bed, up)) *
 				smoothstep(0.012, 0.53, VERTEX.z - shifted_bed.z);
 		vec3 refracted_bed = mix(bed, shifted_bed, safe_offset);
-		float path_length = clamp(distance(VERTEX, refracted_bed), 0.0, 48.0);
 		vec3 behind = vec3(0.0);
 		if (depth > 0.0 || safe_offset > 0.0) {
 			behind = textureLod(scene_color, mix(SCREEN_UV, refraction_uv, safe_offset), 0.0).rgb;
 		}
 
-		const float normal_incidence = 0.0204; // Air/water interface, IOR about 1.333.
-		float facing = clamp(dot(viewer, NORMAL), 0.0, 1.0);
+		float normal_incidence = water_profile_enabled ? water_optics_surface.y : 0.0204;
+		float facing = clamp(dot(viewer, optical_normal), 0.0, 1.0);
 		float fresnel = normal_incidence + (1.0 - normal_incidence) * pow(1.0 - facing, 5.0);
-		vec3 transmission = exp(-vec3(0.49, 0.22, 0.145) * path_length);
-		vec3 water_tint = mix(vec3(0.063, 0.218, 0.174), vec3(0.013, 0.086, 0.093), smoothstep(0.35, 7.0, depth_y));
+		vec3 transmission;
+		vec3 water_tint;
+		float distant_blend = 0.0;
+		if (water_profile_enabled) {
+			float clear_fraction = clamp((optical_far - optical_path) / (optical_far - water_optics_fog.x), 0.0, 1.0);
+			float transmitted = pow(clear_fraction, water_optics_fog.z);
+			transmission = vec3(transmitted);
+			water_tint = mix(water_shallow_color, water_deep_color, clamp(optical_path / optical_far, 0.0, 1.0));
+			distant_blend = smoothstep(57.0, 117.0, length(VERTEX));
+			fresnel = mix(fresnel, 1.0, distant_blend);
+		} else {
+			transmission = exp(-vec3(0.49, 0.22, 0.145) * min(distance(VERTEX, refracted_bed), 48.0));
+			water_tint = mix(vec3(0.063, 0.218, 0.174), vec3(0.013, 0.086, 0.093), smoothstep(0.35, 7.0, depth_y));
+		}
 
 		float shore = smoothstep(0.015, 0.045, depth_y) * (1.0 - smoothstep(0.12, 0.46, depth_y));
 		float lace = smoothstep(-0.17, 0.24, crosswind.y + ripples.x * 0.6);
@@ -391,32 +460,59 @@ void fragment() {
 
 		// Water tint and foam are shaded by the same lights and shadows as the shore.
 		vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * (rain_crest + wake_crest * 0.85) * (1.0 - foam);
-		ALBEDO = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
+		vec3 surface_color = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
+		ALBEDO = water_profile_enabled ? water_from_linear(surface_color) : surface_color;
 		// Broaden specular highlights only where unresolved normals would flicker.
 		vec2 dx = dFdx(surface_normal);
 		vec2 dy = dFdy(surface_normal);
 		float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05 + wake_crest * 0.035;
 		float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
 		ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
-		SPECULAR = sqrt(normal_incidence / 0.16);
+		SPECULAR = water_profile_enabled ? 0.0 : sqrt(normal_incidence / 0.16);
 
 		float view_elevation = dot(viewer, up);
 		float grazing = 1.0 - smoothstep(0.045, 0.45, view_elevation);
 		// Broad waves guide shallow screen-space rays. Fine ripples still affect the lighting normal.
-		vec2 reflection_slope = mix(surface_normal, swell * 0.58 + crosswind * 0.14, grazing);
+		vec2 broad_slope = (swell * 0.58 + crosswind * 0.14) * depth_gains.z;
+		vec2 reflection_slope = mix(surface_normal, broad_slope, grazing) * reflection_normal_strength;
 		vec3 trace_normal = normalize(view_normal_matrix * vec3(reflection_slope.x, 1.0, reflection_slope.y));
 		vec3 reflection = reflect(-viewer, trace_normal);
 		vec4 screen_reflection = vec4(0.0);
 		float ray_elevation = dot(reflection, up);
 		float reflection_weight = smoothstep(0.002, 0.10, ray_elevation) * smoothstep(0.015, 0.10, view_elevation);
-		if (facing < 0.78 && reflection_weight > 0.0) {
+		if (facing < 0.78 && reflection_weight > 0.0 && distant_blend < 1.0) {
 			screen_reflection = trace_bank_reflection(VERTEX, reflection, up, ROUGHNESS, grazing, PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-			screen_reflection.a *= reflection_weight * (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - foam);
+			screen_reflection.a *= reflection_weight * (1.0 - smoothstep(0.61, 0.78, facing)) * (1.0 - distant_blend);
 		}
-		// Godot supplies the active sky radiance and reflection probes for missed rays.
-		RADIANCE = screen_reflection;
-		// Screen color is already lit. Add only its transmitted portion at render exposure.
-		EMISSION = behind * transmission * ((1.0 - fresnel) * (1.0 - foam)) * EXPOSURE;
+		float transmitted_weight = (1.0 - fresnel) * (1.0 - foam);
+		if (water_profile_enabled) {
+			// Keep authored reflection color and the captured scene contribution independent.
+			float reflected_weight = fresnel * depth_gains.x * (1.0 - foam);
+			float reflectivity = water_optics_surface.x;
+			REFLECTION_OVERRIDE = vec4(water_to_linear(screen_reflection.rgb), screen_reflection.a);
+			REFLECTION_WEIGHT = vec4(vec3(reflectivity * reflected_weight), 1.0);
+			vec3 reflection_color = water_reflection_tint * weather_water_tint.rgb * ((1.0 - reflectivity) * reflected_weight);
+			vec3 solar = vec3(0.0);
+			if (dot(water_solar_direction, water_solar_direction) > 0.0 && any(greaterThan(water_solar_radiance, vec3(0.0))) &&
+					max(water_optics_sun.y, water_optics_sun.w) > 0.0) {
+				vec3 sun = normalize(mat3(VIEW_MATRIX) * water_solar_direction);
+				float above_horizon = step(0.0001, dot(up, sun));
+				float direct_alignment = clamp(dot(reflect(-viewer, optical_normal), sun), 0.0, 1.0);
+				float broad = pow(direct_alignment, water_optics_sun.x) * water_optics_sun.y;
+				const vec3 local_sparkle_axis = vec3(-0.099, 0.99, -0.099);
+				vec3 sparkle_axis = normalize(view_normal_matrix * local_sparkle_axis) * length(local_sparkle_axis);
+				float sparkle_alignment = clamp(dot(optical_normal, sparkle_axis), 0.0, 1.0);
+				float sparkle = pow(sparkle_alignment, water_optics_sun.z) * water_optics_sun.w;
+				solar = water_solar_radiance * (broad + sparkle) * (above_horizon * depth_gains.w * (1.0 - foam));
+			}
+			vec3 transmitted_color = water_to_linear(behind) * transmission * transmitted_weight;
+			EMISSION = water_from_linear((transmitted_color + reflection_color + solar) * EXPOSURE);
+		} else {
+			screen_reflection.a *= (1.0 - foam);
+			RADIANCE = screen_reflection;
+			// Screen color is already lit. Add only its transmitted portion at render exposure.
+			EMISSION = behind * transmission * transmitted_weight * EXPOSURE;
+		}
 		ALPHA = 1.0;
 	}
 }
@@ -538,6 +634,31 @@ void CrimsonTerrain::_update_water_flow_uniforms() {
 	material->set_shader_parameter(SNAME("water_flow_enabled"), water_flow_map.is_valid() && water_flow_speed > 0.0);
 }
 
+void CrimsonTerrain::_update_water_profile_uniforms() {
+	if (!water_surface) {
+		return;
+	}
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	material->set_shader_parameter(SNAME("water_profile_enabled"), water_profile.is_valid());
+	if (water_profile.is_null()) {
+		return;
+	}
+
+	material->set_shader_parameter(SNAME("water_shallow_color"), water_rgb(water_profile->get_shallow_color().srgb_to_linear()));
+	material->set_shader_parameter(SNAME("water_deep_color"), water_rgb(water_profile->get_deep_color().srgb_to_linear()));
+	material->set_shader_parameter(SNAME("water_reflection_tint"), water_rgb(water_profile->get_reflection_tint().srgb_to_linear()));
+	material->set_shader_parameter(SNAME("water_optics_fog"), Vector3(water_profile->get_optical_fog_near(),
+			water_profile->get_optical_fog_far(), water_profile->get_optical_fog_exponent()));
+	material->set_shader_parameter(SNAME("water_optics_surface"), Vector4(water_profile->get_reflectivity(), water_profile->get_fresnel_f0(),
+			water_profile->get_refraction_displacement(), water_profile->get_reflection_normal_strength()));
+	material->set_shader_parameter(SNAME("water_optics_depth"), Vector4(water_profile->get_reflection_depth_weight(), water_profile->get_refraction_depth_weight(),
+			water_profile->get_normal_depth_weight(), water_profile->get_specular_depth_weight()));
+	material->set_shader_parameter(SNAME("water_optics_sun"), Vector4(water_profile->get_sun_specular_power(), water_profile->get_sun_specular_magnitude(),
+			water_profile->get_sparkle_power(), water_profile->get_sparkle_magnitude()));
+	material->set_shader_parameter(SNAME("water_solar_direction"), water_solar_direction);
+	material->set_shader_parameter(SNAME("water_solar_radiance"), water_rgb(water_solar_radiance));
+}
+
 void CrimsonTerrain::set_water_origin_cell(Vector2i p_origin) {
 	if (water_origin_cell != p_origin) {
 		if (water_reflection_probe) {
@@ -564,6 +685,21 @@ void CrimsonTerrain::set_water_reflection_key(const Vector3 &p_direction, const 
 	ERR_FAIL_COND(!p_direction.is_finite() || !Math::is_finite(p_radiance.r) || !Math::is_finite(p_radiance.g) || !Math::is_finite(p_radiance.b));
 	water_reflection_key_direction = p_direction.normalized();
 	water_reflection_key_radiance = p_radiance;
+}
+
+void CrimsonTerrain::set_water_solar_light(const Vector3 &p_direction, const Color &p_radiance) {
+	ERR_FAIL_COND(!p_direction.is_finite() || !Math::is_finite(p_radiance.r) || !Math::is_finite(p_radiance.g) || !Math::is_finite(p_radiance.b));
+	const Vector3 direction = p_direction.normalized();
+	if (water_solar_direction == direction && water_solar_radiance == p_radiance) {
+		return;
+	}
+	water_solar_direction = direction;
+	water_solar_radiance = p_radiance;
+	if (water_surface && water_profile.is_valid()) {
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("water_solar_direction"), direction);
+		material->set_shader_parameter(SNAME("water_solar_radiance"), water_rgb(p_radiance));
+	}
 }
 
 void CrimsonTerrain::set_water_weather_tint(const Color &p_tint) {
@@ -1020,6 +1156,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 		material->set_shader_parameter(SNAME("weather_rain_intensity"), water_weather_rain);
 		water_surface->set_material_override(material);
 		_update_water_flow_uniforms();
+		_update_water_profile_uniforms();
 		add_child(water_surface, false, INTERNAL_MODE_BACK);
 	}
 

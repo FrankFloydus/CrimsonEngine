@@ -31,6 +31,7 @@
 #include "register_types.h"
 
 #include "crimson_terrain.h"
+#include "crimson_water_profile.h"
 #include "player_character.h"
 #include "streaming_world.h"
 #include "streaming_world_landmark.h"
@@ -44,6 +45,7 @@
 
 void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+		GDREGISTER_CLASS(CrimsonWaterProfile);
 		GDREGISTER_CLASS(CrimsonTerrain);
 		GDREGISTER_CLASS(StreamingWorldCell);
 		GDREGISTER_ABSTRACT_CLASS(StreamingWorldDistantScene);

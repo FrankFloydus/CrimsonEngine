@@ -1142,6 +1142,12 @@ void main() {
 #if defined(CUSTOM_RADIANCE_USED)
 	vec4 custom_radiance_highp = vec4(0.0);
 #endif
+#ifdef CUSTOM_REFLECTION_USED
+	vec4 custom_reflection = vec4(0.0);
+#endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+	vec4 custom_reflection_weight = vec4(0.0);
+#endif
 #if defined(CUSTOM_IRRADIANCE_USED)
 	vec4 custom_irradiance_highp = vec4(0.0);
 #endif
@@ -1957,9 +1963,11 @@ void main() {
 
 #ifndef AMBIENT_LIGHT_DISABLED
 	{
+#ifdef CUSTOM_REFLECTION_USED
+		indirect_specular_light = mix(indirect_specular_light, hvec3(custom_reflection.rgb), half(clamp(custom_reflection.a, 0.0, 1.0)));
+#endif
 #if defined(DIFFUSE_TOON)
-		//simplify for toon, as
-		indirect_specular_light *= specular * metallic * albedo * half(2.0);
+		hvec3 reflection_weight = specular * metallic * albedo * half(2.0);
 #else
 
 		// scales the specular reflections, needs to be computed before lighting happens,
@@ -1973,9 +1981,14 @@ void main() {
 		half a004 = min(r.x * r.x, exp2(half(-9.28) * ndotv)) * r.x + r.y;
 		hvec2 env = hvec2(-1.04, 1.04) * a004 + r.zw;
 
-		indirect_specular_light *= env.x * f0 + env.y * clamp(half(50.0) * f0.g, metallic, half(1.0));
+		hvec3 reflection_weight = env.x * f0 + env.y * clamp(half(50.0) * f0.g, metallic, half(1.0));
+#endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+		reflection_weight = mix(reflection_weight, hvec3(custom_reflection_weight.rgb), half(clamp(custom_reflection_weight.a, 0.0, 1.0)));
+#endif
+		indirect_specular_light *= reflection_weight;
 
-#ifdef LIGHT_CLEARCOAT_USED
+#if defined(LIGHT_CLEARCOAT_USED) && !defined(DIFFUSE_TOON)
 		half geo_NdotV = max(dot(geo_normal, view), half(0.0001)); // We want to use geometric normal, not normal_map
 		// The clearcoat layer assumes an IOR of 1.5 (4% reflectance).
 		// Attenuate underlying diffuse/specular by clearcoat fresnel (ONLY fresnel, hence we don't just invert the BRDF below).
@@ -1989,8 +2002,6 @@ void main() {
 		// We don't need a BRDF approximation for clearcoat, so we can use the fresnel directly.
 		indirect_specular_light += cc_specular_light * F;
 #endif
-
-#endif // DIFFUSE_TOON
 	}
 
 #endif // !AMBIENT_LIGHT_DISABLED

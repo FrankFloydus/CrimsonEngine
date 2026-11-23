@@ -713,6 +713,8 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 		actions.renames["DEPTH"] = "gl_FragDepth";
 		actions.renames["FOG"] = "fog_highp";
 		actions.renames["RADIANCE"] = "custom_radiance_highp";
+		actions.renames["REFLECTION_OVERRIDE"] = "custom_reflection";
+		actions.renames["REFLECTION_WEIGHT"] = "custom_reflection_weight";
 		actions.renames["IRRADIANCE"] = "custom_irradiance_highp";
 		actions.renames["BONE_INDICES"] = "bone_attrib";
 		actions.renames["BONE_WEIGHTS"] = "weight_attrib";
@@ -791,6 +793,8 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 
 		actions.usage_defines["FOG"] = "#define CUSTOM_FOG_USED\n";
 		actions.usage_defines["RADIANCE"] = "#define CUSTOM_RADIANCE_USED\n";
+		actions.usage_defines["REFLECTION_OVERRIDE"] = "#define CUSTOM_REFLECTION_USED\n";
+		actions.usage_defines["REFLECTION_WEIGHT"] = "#define CUSTOM_REFLECTION_WEIGHT_USED\n";
 		actions.usage_defines["IRRADIANCE"] = "#define CUSTOM_IRRADIANCE_USED\n";
 
 		actions.usage_defines["MODEL_MATRIX"] = "#define MODEL_MATRIX_USED\n";

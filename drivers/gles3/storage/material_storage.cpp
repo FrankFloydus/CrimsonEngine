@@ -1338,6 +1338,8 @@ MaterialStorage::MaterialStorage() {
 		actions.renames["DEPTH"] = "gl_FragDepth";
 		actions.renames["FOG"] = "fog";
 		actions.renames["RADIANCE"] = "custom_radiance";
+		actions.renames["REFLECTION_OVERRIDE"] = "custom_reflection";
+		actions.renames["REFLECTION_WEIGHT"] = "custom_reflection_weight";
 		actions.renames["IRRADIANCE"] = "custom_irradiance";
 		actions.renames["BONE_INDICES"] = "bone_attrib";
 		actions.renames["BONE_WEIGHTS"] = "weight_attrib";
@@ -1417,6 +1419,8 @@ MaterialStorage::MaterialStorage() {
 
 		actions.usage_defines["FOG"] = "#define CUSTOM_FOG_USED\n";
 		actions.usage_defines["RADIANCE"] = "#define CUSTOM_RADIANCE_USED\n";
+		actions.usage_defines["REFLECTION_OVERRIDE"] = "#define CUSTOM_REFLECTION_USED\n";
+		actions.usage_defines["REFLECTION_WEIGHT"] = "#define CUSTOM_REFLECTION_WEIGHT_USED\n";
 		actions.usage_defines["IRRADIANCE"] = "#define CUSTOM_IRRADIANCE_USED\n";
 
 		actions.render_mode_defines["skip_vertex_transform"] = "#define SKIP_TRANSFORM_USED\n";

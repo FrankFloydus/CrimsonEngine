@@ -192,6 +192,10 @@ ShaderTypes::ShaderTypes() {
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["VIEWPORT_SIZE"] = constt(ShaderLanguage::TYPE_VEC2);
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["FOG"] = ShaderLanguage::TYPE_VEC4; // TODO consider adding to light shader
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["RADIANCE"] = ShaderLanguage::TYPE_VEC4;
+	// RGB radiance over the combined environment reflection, with alpha as the blend weight.
+	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["REFLECTION_OVERRIDE"] = ShaderLanguage::TYPE_VEC4;
+	// RGB reflectance replacing the environment BRDF weight, with alpha as the blend weight.
+	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["REFLECTION_WEIGHT"] = ShaderLanguage::TYPE_VEC4;
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].built_ins["IRRADIANCE"] = ShaderLanguage::TYPE_VEC4;
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].can_discard = true;
 	shader_modes[RSE::SHADER_SPATIAL].functions["fragment"].main_function = true;

@@ -85,12 +85,15 @@ void CrimsonTerrain::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_water_scene_reflections"), &CrimsonTerrain::get_water_scene_reflections);
 	ClassDB::bind_method(D_METHOD("set_water_level", "level"), &CrimsonTerrain::set_water_level);
 	ClassDB::bind_method(D_METHOD("get_water_level"), &CrimsonTerrain::get_water_level);
+	ClassDB::bind_method(D_METHOD("set_water_profile", "profile"), &CrimsonTerrain::set_water_profile);
+	ClassDB::bind_method(D_METHOD("get_water_profile"), &CrimsonTerrain::get_water_profile);
 	ClassDB::bind_method(D_METHOD("set_water_flow_map", "texture"), &CrimsonTerrain::set_water_flow_map);
 	ClassDB::bind_method(D_METHOD("get_water_flow_map"), &CrimsonTerrain::get_water_flow_map);
 	ClassDB::bind_method(D_METHOD("set_water_flow_speed", "speed"), &CrimsonTerrain::set_water_flow_speed);
 	ClassDB::bind_method(D_METHOD("get_water_flow_speed"), &CrimsonTerrain::get_water_flow_speed);
 	ClassDB::bind_method(D_METHOD("set_water_reflection_sky", "top", "horizon", "lower"), &CrimsonTerrain::set_water_reflection_sky, DEFVAL(Color()));
 	ClassDB::bind_method(D_METHOD("set_water_reflection_key", "direction", "radiance"), &CrimsonTerrain::set_water_reflection_key);
+	ClassDB::bind_method(D_METHOD("set_water_solar_light", "direction", "radiance"), &CrimsonTerrain::set_water_solar_light);
 	ClassDB::bind_method(D_METHOD("set_water_weather_tint", "tint"), &CrimsonTerrain::set_water_weather_tint);
 	ClassDB::bind_method(D_METHOD("set_water_weather_rain", "intensity"), &CrimsonTerrain::set_water_weather_rain);
 
@@ -102,6 +105,7 @@ void CrimsonTerrain::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "water_enabled"), "set_water_enabled", "get_water_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "water_scene_reflections"), "set_water_scene_reflections", "get_water_scene_reflections");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_level", PROPERTY_HINT_RANGE, "-1000,1000,0.1,or_less,or_greater,suffix:m"), "set_water_level", "get_water_level");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "water_profile", PROPERTY_HINT_RESOURCE_TYPE, "CrimsonWaterProfile"), "set_water_profile", "get_water_profile");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "water_flow_map", PROPERTY_HINT_RESOURCE_TYPE, "Texture2D"), "set_water_flow_map", "get_water_flow_map");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "water_flow_speed", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater,suffix:m/s"), "set_water_flow_speed", "get_water_flow_speed");
 
@@ -109,6 +113,21 @@ void CrimsonTerrain::_bind_methods() {
 	ADD_SIGNAL(MethodInfo("terrain_edited"));
 	ADD_SIGNAL(MethodInfo("water_settings_changed"));
 	_bind_terrain_paint_methods();
+}
+
+void CrimsonTerrain::set_water_profile(const Ref<CrimsonWaterProfile> &p_profile) {
+	if (water_profile == p_profile) {
+		return;
+	}
+	const Callable changed = callable_mp(this, &CrimsonTerrain::_update_water_profile_uniforms);
+	if (water_profile.is_valid()) {
+		water_profile->disconnect_changed(changed);
+	}
+	water_profile = p_profile;
+	if (water_profile.is_valid()) {
+		water_profile->connect_changed(changed);
+	}
+	_update_water_profile_uniforms();
 }
 
 void CrimsonTerrain::_notification(int p_what) {
