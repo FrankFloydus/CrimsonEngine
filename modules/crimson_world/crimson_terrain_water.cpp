@@ -30,6 +30,9 @@
 
 #include "crimson_terrain.h"
 
+#include "player_character.h"
+#include "streaming_world.h"
+
 #include "core/config/engine.h"
 #include "core/io/image.h"
 #include "core/io/resource_loader.h"
@@ -37,9 +40,11 @@
 #include "core/os/os.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/physics/collision_shape_3d.h"
 #include "scene/3d/reflection_probe.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
+#include "scene/resources/3d/capsule_shape_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
 #include "scene/resources/3d/world_3d.h"
 #include "scene/resources/environment.h"
@@ -62,6 +67,26 @@ constexpr float WATER_REFLECTION_GRID = 80.0f;
 constexpr float WATER_REFLECTION_HEIGHT_LIMIT = 78.0f;
 constexpr uint64_t WATER_REFLECTION_UPDATE_INTERVAL_MSEC = 1250;
 
+bool has_baked_terrain_contact(const CharacterBody3D &p_body, const StreamingWorld &p_streaming, const Vector3 &p_water_up) {
+	const Node *live_cells = p_streaming.get_node_or_null(NodePath("LiveCells"));
+	if (!live_cells) {
+		return false;
+	}
+	for (int index = 0; index < p_body.get_slide_collision_count(); ++index) {
+		const PS3DT::MotionResult motion = p_body.get_slide_collision(index);
+		for (int contact = 0; contact < motion.collision_count; ++contact) {
+			const PS3DT::MotionCollision &hit = motion.collisions[contact];
+			const Node *collider = ObjectDB::get_instance<Node>(hit.collider_id);
+			const Node *tile = collider ? collider->get_parent() : nullptr;
+			if (tile && tile->get_parent() == live_cells && collider->get_name() == SNAME("TerrainBody") &&
+					hit.normal.dot(p_water_up) > 0.5) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 constexpr const char *WATER_SHADER = R"CRIMSON_WATER(
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx, specular_occlusion_disabled;
@@ -77,6 +102,10 @@ uniform float weather_rain_intensity = 0.0;
 uniform sampler2D rain_ripple_field : repeat_disable, filter_linear;
 uniform vec2 rain_field_origin;
 uniform float rain_field_span = 0.0;
+uniform bool wading_wakes_enabled = false;
+uniform sampler2D water_wake_field : repeat_disable, filter_linear;
+uniform vec2 wake_field_origin;
+uniform float wake_field_span = 0.0;
 uniform vec3 underwater_haze = vec3(0.023, 0.078, 0.094);
 uniform bool underwater_surface_visible = false;
 varying vec2 surface_xz;
@@ -227,17 +256,28 @@ void fragment() {
 	vec2 footprint_x = dFdx(surface_xz);
 	vec2 footprint_y = dFdy(surface_xz);
 	float footprint = sqrt(abs(footprint_x.x * footprint_y.y - footprint_x.y * footprint_y.x));
+	float pixel_span = max(length(footprint_x), length(footprint_y));
 	float rain_crest = 0.0;
 	if (weather_rain_intensity > 0.0 && rain_field_span > 0.0) {
 		vec2 rain_uv = (surface_xz - rain_field_origin) / rain_field_span;
 		vec2 edge = min(rain_uv, vec2(1.0) - rain_uv);
 		float within_field = smoothstep(0.0, 0.12, min(edge.x, edge.y));
-		float pixel_span = max(length(footprint_x), length(footprint_y));
 		float rain_weight = within_field * (1.0 - smoothstep(0.028, 0.14, pixel_span));
 		if (rain_weight > 0.0) {
 			vec3 impact = textureLod(rain_ripple_field, rain_uv, 0.0).rgb;
 			surface_normal += (impact.rg - vec2(0.5)) * (0.27 * rain_weight);
 			rain_crest = impact.b * rain_weight;
+		}
+	}
+	float wake_crest = 0.0;
+	if (wading_wakes_enabled && wake_field_span > 0.0) {
+		vec2 wake_uv = (surface_xz - wake_field_origin) / wake_field_span;
+		vec2 edge = min(wake_uv, vec2(1.0) - wake_uv);
+		float weight = smoothstep(0.0, 0.035, min(edge.x, edge.y)) * (1.0 - smoothstep(0.045, 0.22, pixel_span));
+		if (weight > 0.0) {
+			vec3 wake = textureLod(water_wake_field, wake_uv, 0.0).rgb;
+			surface_normal += (wake.rg - vec2(0.5)) * (0.32 * weight);
+			wake_crest = wake.b * weight;
 		}
 	}
 	float capillary_weight = (1.0 - smoothstep(0.007, 0.032, footprint)) *
@@ -295,12 +335,12 @@ void fragment() {
 		float foam = 0.30 * shore * lace;
 
 		// Water tint and foam are shaded by the same lights and shadows as the shore.
-		vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * rain_crest * (1.0 - foam);
+		vec3 impact_scatter = vec3(0.065, 0.088, 0.094) * (rain_crest + wake_crest * 0.85) * (1.0 - foam);
 		ALBEDO = (mix(water_tint * (vec3(1.0) - transmission) * (1.0 - fresnel), vec3(0.53, 0.66, 0.62), foam) + impact_scatter) * weather_water_tint.rgb;
 		// Broaden specular highlights only where unresolved normals would flicker.
 		vec2 dx = dFdx(surface_normal);
 		vec2 dy = dFdy(surface_normal);
-		float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05;
+		float base_roughness = mix(0.115, 0.31, foam) + rain_crest * 0.05 + wake_crest * 0.035;
 		float specular_variance = min(0.014, 0.32 * (dot(dx, dx) + dot(dy, dy)));
 		ROUGHNESS = sqrt(base_roughness * base_roughness + specular_variance);
 		SPECULAR = sqrt(normal_incidence / 0.16);
@@ -459,6 +499,7 @@ void CrimsonTerrain::_set_water_view_processing() {
 	set_process_internal(active || (Engine::get_singleton()->is_editor_hint() && show_terrain_overview));
 	if (!active) {
 		_hide_water_rain();
+		_hide_water_wake();
 		_set_water_wet_view(false);
 	}
 }
@@ -496,6 +537,113 @@ void CrimsonTerrain::_update_water_rain(const Vector3 &p_eye, const Vector2 &p_e
 		water_rain_field_visible = true;
 	} else if (old_origin != water_rain_field.get_origin()) {
 		material->set_shader_parameter(SNAME("rain_field_origin"), water_rain_field.get_origin());
+	}
+}
+
+void CrimsonTerrain::_hide_water_wake() {
+	if (water_wake_field_visible) {
+		const Ref<ShaderMaterial> material = water_surface->get_material_override();
+		material->set_shader_parameter(SNAME("wading_wakes_enabled"), false);
+		material->set_shader_parameter(SNAME("water_wake_field"), Variant());
+		water_wake_field_visible = false;
+	}
+	water_wake_field.stop();
+	water_wake_source = ObjectID();
+	water_wake_entry_cooldown = 0.0;
+}
+
+void CrimsonTerrain::_update_water_wake(const Vector3 &p_eye, const Vector2 &p_extent) {
+	const StreamingWorld *streaming = Object::cast_to<StreamingWorld>(get_parent());
+	const CharacterBody3D *body = streaming && !streaming->get_streaming_source().is_empty()
+			? Object::cast_to<CharacterBody3D>(streaming->get_node_or_null(streaming->get_streaming_source()))
+			: nullptr;
+	if (!body && !water_wake_field.is_active()) {
+		water_wake_source = ObjectID();
+		return;
+	}
+
+	const Vector2 authored_origin = Vector2(water_origin_cell) * real_t(cell_size);
+	const Vector2 center = Vector2(p_eye.x, p_eye.z) + authored_origin;
+	const double delta = get_process_delta_time();
+	Vector2 contact_from;
+	Vector2 contact_to;
+	real_t radius = 0.22;
+	real_t strength = 0.0;
+	if (body) {
+		const PlayerCharacter *player = Object::cast_to<PlayerCharacter>(body);
+		const Vector3 local = to_local(body->get_global_position());
+		const Vector3 feet(local.x + authored_origin.x, local.y, local.z + authored_origin.y);
+		contact_to = Vector2(feet.x, feet.z);
+		const ObjectID source = body->get_instance_id();
+		const bool same_actor = water_wake_source == source;
+		const Vector3 last = same_actor ? water_wake_last_contact : feet;
+		water_wake_entry_cooldown = same_actor ? MAX(0.0, water_wake_entry_cooldown - delta) : 0.0;
+		water_wake_source = source;
+		water_wake_last_contact = feet;
+		contact_from = Vector2(last.x, last.z);
+		const real_t depth = water_level - feet.y;
+		const bool near_visible_water = Rect2(Vector2(), p_extent).has_point(contact_to) &&
+				MAX(Math::abs(contact_to.x - center.x), Math::abs(contact_to.y - center.y)) < CrimsonWaterWake::FIELD_SPAN * 0.48;
+		if (delta > 0.0 && near_visible_water && depth > 0.0 && depth < 2.4) {
+			const Vector3 velocity = get_global_basis().inverse().xform(body->get_real_velocity());
+			const real_t speed = Vector2(velocity.x, velocity.z).length();
+			const real_t travel = contact_from.distance_to(contact_to);
+			const bool entered = water_wake_entry_cooldown == 0.0 && last.y >= water_level && velocity.y < -0.45 &&
+					last.y - feet.y <= MAX(real_t(0.35), -velocity.y * real_t(delta) * 2.5);
+			const bool supported = player ? player->has_movement_support() : body->is_on_floor();
+			const bool walked = supported && speed > 0.12 && travel > 0.0005 && depth > 0.025;
+			const bool continuous = travel <= MAX(real_t(0.75), speed * real_t(delta) * 2.5);
+			// A real streamed floor contact resolves narrow shallows omitted by the distant heightfield.
+			if (continuous && (walked || entered) && (_is_wet_near_point(Vector3(feet.x, -0.005, feet.z), p_extent) ||
+				(walked && has_baked_terrain_contact(*body, *streaming, get_global_basis().get_column(Vector3::AXIS_Y).normalized())))) {
+				if (entered) {
+					water_wake_entry_cooldown = 0.25;
+				}
+				if (last.y > water_level) {
+					contact_from = contact_from.lerp(contact_to, (last.y - water_level) / (last.y - feet.y));
+				}
+				real_t height = 1.8;
+				if (player) {
+					const CollisionShape3D *collision = Object::cast_to<CollisionShape3D>(player->get_node_or_null(player->get_collision_path()));
+					if (collision) {
+						const Ref<CapsuleShape3D> capsule = collision->get_shape();
+						if (capsule.is_valid()) {
+							height = capsule->get_height();
+							radius = CLAMP(capsule->get_radius() * real_t(0.63), real_t(0.09), real_t(0.42));
+						}
+					}
+				}
+				const real_t depth_contact = Math::smoothstep(real_t(0.025), real_t(0.19), depth) *
+						(real_t(1.0) - Math::smoothstep(height * real_t(0.75), height, depth));
+				const real_t contact = entered ? MAX(real_t(0.45), depth_contact) : depth_contact;
+				const real_t motion = entered ? MAX(speed, -velocity.y * real_t(0.55)) : speed;
+				strength = contact * CLAMP(motion / real_t(3.4), real_t(0.0), real_t(1.0));
+			}
+		}
+	} else {
+		water_wake_source = ObjectID();
+	}
+
+	const Vector2 old_origin = water_wake_field.get_origin();
+	water_wake_field.update(center, contact_from, contact_to, radius, strength, delta);
+	if (!water_wake_field.is_active()) {
+		if (water_wake_field_visible) {
+			_hide_water_wake();
+		}
+		return;
+	}
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	if (!water_wake_field_visible) {
+		const Ref<Texture2D> texture = water_wake_field.get_texture();
+		if (texture.is_valid()) {
+			material->set_shader_parameter(SNAME("water_wake_field"), texture);
+			material->set_shader_parameter(SNAME("wake_field_span"), CrimsonWaterWake::FIELD_SPAN);
+			material->set_shader_parameter(SNAME("wake_field_origin"), water_wake_field.get_origin());
+			material->set_shader_parameter(SNAME("wading_wakes_enabled"), true);
+			water_wake_field_visible = true;
+		}
+	} else if (old_origin != water_wake_field.get_origin()) {
+		material->set_shader_parameter(SNAME("wake_field_origin"), water_wake_field.get_origin());
 	}
 }
 
@@ -589,13 +737,16 @@ void CrimsonTerrain::_update_water_view() {
 	Camera3D *camera = _get_water_camera();
 	if (!camera) {
 		_hide_water_rain();
+		_hide_water_wake();
 		_set_water_wet_view(false);
 		return;
 	}
 	const Vector2 extent = Vector2(cell_count) * real_t(cell_size);
+	const Vector3 eye = to_local(camera->get_camera_transform().origin);
 	if (water_weather_rain > 0.0) {
-		_update_water_rain(to_local(camera->get_camera_transform().origin), extent);
+		_update_water_rain(eye, extent);
 	}
+	_update_water_wake(eye, extent);
 	_update_water_immersion(camera, extent);
 }
 

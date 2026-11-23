@@ -112,6 +112,7 @@ void CrimsonTerrain::_notification(int p_what) {
 		_stop_water_reflection_updates();
 		set_process_internal(false);
 		_hide_water_rain();
+		_hide_water_wake();
 		_set_water_wet_view(false);
 	}
 	if (!Engine::get_singleton()->is_editor_hint()) {

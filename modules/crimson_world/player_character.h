@@ -104,6 +104,7 @@ public:
 	void set_crouch_transition_time(real_t p_value) { crouch_transition_time = CLAMP(p_value, real_t(0), real_t(1)); }
 	real_t get_crouch_transition_time() const { return crouch_transition_time; }
 	bool is_crouched() const { return crouched; }
+	bool has_movement_support() const { return mover.is_supported(*this); }
 
 	PackedStringArray get_configuration_warnings() const override;
 };
