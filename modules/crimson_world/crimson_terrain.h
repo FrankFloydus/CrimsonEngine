@@ -81,6 +81,8 @@ class CrimsonTerrain : public Node3D {
 	bool water_enabled = false;
 	bool water_scene_reflections = true;
 	real_t water_level = -1.0;
+	Ref<Texture2D> water_flow_map;
+	real_t water_flow_speed = 1.0;
 	Vector2i water_origin_cell;
 	MeshInstance3D *water_surface = nullptr;
 	ReflectionProbe *water_reflection_probe = nullptr;
@@ -105,6 +107,7 @@ class CrimsonTerrain : public Node3D {
 	StringName water_rendering_group;
 
 	void _refresh_water_surface();
+	void _update_water_flow_uniforms();
 	Camera3D *_get_water_camera() const;
 	void _update_water_reflection_probe();
 	void _stop_water_reflection_updates();
@@ -257,6 +260,10 @@ public:
 	bool get_water_scene_reflections() const { return water_scene_reflections; }
 	void set_water_level(real_t p_level);
 	real_t get_water_level() const { return water_level; }
+	void set_water_flow_map(const Ref<Texture2D> &p_texture);
+	Ref<Texture2D> get_water_flow_map() const { return water_flow_map; }
+	void set_water_flow_speed(real_t p_speed);
+	real_t get_water_flow_speed() const { return water_flow_speed; }
 	void set_water_origin_cell(Vector2i p_origin);
 	void set_water_weather_tint(const Color &p_tint);
 	void set_water_weather_rain(real_t p_intensity);

@@ -96,6 +96,9 @@ uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_line
 uniform sampler2D swell_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D crosswind_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D ripple_normals : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D water_flow_map : repeat_disable, filter_linear_mipmap;
+uniform bool water_flow_enabled = false;
+uniform float water_flow_speed = 1.0;
 uniform vec2 terrain_extent = vec2(1.0);
 uniform vec4 weather_water_tint = vec4(1.0);
 uniform float weather_rain_intensity = 0.0;
@@ -199,9 +202,17 @@ void vertex() {
 	surface_xz = VERTEX.xz + terrain_extent * 0.5;
 }
 
-vec2 sample_wave(sampler2D normal_texture, mat2 rotation, float period, vec2 scroll) {
+vec2 sample_wave(sampler2D normal_texture, mat2 rotation, float period, vec2 scroll, vec4 flow_offsets, float flow_blend) {
 	vec2 coordinates = rotation * surface_xz / period + TIME * scroll;
-	return transpose(rotation) * (texture(normal_texture, coordinates).xy * 2.0 - 1.0);
+	vec2 normal_xy;
+	if (water_flow_enabled) {
+		vec2 first = texture(normal_texture, coordinates + rotation * flow_offsets.xy / period).xy;
+		vec2 second = texture(normal_texture, coordinates + rotation * flow_offsets.zw / period).xy;
+		normal_xy = dot(flow_offsets, flow_offsets) > 0.0 ? mix(first, second, flow_blend) : first;
+	} else {
+		normal_xy = texture(normal_texture, coordinates).xy;
+	}
+	return transpose(rotation) * (normal_xy * 2.0 - 1.0);
 }
 
 vec3 sample_water_underside(vec3 point, vec3 incident, vec3 upward_normal, vec3 up,
@@ -247,9 +258,25 @@ vec3 sample_water_underside(vec3 point, vec3 incident, vec3 upward_normal, vec3 
 }
 
 void fragment() {
-	vec2 swell = sample_wave(swell_normals, mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)), 24.0, vec2(-0.027, 0.014));
-	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058));
-	vec2 ripples = sample_wave(ripple_normals, mat2(vec2(0.669, -0.743), vec2(0.743, 0.669)), 5.3, vec2(-0.082, -0.029));
+	vec4 flow_offsets = vec4(0.0);
+	float flow_blend = 0.0;
+	if (water_flow_enabled) {
+		// Linear RG encodes signed local X/Z velocity across the authored terrain extent.
+		vec2 velocity = texture(water_flow_map, surface_xz / terrain_extent).rg * 2.0 - 1.0;
+		float strength = length(velocity);
+		// Both 127 and 128 must decode to still water in an 8-bit flow map.
+		if (strength > 0.006) {
+			const float flow_period = 4.0;
+			float phase = fract(TIME / flow_period);
+			vec2 travel = -velocity * (water_flow_speed * flow_period / max(1.0, strength));
+			flow_offsets = vec4(travel * phase, travel * fract(phase + 0.5));
+			// Crossfade the two phases while each wrapped sample has zero weight.
+			flow_blend = abs(2.0 * phase - 1.0);
+		}
+	}
+	vec2 swell = sample_wave(swell_normals, mat2(vec2(0.94, 0.342), vec2(-0.342, 0.94)), 24.0, vec2(-0.027, 0.014), flow_offsets, flow_blend);
+	vec2 crosswind = sample_wave(crosswind_normals, mat2(vec2(0.423, 0.906), vec2(-0.906, 0.423)), 11.0, vec2(0.023, -0.058), flow_offsets, flow_blend);
+	vec2 ripples = sample_wave(ripple_normals, mat2(vec2(0.669, -0.743), vec2(0.743, 0.669)), 5.3, vec2(-0.082, -0.029), flow_offsets, flow_blend);
 	vec2 surface_normal = swell * 0.58 + crosswind * 0.35 + ripples * 0.23;
 
 	// A finer sample only contributes where the eye can resolve capillary waves.
@@ -447,6 +474,33 @@ void CrimsonTerrain::set_water_scene_reflections(bool p_enabled) {
 	}
 	water_scene_reflections = p_enabled;
 	_refresh_water_surface();
+}
+
+void CrimsonTerrain::set_water_flow_map(const Ref<Texture2D> &p_texture) {
+	if (water_flow_map == p_texture) {
+		return;
+	}
+	water_flow_map = p_texture;
+	_update_water_flow_uniforms();
+}
+
+void CrimsonTerrain::set_water_flow_speed(real_t p_speed) {
+	ERR_FAIL_COND(!Math::is_finite(p_speed) || p_speed < 0.0);
+	if (water_flow_speed == p_speed) {
+		return;
+	}
+	water_flow_speed = p_speed;
+	_update_water_flow_uniforms();
+}
+
+void CrimsonTerrain::_update_water_flow_uniforms() {
+	if (!water_surface) {
+		return;
+	}
+	const Ref<ShaderMaterial> material = water_surface->get_material_override();
+	material->set_shader_parameter(SNAME("water_flow_map"), water_flow_map);
+	material->set_shader_parameter(SNAME("water_flow_speed"), water_flow_speed);
+	material->set_shader_parameter(SNAME("water_flow_enabled"), water_flow_map.is_valid() && water_flow_speed > 0.0);
 }
 
 void CrimsonTerrain::set_water_origin_cell(Vector2i p_origin) {
@@ -893,6 +947,7 @@ void CrimsonTerrain::_refresh_water_surface() {
 		material->set_shader_parameter(SNAME("weather_water_tint"), water_weather_tint);
 		material->set_shader_parameter(SNAME("weather_rain_intensity"), water_weather_rain);
 		water_surface->set_material_override(material);
+		_update_water_flow_uniforms();
 		add_child(water_surface, false, INTERNAL_MODE_BACK);
 	}
 
