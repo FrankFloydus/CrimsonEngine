@@ -55,10 +55,12 @@
 #include "scene/resources/3d/box_shape_3d.h"
 #include "scene/resources/3d/concave_polygon_shape_3d.h"
 #include "scene/resources/3d/primitive_meshes.h"
+#include "scene/resources/3d/world_3d.h"
 #include "scene/resources/material.h"
 #include "scene/resources/mesh.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
+#include "servers/physics_3d/direct_states/physics_direct_space_state_3d.h"
 
 #ifdef TOOLS_ENABLED
 #include "editor/scene/3d/node_3d_editor_plugin.h"
@@ -73,6 +75,8 @@ constexpr int MAX_GRID_LINES_PER_AXIS = 256;
 constexpr int MAX_CHANGES_PER_TICK = 8;
 constexpr int REBASE_AFTER_CELLS = 4;
 constexpr real_t TILE_THICKNESS = 0.35;
+constexpr real_t PLAYTEST_SPAWN_CLEARANCE = 0.15;
+constexpr real_t PLAYTEST_SUPPORT_TOLERANCE = 0.35;
 } // namespace
 
 void StreamingWorldCell::_validate_property(PropertyInfo &p_property) const {
@@ -188,6 +192,10 @@ void StreamingWorld::_notification(int p_what) {
 #endif
 		case NOTIFICATION_PHYSICS_PROCESS: {
 			if (active && !_editor_mode()) {
+				// Check support once the physics server has registered the startup cells.
+				if (playtest_spawn_support_pending && !_validate_playtest_spawn_support()) {
+					break;
+				}
 				_update_runtime();
 			}
 		} break;
@@ -838,8 +846,12 @@ void StreamingWorld::_apply_playtest_spawn() {
 	}
 	const Vector2i spawn_cell = Vector2i(int(x), int(z));
 	const Vector2 extent = _cell_extent(spawn_cell);
-	Vector3 local_spawn(extent.x * 0.5, 0.6, extent.y * 0.5);
+	Vector3 local_spawn(extent.x * 0.5, PLAYTEST_SPAWN_CLEARANCE, extent.y * 0.5);
 	const bool exact = request.has("position");
+	const String surface = request.get("surface", "terrain");
+	if (exact && surface != "terrain" && surface != "mesh") {
+		return;
+	}
 	if (exact) {
 		const Variant value = request["position"];
 		if (value.get_type() != Variant::ARRAY) {
@@ -854,21 +866,35 @@ void StreamingWorld::_apply_playtest_spawn() {
 		if (!(local_x >= 0 && local_x < extent.x && local_z >= 0 && local_z < extent.y)) {
 			return;
 		}
-		local_spawn = Vector3(local_x, double(position[1]) + 0.6, local_z);
+		local_spawn = Vector3(local_x, double(position[1]) + PLAYTEST_SPAWN_CLEARANCE, local_z);
 		if (!local_spawn.is_finite()) {
 			return;
 		}
 	}
 
+	const bool on_mesh = exact && surface == "mesh";
+	if (!on_mesh) {
+		const bool terrain_cell = _has_heightfield_terrain_cell(spawn_cell);
+		if (terrain_cell && !FileAccess::exists(get_heightfield_terrain()->get_cell_scene_path(spawn_cell))) {
+			WARN_PRINT("Play from Here requires a baked terrain cell. Starting at the authored player position.");
+			return;
+		}
+		if (!terrain_cell && (exact || !has_authored_cell(spawn_cell))) {
+			WARN_PRINT("Play from Here requires a cell with ground. Starting at the authored player position.");
+			return;
+		}
+	}
+
 	playtest_spawn_cell = spawn_cell;
-	playtest_spawn_exact = exact;
+	playtest_spawn_on_mesh = on_mesh;
+	playtest_spawn_support_pending = true;
 	origin_cell = spawn_cell;
 	source->set_global_position(to_global(local_spawn));
 	source->reset_physics_interpolation();
 }
 
 void StreamingWorld::_place_runtime_spawn_on_terrain() {
-	if (playtest_spawn_exact) {
+	if (playtest_spawn_on_mesh) {
 		return;
 	}
 	const bool playtest = _in_bounds(playtest_spawn_cell);
@@ -877,35 +903,93 @@ void StreamingWorld::_place_runtime_spawn_on_terrain() {
 		return;
 	}
 	Node3D *const *cell = live_cells.getptr(spawn_cell);
-	if (!cell) {
-		return;
-	}
-	const MeshInstance3D *terrain = Object::cast_to<MeshInstance3D>((*cell)->get_node_or_null(NodePath("Terrain")));
+	const MeshInstance3D *terrain = cell ? Object::cast_to<MeshInstance3D>((*cell)->get_node_or_null(NodePath("Terrain"))) : nullptr;
 	Node3D *source = _get_streaming_source();
-	if (!terrain || !source) {
-		return;
-	}
-	const Ref<Mesh> mesh = terrain->get_mesh();
-	if (mesh.is_null()) {
-		return;
-	}
-	const Ref<TriangleMesh> triangles = mesh->generate_triangle_mesh();
-	if (triangles.is_null()) {
+	const Ref<Mesh> mesh = terrain ? terrain->get_mesh() : Ref<Mesh>();
+	const Ref<TriangleMesh> triangles = mesh.is_valid() ? mesh->generate_triangle_mesh() : Ref<TriangleMesh>();
+	if (triangles.is_null() || !source) {
+		if (playtest && _has_heightfield_terrain_cell(spawn_cell)) {
+			_reject_playtest_spawn("The selected terrain cell could not load its detailed ground.");
+		}
 		return;
 	}
 	Vector3 ray_start = terrain->to_local(source->get_global_position());
 	ray_start.y = mesh->get_aabb().get_end().y + 1.0;
 	Vector3 hit;
 	Vector3 normal;
-	if (triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
-		const Vector3 adjusted = terrain->to_global(hit) + Vector3(0, 0.6, 0);
-		if (!playtest && source->get_global_position().y >= adjusted.y) {
-			return;
+	if (!triangles->intersect_ray(ray_start, Vector3(0, -1, 0), hit, normal)) {
+		if (playtest) {
+			_reject_playtest_spawn("The selected position has no ground in the loaded terrain cell.");
 		}
-		source->set_global_position(adjusted);
-		source->reset_physics_interpolation();
-		get_tree()->flush_transform_notifications();
+		return;
 	}
+	const Vector3 ground_position = terrain->to_global(hit);
+	if (playtest && _is_playtest_spawn_submerged(ground_position)) {
+		_reject_playtest_spawn("The selected ground is underwater.");
+		return;
+	}
+	const Vector3 adjusted = ground_position + Vector3(0, playtest ? PLAYTEST_SPAWN_CLEARANCE : real_t(0.6), 0);
+	if (!playtest && source->get_global_position().y >= adjusted.y) {
+		return;
+	}
+	source->set_global_position(adjusted);
+	source->reset_physics_interpolation();
+	get_tree()->flush_transform_notifications();
+}
+
+bool StreamingWorld::_is_playtest_spawn_submerged(const Vector3 &p_ground_position) const {
+	const CrimsonTerrain *terrain = get_heightfield_terrain();
+	if (!terrain || !terrain->get_water_enabled()) {
+		return false;
+	}
+	const Vector3 point = terrain->to_local(p_ground_position) + _tile_position(origin_cell, Vector2i());
+	const Vector2i terrain_size = terrain->get_cell_count() * terrain->get_cell_size();
+	return point.x >= 0.0 && point.x <= terrain_size.x && point.z >= 0.0 && point.z <= terrain_size.y &&
+			point.y <= terrain->get_water_level();
+}
+
+void StreamingWorld::_reject_playtest_spawn(const String &p_reason) {
+	playtest_spawn_support_pending = false;
+	active = false;
+	ERR_PRINT(vformat("Play from Here could not start. %s", p_reason));
+	get_tree()->quit(EXIT_FAILURE);
+}
+
+bool StreamingWorld::_validate_playtest_spawn_support() {
+	playtest_spawn_support_pending = false;
+	Node3D *source = _get_streaming_source();
+	if (!source) {
+		_reject_playtest_spawn("The streaming source is missing.");
+		return false;
+	}
+
+	const Ref<World3D> world = source->get_world_3d();
+	PhysicsDirectSpaceState3D *space = world.is_valid() ? world->get_direct_space_state() : nullptr;
+	const Vector3 spawn = source->get_global_position();
+	CharacterBody3D *body = Object::cast_to<CharacterBody3D>(source);
+	const Vector3 up(0, 1, 0);
+	const Vector3 expected_ground = spawn - up * PLAYTEST_SPAWN_CLEARANCE;
+	PS3DT::RayParameters query;
+	query.from = expected_ground + up * PLAYTEST_SUPPORT_TOLERANCE;
+	query.to = expected_ground - up * PLAYTEST_SUPPORT_TOLERANCE;
+	if (body) {
+		query.collision_mask = body->get_collision_mask();
+		PlayerMover::set_query_exclusions(*body, query.exclude);
+	}
+	PS3DT::RayResult hit;
+	if (!space || !space->intersect_ray(query, hit) || (body && hit.normal.dot(up) < Math::cos(body->get_floor_max_angle()))) {
+		_reject_playtest_spawn("The selected position has no walkable collision surface.");
+		return false;
+	}
+	if (_is_playtest_spawn_submerged(hit.position)) {
+		_reject_playtest_spawn("The selected ground is underwater.");
+		return false;
+	}
+
+	source->set_global_position(hit.position + up * PLAYTEST_SPAWN_CLEARANCE);
+	source->reset_physics_interpolation();
+	get_tree()->flush_transform_notifications();
+	return true;
 }
 
 void StreamingWorld::_setup_distant_terrain() {
@@ -932,8 +1016,8 @@ void StreamingWorld::_rebase_authored_content(Node3D *p_source, const Vector3 &p
 
 	const Vector3 global_offset = get_global_transform().basis.xform(p_offset);
 	// Internal cell containers, legacy scene tiles, terrain and distant proxies have their own transforms.
-	for (int i = 0; i < get_child_count(); i++) {
-		Node3D *child = Object::cast_to<Node3D>(get_child(i));
+	for (int i = 0; i < get_child_count(false); i++) {
+		Node3D *child = Object::cast_to<Node3D>(get_child(i, false));
 		if (!child || child == p_source || child->get_name() == SNAME("TerrainCells") ||
 				Object::cast_to<CrimsonTerrain>(child) || Object::cast_to<StreamingWorldDistantScene>(child)) {
 			continue;
@@ -1008,9 +1092,6 @@ void StreamingWorld::_rebuild_desired() {
 		if (streaming_area.has_point(cell)) {
 			desired_cells.insert(cell);
 		}
-	}
-	if (streaming_area.has_point(playtest_spawn_cell)) {
-		desired_cells.insert(playtest_spawn_cell);
 	}
 	desired_dirty = false;
 	tiles_pending = true;

@@ -55,6 +55,7 @@
 #include "editor/themes/editor_scale.h"
 #include "scene/3d/camera_3d.h"
 #include "scene/3d/mesh_instance_3d.h"
+#include "scene/3d/physics/collision_object_3d.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/popup_menu.h"
@@ -62,7 +63,138 @@
 #include "scene/main/timer.h"
 #include "scene/resources/3d/world_3d.h"
 #include "scene/resources/font.h"
+#include "servers/physics_3d/physics_server_3d.h"
 #include "servers/rendering/rendering_server.h"
+
+namespace {
+bool get_spawn_cell(StreamingWorld *p_world, const Vector3 &p_global_position, Vector3 &r_local_position, Vector2i &r_cell) {
+	const Vector3 position = p_world->to_local(p_global_position);
+	const Vector2i world_size = p_world->get_world_size();
+	if (!position.is_finite() || position.x < 0.0 || position.z < 0.0 || position.x >= world_size.x || position.z >= world_size.y) {
+		return false;
+	}
+	const int cell_size = p_world->get_cell_size();
+	r_local_position = position;
+	r_cell = Vector2i(Math::floor(position.x / cell_size), Math::floor(position.z / cell_size));
+	return true;
+}
+
+// Sample the same two triangles as the baked terrain grid, at the clicked X/Z.
+bool get_detail_height(const CrimsonTerrain *p_terrain, const PackedFloat32Array &p_heights, const Vector2 &p_xz, real_t &r_height) {
+	const Vector2i grid = p_terrain->get_cell_count() * CrimsonTerrain::SEGMENTS_PER_CELL;
+	const int width = grid.x + 1;
+	if (grid.x <= 0 || grid.y <= 0 || p_heights.size() != int64_t(width) * (grid.y + 1)) {
+		return false;
+	}
+	const Vector2 sample = p_xz * (real_t(CrimsonTerrain::SEGMENTS_PER_CELL) / p_terrain->get_cell_size());
+	if (sample.x < 0.0 || sample.x > grid.x || sample.y < 0.0 || sample.y > grid.y) {
+		return false;
+	}
+	const Vector2i quad = Vector2i(sample.floor()).min(grid - Vector2i(1, 1));
+	const real_t u = sample.x - quad.x;
+	const real_t v = sample.y - quad.y;
+	const float *heights = p_heights.ptr() + quad.y * width + quad.x;
+	if (u + v <= 1.0) {
+		r_height = heights[0] + u * (heights[1] - heights[0]) + v * (heights[width] - heights[0]);
+	} else {
+		r_height = heights[width + 1] + (1.0 - u) * (heights[width] - heights[width + 1]) + (1.0 - v) * (heights[1] - heights[width + 1]);
+	}
+	return true;
+}
+
+bool is_underwater(const CrimsonTerrain *p_terrain, const Vector3 &p_terrain_local_position) {
+	if (!p_terrain || !p_terrain->get_water_enabled()) {
+		return false;
+	}
+	const Vector2 extent = Vector2(p_terrain->get_cell_count()) * p_terrain->get_cell_size();
+	const Vector2 xz(p_terrain_local_position.x, p_terrain_local_position.z);
+	return Rect2(Vector2(), extent).has_point(xz) && p_terrain_local_position.y <= p_terrain->get_water_level();
+}
+
+bool ray_hits_water(const CrimsonTerrain *p_terrain, const PackedFloat32Array &p_heights, const Vector3 &p_ray_start, const Vector3 &p_ray_end) {
+	if (!p_terrain || !p_terrain->get_water_enabled() || !p_terrain->is_visible_in_tree()) {
+		return false;
+	}
+
+	const Vector3 start = p_terrain->to_local(p_ray_start);
+	const Vector3 segment = p_terrain->to_local(p_ray_end) - start;
+	if (Math::is_zero_approx(segment.y)) {
+		return false;
+	}
+	const real_t t = (p_terrain->get_water_level() - start.y) / segment.y;
+	if (t < 0.0 || t > 1.0) {
+		return false;
+	}
+
+	const Vector3 hit = start + segment * t;
+	real_t floor;
+	return get_detail_height(p_terrain, p_heights, Vector2(hit.x, hit.z), floor) && floor < p_terrain->get_water_level();
+}
+
+bool get_cell_spawn_position(StreamingWorld *p_world, const CrimsonTerrain *p_terrain, Vector2i p_cell, Vector3 &r_position) {
+	const PackedFloat32Array heights = p_terrain->get_heights();
+	const int cell_size = p_world->get_cell_size();
+	const Vector2 cell_start = Vector2(p_cell) * cell_size;
+	const Vector2 extent = (Vector2(p_world->get_world_size()) - cell_start).min(Vector2(cell_size, cell_size));
+	const Vector2 center = cell_start + extent * 0.5;
+	const Transform3D world_to_terrain = p_terrain->get_global_transform().affine_inverse() * p_world->get_global_transform();
+	const Transform3D terrain_to_world = world_to_terrain.affine_inverse();
+
+	const auto test_position = [&](const Vector2 &p_xz, Vector3 &r_candidate) {
+		Vector3 local = world_to_terrain.xform(Vector3(p_xz.x, 0.0, p_xz.y));
+		if (!get_detail_height(p_terrain, heights, Vector2(local.x, local.z), local.y) || is_underwater(p_terrain, local)) {
+			return false;
+		}
+		r_candidate = Vector3(p_xz.x, terrain_to_world.xform(local).y, p_xz.y);
+		return true;
+	};
+
+	if (test_position(center, r_position)) {
+		return true;
+	}
+
+	// Use the nearest dry detailed sample inside the selected cell.
+	const real_t step = real_t(p_terrain->get_cell_size()) / CrimsonTerrain::SEGMENTS_PER_CELL;
+	real_t best = real_t(Math::INF);
+	for (real_t z = step * 0.5; z < extent.y; z += step) {
+		for (real_t x = step * 0.5; x < extent.x; x += step) {
+			const Vector2 sample = cell_start + Vector2(x, z);
+			const real_t distance = center.distance_squared_to(sample);
+			Vector3 candidate;
+			if (distance < best && test_position(sample, candidate)) {
+				best = distance;
+				r_position = candidate;
+			}
+		}
+	}
+	return Math::is_finite(best);
+}
+
+bool uses_heightfield_cell(const StreamingWorld *p_world, const CrimsonTerrain *p_terrain, Vector2i p_cell) {
+	return p_terrain && p_terrain->has_terrain() && p_terrain->get_cell_size() == p_world->get_cell_size() &&
+			Rect2i(Vector2i(), p_terrain->get_cell_count()).has_point(p_cell);
+}
+
+bool has_mesh_spawn_support(StreamingWorld *p_world, const Ref<World3D> &p_world_3d, const Vector3 &p_global_hit) {
+	if (p_world_3d.is_null()) {
+		return false;
+	}
+	PhysicsDirectSpaceState3D *space = p_world_3d->get_direct_space_state();
+	if (!space) {
+		return false;
+	}
+	PhysicsServer3DTypes::RayParameters query;
+	const Vector3 margin(0, 0.6, 0);
+	query.from = p_global_hit + margin;
+	query.to = p_global_hit - margin;
+	if (CollisionObject3D *source = Object::cast_to<CollisionObject3D>(p_world->get_node_or_null(p_world->get_streaming_source()))) {
+		query.collision_mask = source->get_collision_mask();
+		query.exclude.insert(source->get_rid());
+	}
+	PhysicsServer3DTypes::RayResult support;
+	return space->intersect_ray(query, support) && support.normal.y > 0.0;
+}
+} // namespace
 
 static int get_axis_label_step(real_t p_min_spacing, real_t p_cell_pixels) {
 	const int min_cells = MAX(1, int(Math::ceil(p_min_spacing / p_cell_pixels)));
@@ -597,6 +729,15 @@ void StreamingWorldEditorPlugin::_popup_cell_menu(const Vector2 &p_position) {
 		selection_start = cell;
 		_select_to(cell);
 	}
+	const int play_item = cell_menu->get_item_index(PLAY_FROM_CELL);
+	StreamingWorld *world = _get_world();
+	const CrimsonTerrain *terrain = world ? world->get_heightfield_terrain() : nullptr;
+	const bool single_cell = selection.size == Vector2i(1, 1);
+	Vector3 dry_position;
+	const bool flooded = single_cell && uses_heightfield_cell(world, terrain, selection.position) &&
+			!get_cell_spawn_position(world, terrain, selection.position, dry_position);
+	cell_menu->set_item_text(play_item, flooded ? TTR("Play from Here (No Dry Ground)") : TTR("Play from Here"));
+	cell_menu->set_item_disabled(play_item, !single_cell || flooded);
 	cell_menu->set_position(cell_map->get_screen_transform().xform(p_position));
 	cell_menu->reset_size();
 	cell_menu->popup();
@@ -660,20 +801,6 @@ void StreamingWorldEditorPlugin::_fill_selection(StreamingWorld *p_world) {
 	undo_redo->add_undo_method(p_world, SNAME("set_test_cells"), before);
 	undo_redo->commit_action();
 }
-
-namespace {
-bool get_spawn_cell(StreamingWorld *p_world, const Vector3 &p_global_position, Vector3 &r_local_position, Vector2i &r_cell) {
-	const Vector3 position = p_world->to_local(p_global_position);
-	const Vector2i world_size = p_world->get_world_size();
-	if (!position.is_finite() || position.x < 0.0 || position.z < 0.0 || position.x >= world_size.x || position.z >= world_size.y) {
-		return false;
-	}
-	const int cell_size = p_world->get_cell_size();
-	r_local_position = position;
-	r_cell = Vector2i(Math::floor(position.x / cell_size), Math::floor(position.z / cell_size));
-	return true;
-}
-} // namespace
 
 EditorPlugin::AfterGUIInput StreamingWorldEditorPlugin::forward_3d_gui_input(Camera3D *p_camera, const Ref<InputEvent> &p_event) {
 	const Ref<InputEventMouseButton> button = p_event;
@@ -757,9 +884,10 @@ void StreamingWorldEditorPlugin::_popup_viewport_menu(ObjectID p_scene, const Ve
 	real_t nearest = ray.length_squared();
 	Vector3 hit;
 	bool found = false;
-	const auto consider = [&](const Vector3 &p_global_hit) {
+	const auto consider = [&](const Vector3 &p_global_hit, bool p_mesh) {
 		const real_t distance = p_ray_start.distance_squared_to(p_global_hit);
 		if (distance <= nearest && get_spawn_cell(world, p_global_hit, viewport_spawn_position, viewport_spawn_cell)) {
+			viewport_spawn_mesh = p_mesh;
 			found = true;
 			nearest = distance;
 		}
@@ -767,7 +895,7 @@ void StreamingWorldEditorPlugin::_popup_viewport_menu(ObjectID p_scene, const Ve
 
 	const CrimsonTerrain *terrain = world->get_heightfield_terrain();
 	if (terrain && terrain->raycast_editor(p_ray_start, direction, hit)) {
-		consider(hit);
+		consider(hit, false);
 	}
 
 	const Ref<World3D> world_3d = world->get_world_3d();
@@ -793,15 +921,43 @@ void StreamingWorldEditorPlugin::_popup_viewport_menu(ObjectID p_scene, const Ve
 			const Ref<TriangleMesh> triangles = mesh->generate_triangle_mesh();
 			Vector3 normal;
 			if (triangles.is_valid() && triangles->intersect_ray(inverse.xform(p_ray_start), inverse.basis.xform(direction).normalized(), hit, normal)) {
-				consider(transform.xform(hit));
+				consider(transform.xform(hit), true);
 			}
 		}
 	}
 
-	if (!found) {
+	const PackedFloat32Array heights = terrain ? terrain->get_heights() : PackedFloat32Array();
+	const bool water_in_front = ray_hits_water(terrain, heights, p_ray_start, p_ray_start + direction * Math::sqrt(nearest));
+	if (!found && !water_in_front) {
 		return;
 	}
-	viewport_spawn_world = world->get_instance_id();
+
+	String label = TTR("Play from Here");
+	bool allowed = found && !water_in_front;
+	if (water_in_front) {
+		label = TTR("Play from Here (Underwater)");
+	} else if (found) {
+		const Vector3 visual_hit = world->to_global(viewport_spawn_position);
+		if (terrain) {
+			Vector3 terrain_hit = terrain->to_local(visual_hit);
+			if (!viewport_spawn_mesh && get_detail_height(terrain, heights, Vector2(terrain_hit.x, terrain_hit.z), terrain_hit.y)) {
+				viewport_spawn_position.y = world->to_local(terrain->to_global(terrain_hit)).y;
+			}
+			if (is_underwater(terrain, terrain_hit)) {
+				allowed = false;
+				label = TTR("Play from Here (Underwater)");
+			}
+		}
+		if (allowed && viewport_spawn_mesh && !has_mesh_spawn_support(world, world_3d, visual_hit)) {
+			allowed = false;
+			label = TTR("Play from Here (No Collision)");
+		}
+	}
+
+	const int play_item = viewport_menu->get_item_index(PLAY_FROM_CELL);
+	viewport_menu->set_item_text(play_item, label);
+	viewport_menu->set_item_disabled(play_item, !allowed);
+	viewport_spawn_world = allowed ? world->get_instance_id() : ObjectID();
 	viewport_menu->set_position(p_screen_position);
 	viewport_menu->reset_size();
 	viewport_menu->popup();
@@ -812,15 +968,25 @@ void StreamingWorldEditorPlugin::_play_from_viewport(int p_id) {
 		return;
 	}
 	if (StreamingWorld *world = ObjectDB::get_instance<StreamingWorld>(viewport_spawn_world)) {
-		_play_from(world, viewport_spawn_cell, &viewport_spawn_position);
+		_play_from(world, viewport_spawn_cell, &viewport_spawn_position, viewport_spawn_mesh ? "mesh" : "terrain");
 	}
 }
 
 void StreamingWorldEditorPlugin::_play_from_selection(StreamingWorld *p_world) {
-	_play_from(p_world, selection.position);
+	const CrimsonTerrain *terrain = p_world->get_heightfield_terrain();
+	if (!uses_heightfield_cell(p_world, terrain, selection.position)) {
+		_play_from(p_world, selection.position);
+		return;
+	}
+	Vector3 position;
+	if (!get_cell_spawn_position(p_world, terrain, selection.position, position)) {
+		EditorNode::get_singleton()->show_warning(TTR("This cell has no dry ground. Choose another cell."));
+		return;
+	}
+	_play_from(p_world, selection.position, &position);
 }
 
-void StreamingWorldEditorPlugin::_play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position) {
+void StreamingWorldEditorPlugin::_play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position, const char *p_surface) {
 	Node *scene_root = get_tree()->get_edited_scene_root();
 	if (!scene_root || scene_root->get_scene_file_path().is_empty() || (scene_root != p_world && !scene_root->is_ancestor_of(p_world))) {
 		EditorNode::get_singleton()->show_warning(TTR("Save the scene before playing from here."));
@@ -842,6 +1008,7 @@ void StreamingWorldEditorPlugin::_play_from(StreamingWorld *p_world, Vector2i p_
 		coordinates.push_back(p_position->y);
 		coordinates.push_back(p_position->z);
 		request["position"] = coordinates;
+		request["surface"] = p_surface;
 	}
 
 	// The run bar spawns the game synchronously, so the override only reaches this launch.

@@ -68,6 +68,7 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	ObjectID viewport_spawn_world;
 	Vector2i viewport_spawn_cell;
 	Vector3 viewport_spawn_position;
+	bool viewport_spawn_mesh = false;
 	ObjectID world_id;
 	ObjectID relief_terrain_id;
 	Ref<ImageTexture> terrain_relief;
@@ -103,7 +104,7 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	void _play_from_selection(StreamingWorld *p_world);
 	void _popup_viewport_menu(ObjectID p_scene, const Vector3 &p_ray_start, const Vector3 &p_ray_end, const Point2i &p_screen_position);
 	void _play_from_viewport(int p_id);
-	void _play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position = nullptr);
+	void _play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position = nullptr, const char *p_surface = "terrain");
 
 protected:
 	void _notification(int p_what);
