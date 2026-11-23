@@ -58,6 +58,7 @@ constexpr int RAIN_DISTANCE_CAPACITY = 7700;
 constexpr int SNOW_DISTANCE_CAPACITY = 9200;
 constexpr real_t RAIN_FALL_SPEED = 13.4;
 constexpr real_t SNOW_FALL_SPEED = 1.95;
+constexpr int PARTICLES_PER_PASS = 1000;
 constexpr int SAMPLE_RATE = 16000;
 const Vector3 NEAR_VOLUME(18.0, 12.0, 18.0);
 const Vector3 FAR_VOLUME(54.0, 24.0, 54.0);
@@ -89,7 +90,8 @@ uniform vec3 center_mod;
 uniform vec3 displacement;
 uniform vec2 wind;
 uniform float fall_speed = 13.4;
-uniform float strength = 1.0;
+uniform int opaque_particle_count;
+uniform float partial_pass_opacity = 1.0;
 uniform float luminance = 1.0;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform bool shelter_enabled = false;
@@ -151,6 +153,7 @@ void vertex() {
 		: smoothstep(snow ? 0.50 : 0.55, snow ? 1.55 : 1.35, distance_from_eye) * (1.0 - smoothstep(6.5, 10.5, distance_from_eye));
 	visibility = edge.x * edge.y * edge.z * distance_weight;
 	visibility *= outdoor_visibility((MODEL_MATRIX * vec4(center, 1.0)).xyz);
+	visibility *= INSTANCE_ID >= opaque_particle_count ? partial_pass_opacity : 1.0;
 
 	vec3 face = -center / max(distance_from_eye, 0.001);
 	vec3 up = normalize(-velocity);
@@ -213,7 +216,7 @@ void fragment() {
 		ALBEDO = mix(vec3(0.42, 0.50, 0.59), vec3(0.65, 0.73, 0.79), variation) * luminance;
 	}
 	float opacity = snow ? (far_layer ? 0.52 : 0.72) : (far_layer ? 0.35 : 0.43);
-	ALPHA = shape * visibility * min(strength * 2.5, 1.0) * opacity
+	ALPHA = shape * visibility * opacity
 		* mix(0.64, 1.15, variation) * depth_softness(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX);
 }
 )WEATHER";
@@ -270,18 +273,24 @@ MultiMeshInstance3D *make_particles(Node3D *p_root, bool p_snow, bool p_far_laye
 
 void update_particles(MultiMeshInstance3D *p_particles, real_t p_intensity, const Vector3 &p_volume, const Vector3 &p_center, const Vector3 &p_displacement, const Vector2 &p_wind, real_t p_luminance) {
 	const Ref<MultiMesh> mesh = p_particles->get_multimesh();
-	const int visible = int(Math::round(p_intensity * mesh->get_instance_count()));
+	const int capacity = mesh->get_instance_count();
+	const real_t particle_count = p_intensity * capacity;
+	const int visible = MIN(int(Math::ceil(particle_count / PARTICLES_PER_PASS)) * PARTICLES_PER_PASS, capacity);
 	if (mesh->get_visible_instance_count() != visible) {
 		mesh->set_visible_instance_count(visible);
 	}
-	if (p_intensity <= 0.0) {
+	if (visible == 0) {
 		return;
 	}
 	const Ref<ShaderMaterial> material = p_particles->get_material_override();
 	material->set_shader_parameter(SNAME("center_mod"), p_center.posmodv(p_volume));
 	material->set_shader_parameter(SNAME("displacement"), p_displacement.posmodv(p_volume));
 	material->set_shader_parameter(SNAME("wind"), p_wind);
-	material->set_shader_parameter(SNAME("strength"), p_intensity);
+	// Keep completed passes visible and fade just the last pass, including a
+	// smaller final pass when the batch capacity isn't a multiple of 1,000.
+	const int opaque_count = ((visible - 1) / PARTICLES_PER_PASS) * PARTICLES_PER_PASS;
+	material->set_shader_parameter(SNAME("opaque_particle_count"), opaque_count);
+	material->set_shader_parameter(SNAME("partial_pass_opacity"), (particle_count - opaque_count) / (visible - opaque_count));
 	material->set_shader_parameter(SNAME("luminance"), p_luminance);
 }
 

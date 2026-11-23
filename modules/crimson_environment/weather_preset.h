@@ -94,6 +94,8 @@ class WeatherPreset : public Resource {
 	real_t snow_intensity = 0.0;
 	real_t thunder_intensity = 0.0;
 	Vector2 precipitation_wind;
+	real_t precipitation_fade_in_start = 0.0;
+	real_t precipitation_fade_out_end = 1.0;
 
 	bool _uses_track(const Resource *p_track) const;
 	template <typename Track>
@@ -165,6 +167,10 @@ public:
 	real_t get_thunder_intensity() const { return thunder_intensity; }
 	void set_precipitation_wind(const Vector2 &p_wind);
 	Vector2 get_precipitation_wind() const { return precipitation_wind; }
+	void set_precipitation_fade_in_start(real_t p_progress);
+	real_t get_precipitation_fade_in_start() const { return precipitation_fade_in_start; }
+	void set_precipitation_fade_out_end(real_t p_progress);
+	real_t get_precipitation_fade_out_end() const { return precipitation_fade_out_end; }
 
 	// Day phase 0 is midnight and 0.5 is noon.
 	Sample sample(real_t p_day_phase) const;

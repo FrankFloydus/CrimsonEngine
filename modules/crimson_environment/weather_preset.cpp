@@ -183,6 +183,10 @@ void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_thunder_intensity"), &WeatherPreset::get_thunder_intensity);
 	ClassDB::bind_method(D_METHOD("set_precipitation_wind", "wind"), &WeatherPreset::set_precipitation_wind);
 	ClassDB::bind_method(D_METHOD("get_precipitation_wind"), &WeatherPreset::get_precipitation_wind);
+	ClassDB::bind_method(D_METHOD("set_precipitation_fade_in_start", "progress"), &WeatherPreset::set_precipitation_fade_in_start);
+	ClassDB::bind_method(D_METHOD("get_precipitation_fade_in_start"), &WeatherPreset::get_precipitation_fade_in_start);
+	ClassDB::bind_method(D_METHOD("set_precipitation_fade_out_end", "progress"), &WeatherPreset::set_precipitation_fade_out_end);
+	ClassDB::bind_method(D_METHOD("get_precipitation_fade_out_end"), &WeatherPreset::get_precipitation_fade_out_end);
 
 	ADD_GROUP("Sky", "sky_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_top", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_top", "get_sky_top");
@@ -221,6 +225,8 @@ void WeatherPreset::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "snow_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_snow_intensity", "get_snow_intensity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "thunder_intensity", PROPERTY_HINT_RANGE, "0,1,0.01"), "set_thunder_intensity", "get_thunder_intensity");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "precipitation_wind", PROPERTY_HINT_RANGE, "-40,40,0.1,suffix:m/s"), "set_precipitation_wind", "get_precipitation_wind");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "precipitation_fade_in_start", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_precipitation_fade_in_start", "get_precipitation_fade_in_start");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "precipitation_fade_out_end", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_precipitation_fade_out_end", "get_precipitation_fade_out_end");
 }
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
@@ -387,6 +393,18 @@ void WeatherPreset::set_thunder_intensity(real_t p_intensity) {
 void WeatherPreset::set_precipitation_wind(const Vector2 &p_wind) {
 	ERR_FAIL_COND(!p_wind.is_finite());
 	precipitation_wind = p_wind;
+	emit_changed();
+}
+
+void WeatherPreset::set_precipitation_fade_in_start(real_t p_progress) {
+	ERR_FAIL_COND(!Math::is_finite(p_progress));
+	precipitation_fade_in_start = CLAMP(p_progress, 0.0, 1.0);
+	emit_changed();
+}
+
+void WeatherPreset::set_precipitation_fade_out_end(real_t p_progress) {
+	ERR_FAIL_COND(!Math::is_finite(p_progress));
+	precipitation_fade_out_end = CLAMP(p_progress, 0.0, 1.0);
 	emit_changed();
 }
 

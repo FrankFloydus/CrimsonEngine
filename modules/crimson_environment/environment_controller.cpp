@@ -66,6 +66,13 @@ Vector2 resolve_fog_range(const Vector2 &p_range, real_t p_density) {
 	}
 	return Vector2(0.0, 1.65 / MAX(p_density, real_t(0.000001)));
 }
+
+real_t weather_fade_in(real_t p_progress, real_t p_start) {
+	if (p_progress >= 1.0) {
+		return 1.0;
+	}
+	return p_progress > p_start ? (p_progress - p_start) / (1.0 - p_start) : 0.0;
+}
 } // namespace
 
 void EnvironmentController::_bind_methods() {
@@ -334,6 +341,8 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
 	const real_t weight = transition_progress;
+	const real_t precipitation_out = from == to ? 0.0 : weather_fade_in(1.0 - weight, 1.0 - from->get_precipitation_fade_out_end());
+	const real_t precipitation_in = from == to ? 1.0 : weather_fade_in(weight, to->get_precipitation_fade_in_start());
 	// The incoming weather supplies the shared shelter direction when it has precipitation.
 	const bool incoming_is_wet = to->get_rain_intensity() > 0.0 || to->get_snow_intensity() > 0.0;
 	const Ref<WeatherPreset> &shelter_weather = incoming_is_wet ? to : from;
@@ -342,8 +351,8 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 	const real_t daylight = Math::smoothstep(real_t(-0.22), real_t(0.24), sun_height);
 	const real_t before = weather_effects.get_lightning_energy();
 	weather_effects.update(this, camera,
-			Math::lerp(from->get_rain_intensity(), to->get_rain_intensity(), weight),
-			Math::lerp(from->get_snow_intensity(), to->get_snow_intensity(), weight),
+			from->get_rain_intensity() * precipitation_out + to->get_rain_intensity() * precipitation_in,
+			from->get_snow_intensity() * precipitation_out + to->get_snow_intensity() * precipitation_in,
 			Math::lerp(from->get_thunder_intensity(), to->get_thunder_intensity(), weight),
 			from->get_precipitation_wind().lerp(to->get_precipitation_wind(), weight),
 			shelter_uses_snow, p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
