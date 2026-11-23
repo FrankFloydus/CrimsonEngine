@@ -45,6 +45,7 @@
 #include "drivers/gles3/storage/render_scene_buffers_gles3.h"
 #include "drivers/gles3/storage/texture_storage.h"
 #include "drivers/gles3/storage/utilities.h"
+#include "modules/modules_enabled.gen.h"
 #include "servers/camera/camera_feed.h"
 #include "servers/camera/camera_server.h"
 #include "servers/rendering/rendering_server_default.h"
@@ -52,7 +53,56 @@
 #include "servers/rendering/rendering_server_types.h"
 #include "servers/rendering/storage/ltc_lut.gen.h"
 
+#if defined(GL_API_ENABLED) && defined(MODULE_CRIMSON_ENVIRONMENT_ENABLED)
+#include "drivers/gles3/effects/sun_visibility_effects.h"
+#include "modules/crimson_environment/crimson_sun_visibility.h"
+#endif
+
 RasterizerSceneGLES3 *RasterizerSceneGLES3::singleton = nullptr;
+
+bool RasterizerSceneGLES3::supports_crimson_sun_visibility() {
+	return singleton && singleton->sun_visibility_effects;
+}
+
+#if defined(GL_API_ENABLED) && defined(MODULE_CRIMSON_ENVIRONMENT_ENABLED)
+void RasterizerSceneGLES3::_sample_crimson_sun_visibility(const RenderDataGLES3 &p_render_data, bool p_flip_y, bool p_draw_sky) {
+	GLES3::SunVisibilityEffects::Result result;
+	while (sun_visibility_effects->read_result(result)) {
+		CrimsonSunVisibility::submit_compatibility_result(result.target, result.generation, result.visible, result.total);
+	}
+	if (!p_draw_sky || p_render_data.view_count != 1 || p_render_data.cam_orthogonal) {
+		return;
+	}
+	const RID target = p_render_data.render_buffers->get_render_target();
+	Vector3 direction;
+	real_t half_angle = 0.0;
+	uint64_t generation = 0;
+	if (!CrimsonSunVisibility::get_compatibility_request(target, direction, half_angle, generation)) {
+		return;
+	}
+
+	// Use the visible sky projection, including its FOV override and offscreen Y flip.
+	Projection projection = p_render_data.cam_projection;
+	const float sky_fov = environment_get_sky_custom_fov(p_render_data.environment);
+	if (sky_fov != 0.0f) {
+		projection.set_perspective(sky_fov, projection.get_aspect(), projection.get_z_near(), projection.get_z_far());
+	}
+	Projection correction;
+	correction.set_depth_correction(p_flip_y, true, false);
+	projection = correction * projection;
+
+	const Vector3 view_direction = p_render_data.cam_transform.basis.xform_inv(direction);
+	const real_t radius = Math::tan(half_angle);
+	const Vector4 center = projection.xform(Vector4(view_direction.x, view_direction.y, view_direction.z, 0.0));
+	const Vector4 right = projection.xform(Vector4(radius, 0.0, 0.0, 0.0));
+	const Vector4 up = projection.xform(Vector4(0.0, radius, 0.0, 0.0));
+	if (center.w <= 0.0 || Math::abs(center.x) >= center.w + Math::abs(right.x) + Math::abs(up.x) ||
+			Math::abs(center.y) >= center.w + Math::abs(right.y) + Math::abs(up.y)) {
+		return;
+	}
+	sun_visibility_effects->sample(target, generation, center, right, up);
+}
+#endif
 
 RenderGeometryInstance *RasterizerSceneGLES3::geometry_instance_create(RID p_base) {
 	RSE::InstanceType type = RSG::utilities->get_base_type(p_base);
@@ -2944,6 +2994,12 @@ void RasterizerSceneGLES3::render_scene(const Ref<RenderSceneBuffers> &p_render_
 		scene_state.enable_gl_depth_draw(false);
 		scene_state.enable_gl_stencil_test(false);
 
+#if defined(GL_API_ENABLED) && defined(MODULE_CRIMSON_ENVIRONMENT_ENABLED)
+		if (sun_visibility_effects && !is_reflection_probe && eye == 0) {
+			_sample_crimson_sun_visibility(render_data, flip_y, draw_sky);
+		}
+#endif
+
 		if (draw_sky || draw_sky_fog_only) {
 			RENDER_TIMESTAMP("Render Sky");
 
@@ -4896,9 +4952,25 @@ void sky() {
 
 	// MultiMesh may read from color when color is disabled, so make sure that the color defaults to white instead of black;
 	glVertexAttrib4f(RSE::ARRAY_COLOR, 1.0, 1.0, 1.0, 1.0);
+
+#if defined(GL_API_ENABLED) && defined(MODULE_CRIMSON_ENVIRONMENT_ENABLED)
+	if (RasterizerUtilGLES3::is_gles_over_gl()) {
+		GLES3::SunVisibilityEffects *effects = memnew(GLES3::SunVisibilityEffects);
+		if (effects->initialize()) {
+			sun_visibility_effects = effects;
+		} else {
+			memdelete(effects);
+		}
+	}
+#endif
 }
 
 RasterizerSceneGLES3::~RasterizerSceneGLES3() {
+#if defined(GL_API_ENABLED) && defined(MODULE_CRIMSON_ENVIRONMENT_ENABLED)
+	if (sun_visibility_effects) {
+		memdelete(sun_visibility_effects);
+	}
+#endif
 	if (ltc.lut1_texture.is_valid()) {
 		RS::get_singleton()->free_rid(ltc.lut1_texture);
 	}

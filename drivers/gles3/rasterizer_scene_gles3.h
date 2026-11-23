@@ -43,6 +43,9 @@
 #include "servers/rendering/rendering_server_types.h"
 
 class RenderSceneBuffersGLES3;
+namespace GLES3 {
+class SunVisibilityEffects;
+}
 
 enum RenderListType {
 	RENDER_LIST_OPAQUE, //used for opaque objects
@@ -780,6 +783,9 @@ protected:
 
 	void _render_buffers_debug_draw(Ref<RenderSceneBuffersGLES3> p_render_buffers, RID p_shadow_atlas, GLuint p_fbo);
 
+	GLES3::SunVisibilityEffects *sun_visibility_effects = nullptr;
+	void _sample_crimson_sun_visibility(const RenderDataGLES3 &p_render_data, bool p_flip_y, bool p_draw_sky);
+
 	/* Camera Attributes */
 
 	struct CameraAttributes {
@@ -890,6 +896,7 @@ protected:
 
 public:
 	static RasterizerSceneGLES3 *get_singleton() { return singleton; }
+	static bool supports_crimson_sun_visibility();
 
 	RasterizerCanvasGLES3 *canvas = nullptr;
 

@@ -34,6 +34,7 @@
 #include "scene/resources/compositor.h"
 
 class CrimsonSunVisibility {
+	RID compatibility_target;
 	Ref<World3D> world;
 	Ref<Compositor> authored_compositor;
 	Ref<Compositor> active_compositor;
@@ -41,7 +42,11 @@ class CrimsonSunVisibility {
 	Ref<RefCounted> render_state;
 
 public:
-	// Direction and angular radius describe the apparent disc, in world space and radians.
+	static bool is_supported();
+	static bool get_compatibility_request(RID p_target, Vector3 &r_direction, real_t &r_half_angle, uint64_t &r_generation);
+	static void submit_compatibility_result(RID p_target, uint64_t p_generation, uint32_t p_visible, uint32_t p_total);
+
+	// World-space direction and angular half-width of the square visibility probe.
 	void update(const Ref<World3D> &p_world, RID p_viewport_render_target, const Vector3 &p_direction, real_t p_angular_radius, bool p_active);
 	void stop();
 	bool can_sample(const Ref<Compositor> &p_camera_override) const;

@@ -29,18 +29,40 @@
 
 #include "crimson_sun_visibility.h"
 
+#include "core/os/mutex.h"
+#include "servers/rendering/rendering_server.h"
+
+#ifdef GLES3_ENABLED
+#include "core/templates/hash_map.h"
+#include "drivers/gles3/rasterizer_scene_gles3.h"
+
+namespace {
+
+struct CompatibilitySunRequest {
+	const CrimsonSunVisibility *owner = nullptr;
+	Vector3 direction;
+	Vector3 generation_direction;
+	real_t radius = 0.0;
+	uint64_t generation = 0;
+	float visible_fraction = -1.0f;
+};
+
+Mutex compatibility_requests_mutex;
+HashMap<RID, CompatibilitySunRequest> compatibility_requests;
+uint64_t compatibility_generation = 0;
+
+} // namespace
+#endif
+
 #ifdef RD_ENABLED
 #include "core/io/marshalls.h"
 #include "core/math/projection.h"
 #include "core/object/callable_mp.h"
-#include "core/os/mutex.h"
 #include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_data_rd.h"
 #include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
 #include "servers/rendering/renderer_scene_render.h"
-#include "servers/rendering/rendering_server.h"
-
 namespace {
 
 constexpr const char *SUN_VISIBILITY_SHADER = R"GLSL(
@@ -375,12 +397,79 @@ public:
 } // namespace
 #endif
 
+bool CrimsonSunVisibility::is_supported() {
+	RenderingServer *rs = RenderingServer::get_singleton();
+	if (rs && rs->get_rendering_device()) {
+		return true;
+	}
+#ifdef GLES3_ENABLED
+	return RasterizerSceneGLES3::supports_crimson_sun_visibility();
+#else
+	return false;
+#endif
+}
+
+bool CrimsonSunVisibility::get_compatibility_request(RID p_target, Vector3 &r_direction, real_t &r_half_angle, uint64_t &r_generation) {
+#ifdef GLES3_ENABLED
+	MutexLock lock(compatibility_requests_mutex);
+	if (const CompatibilitySunRequest *request = compatibility_requests.getptr(p_target)) {
+		r_direction = request->direction;
+		r_half_angle = request->radius;
+		r_generation = request->generation;
+		return true;
+	}
+#endif
+	return false;
+}
+
+void CrimsonSunVisibility::submit_compatibility_result(RID p_target, uint64_t p_generation, uint32_t p_visible, uint32_t p_total) {
+#ifdef GLES3_ENABLED
+	if (p_total == 0) {
+		return;
+	}
+	MutexLock lock(compatibility_requests_mutex);
+	CompatibilitySunRequest *request = compatibility_requests.getptr(p_target);
+	if (request && request->generation == p_generation) {
+		request->visible_fraction = CLAMP(float(p_visible) / float(p_total), 0.0f, 1.0f);
+	}
+#endif
+}
+
 void CrimsonSunVisibility::update(const Ref<World3D> &p_world, RID p_viewport_render_target, const Vector3 &p_direction, real_t p_angular_radius, bool p_active) {
+	if (!p_active || p_world.is_null() || p_viewport_render_target.is_null() ||
+			!p_direction.is_finite() || p_direction.is_zero_approx() || !Math::is_finite(p_angular_radius) || p_angular_radius <= 0.0 || p_angular_radius >= Math::PI * 0.5) {
+		stop();
+		return;
+	}
+
+#ifdef GLES3_ENABLED
+	if (RasterizerSceneGLES3::supports_crimson_sun_visibility()) {
+		if (compatibility_target != p_viewport_render_target) {
+			stop();
+			compatibility_target = p_viewport_render_target;
+		}
+		const Vector3 direction = p_direction.normalized();
+		MutexLock lock(compatibility_requests_mutex);
+		CompatibilitySunRequest &request = compatibility_requests[compatibility_target];
+		constexpr real_t scrub_dot = 0.996194698; // Cosine of 5 degrees.
+		if (request.owner != this || request.generation_direction.dot(direction) < scrub_dot) {
+			request.owner = this;
+			request.generation_direction = direction;
+			request.generation = ++compatibility_generation;
+			request.visible_fraction = -1.0f;
+		}
+		request.direction = direction;
+		request.radius = p_angular_radius;
+		return;
+	}
+	if (compatibility_target.is_valid()) {
+		stop();
+	}
+#endif
+
 #ifdef RD_ENABLED
 	RenderingServer *rs = RenderingServer::get_singleton();
-	if (!p_active || !rs || !RD::get_singleton() || rs->get_current_rendering_method() == "gl_compatibility" ||
-			p_world.is_null() || p_viewport_render_target.is_null() ||
-			!p_direction.is_finite() || p_direction.is_zero_approx() || !Math::is_finite(p_angular_radius) || p_angular_radius <= 0.0 || p_angular_radius >= Math::PI * 0.5) {
+	if (!rs || !RD::get_singleton()) {
 		stop();
 		return;
 	}
@@ -414,6 +503,16 @@ void CrimsonSunVisibility::update(const Ref<World3D> &p_world, RID p_viewport_re
 }
 
 void CrimsonSunVisibility::stop() {
+#ifdef GLES3_ENABLED
+	if (compatibility_target.is_valid()) {
+		MutexLock lock(compatibility_requests_mutex);
+		const CompatibilitySunRequest *request = compatibility_requests.getptr(compatibility_target);
+		if (request && request->owner == this) {
+			compatibility_requests.erase(compatibility_target);
+		}
+		compatibility_target = RID();
+	}
+#endif
 #ifdef RD_ENABLED
 	if (world.is_null()) {
 		return;
@@ -430,6 +529,13 @@ void CrimsonSunVisibility::stop() {
 }
 
 bool CrimsonSunVisibility::can_sample(const Ref<Compositor> &p_camera_override) const {
+#ifdef GLES3_ENABLED
+	if (compatibility_target.is_valid()) {
+		MutexLock lock(compatibility_requests_mutex);
+		const CompatibilitySunRequest *request = compatibility_requests.getptr(compatibility_target);
+		return request && request->owner == this;
+	}
+#endif
 	if (world.is_null() || effect.is_null() || !effect->get_enabled()) {
 		return false;
 	}
@@ -440,6 +546,13 @@ bool CrimsonSunVisibility::can_sample(const Ref<Compositor> &p_camera_override) 
 }
 
 float CrimsonSunVisibility::get_visible_fraction() const {
+#ifdef GLES3_ENABLED
+	if (compatibility_target.is_valid()) {
+		MutexLock lock(compatibility_requests_mutex);
+		const CompatibilitySunRequest *request = compatibility_requests.getptr(compatibility_target);
+		return request && request->owner == this ? request->visible_fraction : -1.0f;
+	}
+#endif
 #ifdef RD_ENABLED
 	if (render_state.is_valid()) {
 		return static_cast<const SunVisibilityRenderState *>(render_state.ptr())->get_visible_fraction();

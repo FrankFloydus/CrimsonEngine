@@ -560,8 +560,9 @@ void EnvironmentController::_update_sun_glare(double p_delta) {
 		return;
 	}
 	RenderingServer *rs = RenderingServer::get_singleton();
-	Camera3D *camera = glare_probe_radius > 0.0 && rs && rs->get_rendering_device() ? _get_render_camera() : nullptr;
-	if (camera && camera->get_projection() == Camera3D::PROJECTION_ORTHOGONAL) {
+	Camera3D *camera = glare_probe_radius > 0.0 && rs && CrimsonSunVisibility::is_supported() ? _get_render_camera() : nullptr;
+	if (camera && (camera->get_projection() == Camera3D::PROJECTION_ORTHOGONAL ||
+						  (!rs->get_rendering_device() && camera->get_viewport()->is_using_xr()))) {
 		camera = nullptr;
 	}
 	const RID target = camera ? rs->viewport_get_render_target(camera->get_viewport()->get_viewport_rid()) : RID();
