@@ -183,7 +183,8 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	}
 	float angle_cosine = dot(ray, direction);
 	float radius_cosine = cos(parameters.z);
-	if (angle_cosine < radius_cosine - 0.002) {
+	float halo_edge = radius_cosine - 0.002;
+	if (angle_cosine < halo_edge) {
 		return atmosphere;
 	}
 	vec3 reference_axis = abs(direction.y) > 0.94 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
@@ -201,6 +202,7 @@ vec3 draw_moon(vec3 atmosphere, vec3 ray, vec3 direction, vec3 tint, vec3 parame
 	float visible = parameters.y * smoothstep(-parameters.z, parameters.z, ray.y);
 	vec3 lunar_glow = tint * (0.035 + illuminated * 2.10) * grain;
 	float halo = exp(-(1.0 - angle_cosine) * 1300.0) * (0.5 - 0.5 * cos(phase_angle));
+	halo *= smoothstep(halo_edge, halo_edge + 0.0008, angle_cosine);
 	if (use_celestial_timing) {
 		return atmosphere + tint * (illuminated * 2.10 * grain * disk + halo * 0.035) * visible;
 	}
