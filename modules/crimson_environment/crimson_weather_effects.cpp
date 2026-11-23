@@ -31,8 +31,11 @@
 #include "crimson_weather_effects.h"
 
 #include "core/math/math_funcs.h"
+#include "core/object/callable_mp.h"
 #include "core/object/object.h"
+#include "core/os/os.h"
 #include "scene/3d/camera_3d.h"
+#include "scene/3d/gpu_particles_collision_3d.h"
 #include "scene/3d/multimesh_instance_3d.h"
 #include "scene/audio/audio_stream_player.h"
 #include "scene/resources/3d/primitive_meshes.h"
@@ -41,6 +44,12 @@
 #include "scene/resources/multimesh.h"
 #include "scene/resources/shader.h"
 #include "servers/audio/audio_server.h"
+#include "servers/rendering/rendering_server.h"
+
+#ifdef RD_ENABLED
+#include "scene/resources/texture_rd.h"
+#include "servers/rendering/renderer_rd/storage_rd/particles_storage.h"
+#endif
 
 namespace {
 constexpr int RAIN_CAPACITY = 4700;
@@ -52,6 +61,21 @@ constexpr real_t SNOW_FALL_SPEED = 1.95;
 constexpr int SAMPLE_RATE = 16000;
 const Vector3 NEAR_VOLUME(18.0, 12.0, 18.0);
 const Vector3 FAR_VOLUME(54.0, 24.0, 54.0);
+const Vector3 SHELTER_VOLUME(68.0, 48.0, 68.0);
+constexpr real_t SHELTER_SNAP = 4.0;
+constexpr uint64_t SHELTER_REFRESH_MSEC = 500;
+
+#ifdef RD_ENABLED
+void bind_shelter_depth(RID p_collider, Ref<Texture2DRD> p_texture) {
+	const RendererRD::ParticlesStorage *storage = RendererRD::ParticlesStorage::get_singleton();
+	if (storage) {
+		const RID depth = storage->particles_collision_get_heightfield_texture(p_collider);
+		if (depth.is_valid()) {
+			p_texture->set_texture_rd_rid(depth);
+		}
+	}
+}
+#endif
 
 const char *PRECIPITATION_SHADER = R"WEATHER(
 shader_type spatial;
@@ -67,6 +91,10 @@ uniform float fall_speed = 13.4;
 uniform float strength = 1.0;
 uniform float luminance = 1.0;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform bool shelter_enabled = false;
+uniform sampler2D shelter_depth : hint_default_black, repeat_disable, filter_nearest;
+uniform vec3 shelter_origin;
+uniform vec3 shelter_volume = vec3(68.0, 48.0, 68.0);
 varying float visibility;
 varying flat float variation;
 varying flat float rotation;
@@ -84,6 +112,19 @@ float depth_softness(vec2 screen_uv, float view_z, mat4 inverse_projection) {
 	vec4 scene = inverse_projection * vec4(ndc, 1.0);
 	float gap = view_z - scene.z / max(scene.w, 0.000001);
 	return smoothstep(0.01, snow ? 0.22 : 0.17, gap);
+}
+
+float outdoor_visibility(vec3 particle_world) {
+	if (!shelter_enabled) {
+		return 1.0;
+	}
+	vec3 uvw = (particle_world - shelter_origin) / shelter_volume + 0.5;
+	if (any(lessThan(uvw, vec3(0.0))) || any(greaterThanEqual(uvw, vec3(1.0)))) {
+		return 1.0;
+	}
+	// This is the same top-down reverse-Z heightfield used by native GPU particles.
+	float roof_height = textureLod(shelter_depth, uvw.xz, 0.0).r;
+	return 1.0 - smoothstep(0.04, 0.26, (roof_height - uvw.y) * shelter_volume.y);
 }
 
 void vertex() {
@@ -107,18 +148,29 @@ void vertex() {
 		? smoothstep(5.2, 11.0, distance_from_eye) * (1.0 - smoothstep(17.5, 25.0, distance_from_eye))
 		: smoothstep(snow ? 0.50 : 0.55, snow ? 1.55 : 1.35, distance_from_eye) * (1.0 - smoothstep(6.5, 10.5, distance_from_eye));
 	visibility = edge.x * edge.y * edge.z * distance_weight;
+	visibility *= outdoor_visibility((MODEL_MATRIX * vec4(center, 1.0)).xyz);
 
 	vec3 face = -center / max(distance_from_eye, 0.001);
 	vec3 up = normalize(-velocity);
+	vec3 width_axis;
+	float streak_speed = 0.0;
 	if (snow) {
 		vec3 camera_up = INV_VIEW_MATRIX[1].xyz;
 		up = normalize(mix(camera_up, up, gust * mix(0.48, 0.83, variation)));
-	}
-	vec3 side = cross(up, face);
-	vec3 width_axis = length(side) > 0.001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
-	if (snow) {
+		vec3 side = cross(up, face);
+		width_axis = length(side) > 0.001 ? normalize(side) : INV_VIEW_MATRIX[0].xyz;
 		// Keep the flake surface facing the camera when it stretches in gusts.
 		up = normalize(cross(face, width_axis));
+	} else {
+		// Draw the streak in the image plane. Real drop positions still move
+		// in 3D, while the streak avoids the screen-edge fan from forward wind.
+		vec2 projected = -(mat3(VIEW_MATRIX) * velocity).xy;
+		streak_speed = length(projected);
+		vec2 axis = streak_speed > 0.001 ? projected / streak_speed : vec2(0.0, 1.0);
+		vec3 camera_right = INV_VIEW_MATRIX[0].xyz;
+		vec3 camera_up = INV_VIEW_MATRIX[1].xyz;
+		up = camera_right * axis.x + camera_up * axis.y;
+		width_axis = camera_right * axis.y - camera_up * axis.x;
 	}
 	float size_seed = variation * variation;
 	float width = snow ? mix(0.010, 0.039, size_seed) : mix(0.0085, 0.018, size_seed);
@@ -129,7 +181,7 @@ void vertex() {
 	visibility /= sqrt(support);
 	float height = snow
 		? width * mix(0.84, 1.2, variation) * (1.0 + gust * mix(0.32, 1.25, variation))
-		: length(velocity) * mix(0.013, 0.026, variation) + width * 2.0;
+		: streak_speed * mix(0.013, 0.026, variation) + width * 2.0;
 	// Restrict the apparent length of fast drops that come close to the lens.
 	height = min(height, view_depth * (snow ? 0.045 : 0.084));
 	float height_support = snow ? min(support, 1.65) : 1.0;
@@ -328,12 +380,61 @@ void CrimsonWeatherEffects::_update_audio(Node3D *p_root, real_t p_rain, bool p_
 	}
 }
 
+void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_center) {
+#ifdef RD_ENABLED
+	RenderingServer *renderer = RenderingServer::get_singleton();
+	if (!shelter_field && !renderer->get_rendering_device()) {
+		return;
+	}
+
+	// Match the far precipitation box with a margin for camera motion.
+	const Vector3 anchor = (p_center + Vector3(0.0, 8.0, 0.0)).snappedf(SHELTER_SNAP);
+	const uint64_t now = OS::get_singleton()->get_ticks_msec();
+	const bool needs_update = !shelter_field || shelter_next_update == 0 ||
+			shelter_field->get_global_position() != anchor || now >= shelter_next_update;
+	if (!needs_update) {
+		return;
+	}
+	if (!shelter_field) {
+		shelter_field = memnew(GPUParticlesCollisionHeightField3D);
+		shelter_field->set_name(SNAME("PrecipitationShelter"));
+		shelter_field->set_as_top_level(true);
+		shelter_field->set_size(SHELTER_VOLUME);
+		shelter_field->set_resolution(GPUParticlesCollisionHeightField3D::RESOLUTION_256);
+		shelter_field->set_cull_mask(0);
+		// The highest user render layer is reserved by the terrain water probe.
+		shelter_field->set_heightfield_mask((1u << 19) - 1u);
+		p_root->add_child(shelter_field, false, Node::INTERNAL_MODE_BACK);
+
+		Ref<Texture2DRD> depth;
+		depth.instantiate();
+		depth->get_rid(); // Create its stable shader handle on the main thread.
+		shelter_texture = depth;
+		renderer->call_on_render_thread(callable_mp_static(&bind_shelter_depth).bind(shelter_field->get_base(), depth));
+		for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
+			const Ref<ShaderMaterial> material = particles->get_material_override();
+			material->set_shader_parameter(SNAME("shelter_enabled"), true);
+			material->set_shader_parameter(SNAME("shelter_depth"), shelter_texture);
+			material->set_shader_parameter(SNAME("shelter_volume"), SHELTER_VOLUME);
+		}
+	}
+	shelter_field->set_global_position(anchor);
+	renderer->particles_collision_height_field_update(shelter_field->get_base());
+	for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
+		const Ref<ShaderMaterial> material = particles->get_material_override();
+		material->set_shader_parameter(SNAME("shelter_origin"), anchor);
+	}
+	shelter_next_update = now + SHELTER_REFRESH_MSEC;
+#endif
+}
+
 void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, double p_delta, bool p_play_audio, real_t p_luminance) {
 	const real_t rain = CLAMP(p_rain, 0.0, 1.0);
 	const real_t snow = CLAMP(p_snow, 0.0, 1.0);
 	_update_lightning(CLAMP(p_thunder, 0.0, 1.0), p_delta);
 	Node3D *root = ObjectDB::get_instance<Node3D>(root_id);
 	if ((!p_camera || !p_camera->is_inside_tree()) || (rain <= 0.0 && snow <= 0.0 && p_thunder <= 0.0)) {
+		shelter_next_update = 0;
 		if (root) {
 			root->hide();
 			if (rain_audio) {
@@ -381,6 +482,9 @@ void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_r
 	snow_fall = Math::fposmod(snow_fall + SNOW_FALL_SPEED * p_delta, double(FAR_VOLUME.y));
 	root->set_global_position(center);
 	root->show();
+	if (rain > 0.0 || snow > 0.0) {
+		_update_shelter(root, center);
+	}
 	const Vector3 rain_displacement(horizontal_drift.x, -rain_fall, horizontal_drift.y);
 	const Vector3 snow_displacement(horizontal_drift.x, -snow_fall, horizontal_drift.y);
 	const real_t storm = Math::smoothstep(real_t(0.65), real_t(0.96), rain);
@@ -418,6 +522,14 @@ void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_r
 
 void CrimsonWeatherEffects::reset(bool p_exiting_tree) {
 	if (Node3D *root = ObjectDB::get_instance<Node3D>(root_id)) {
+		if (shelter_texture.is_valid()) {
+			// Release the shader bindings before the collider frees its depth texture.
+			for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
+				const Ref<ShaderMaterial> material = particles->get_material_override();
+				material->set_shader_parameter(SNAME("shelter_depth"), Variant());
+			}
+			shelter_texture.unref();
+		}
 		if (rain_audio) {
 			rain_audio->set_stream(Ref<AudioStream>());
 		}
@@ -437,6 +549,9 @@ void CrimsonWeatherEffects::reset(bool p_exiting_tree) {
 	snow_distance_mesh = nullptr;
 	thunder_audio = nullptr;
 	rain_audio = nullptr;
+	shelter_field = nullptr;
+	shelter_texture.unref();
+	shelter_next_update = 0;
 	next_flash = -1.0;
 	flash_age = 2.0;
 	thunder_delay = -1.0;
