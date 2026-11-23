@@ -34,7 +34,6 @@
 #include "core/math/vector2.h"
 #include "core/math/vector3.h"
 #include "core/object/object_id.h"
-#include "scene/resources/texture.h"
 
 class Camera3D;
 class GPUParticlesCollisionHeightField3D;
@@ -52,7 +51,6 @@ class CrimsonWeatherEffects {
 	AudioStreamPlayer *thunder_audio = nullptr;
 	AudioStreamPlayer *rain_audio = nullptr;
 	GPUParticlesCollisionHeightField3D *shelter_field = nullptr;
-	Ref<Texture2D> shelter_texture;
 	uint64_t shelter_next_update = 0;
 	RandomPCG random{ 0xfa563c10 };
 	double next_flash = -1.0;
@@ -67,10 +65,10 @@ class CrimsonWeatherEffects {
 
 	void _update_lightning(real_t p_thunder, double p_delta);
 	void _update_audio(Node3D *p_root, real_t p_rain, bool p_has_audio_output);
-	void _update_shelter(Node3D *p_root, const Vector3 &p_center);
+	void _update_shelter(Node3D *p_root, const Vector3 &p_center, const Vector2 &p_wind, bool p_snow);
 
 public:
-	void update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, double p_delta, bool p_play_audio, real_t p_luminance = 1.0);
+	void update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, bool p_shelter_snow, double p_delta, bool p_play_audio, real_t p_luminance);
 	real_t get_lightning_energy() const { return lightning_energy; }
 	void reset(bool p_exiting_tree = false);
 };

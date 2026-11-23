@@ -1524,11 +1524,10 @@ void RendererSceneRenderRD::render_particle_collider_heightfield(RID p_collider,
 	Projection cm;
 	cm.set_orthogonal(-extents.x, extents.x, -extents.z, extents.z, 0, extents.y * 2.0);
 
-	Vector3 cam_pos = p_transform.origin;
-	cam_pos.y += extents.y;
-
-	Transform3D cam_xform;
-	cam_xform.set_look_at(cam_pos, cam_pos - p_transform.basis.get_column(Vector3::AXIS_Y), -p_transform.basis.get_column(Vector3::AXIS_Z).normalized());
+	const Vector3 cam_axis = p_transform.basis.get_column(Vector3::AXIS_Y).normalized();
+	const Vector3 cam_pos = p_transform.origin + cam_axis * extents.y;
+	const Basis cam_basis = Basis::looking_at(-cam_axis, -p_transform.basis.get_column(Vector3::AXIS_Z).normalized());
+	const Transform3D cam_xform(cam_basis, cam_pos);
 
 	RID fb = particles_storage->particles_collision_get_heightfield_framebuffer(p_collider);
 

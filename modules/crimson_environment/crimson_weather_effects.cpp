@@ -61,8 +61,9 @@ constexpr real_t SNOW_FALL_SPEED = 1.95;
 constexpr int SAMPLE_RATE = 16000;
 const Vector3 NEAR_VOLUME(18.0, 12.0, 18.0);
 const Vector3 FAR_VOLUME(54.0, 24.0, 54.0);
-const Vector3 SHELTER_VOLUME(68.0, 48.0, 68.0);
+const Vector3 SHELTER_VOLUME(88.0, 104.0, 88.0);
 constexpr real_t SHELTER_SNAP = 4.0;
+constexpr real_t SHELTER_KEEP_DIRECTION_DOT = 0.99985; // About one degree.
 constexpr uint64_t SHELTER_REFRESH_MSEC = 500;
 
 #ifdef RD_ENABLED
@@ -94,7 +95,8 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 uniform bool shelter_enabled = false;
 uniform sampler2D shelter_depth : hint_default_black, repeat_disable, filter_nearest;
 uniform vec3 shelter_origin;
-uniform vec3 shelter_volume = vec3(68.0, 48.0, 68.0);
+uniform mat3 world_to_shelter;
+uniform vec3 shelter_volume;
 varying float visibility;
 varying flat float variation;
 varying flat float rotation;
@@ -118,11 +120,11 @@ float outdoor_visibility(vec3 particle_world) {
 	if (!shelter_enabled) {
 		return 1.0;
 	}
-	vec3 uvw = (particle_world - shelter_origin) / shelter_volume + 0.5;
+	vec3 uvw = (world_to_shelter * (particle_world - shelter_origin)) / shelter_volume + 0.5;
 	if (any(lessThan(uvw, vec3(0.0))) || any(greaterThanEqual(uvw, vec3(1.0)))) {
 		return 1.0;
 	}
-	// This is the same top-down reverse-Z heightfield used by native GPU particles.
+	// The heightfield looks down the precipitation path. Nearer geometry has larger depth.
 	float roof_height = textureLod(shelter_depth, uvw.xz, 0.0).r;
 	return 1.0 - smoothstep(0.04, 0.26, (roof_height - uvw.y) * shelter_volume.y);
 }
@@ -380,27 +382,30 @@ void CrimsonWeatherEffects::_update_audio(Node3D *p_root, real_t p_rain, bool p_
 	}
 }
 
-void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_center) {
+void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_center, const Vector2 &p_wind, bool p_snow) {
 #ifdef RD_ENABLED
 	RenderingServer *renderer = RenderingServer::get_singleton();
 	if (!shelter_field && !renderer->get_rendering_device()) {
 		return;
 	}
 
-	// Match the far precipitation box with a margin for camera motion.
-	const Vector3 anchor = (p_center + Vector3(0.0, 8.0, 0.0)).snappedf(SHELTER_SNAP);
+	// Aim the shared capture along the active weather's precipitation path.
+	const Vector3 upstream = Vector3(-p_wind.x, p_snow ? SNOW_FALL_SPEED : RAIN_FALL_SPEED, -p_wind.y).normalized();
+	const Vector3 anchor = (p_center + upstream * 8.0).snappedf(SHELTER_SNAP);
 	const uint64_t now = OS::get_singleton()->get_ticks_msec();
-	const bool needs_update = !shelter_field || shelter_next_update == 0 ||
-			shelter_field->get_global_position() != anchor || now >= shelter_next_update;
-	if (!needs_update) {
-		return;
+	if (shelter_field && shelter_next_update > now) {
+		const Transform3D &captured = shelter_field->get_global_transform();
+		if (captured.origin == anchor && captured.basis.get_column(Vector3::AXIS_Y).dot(upstream) >= SHELTER_KEEP_DIRECTION_DOT) {
+			return;
+		}
 	}
 	if (!shelter_field) {
 		shelter_field = memnew(GPUParticlesCollisionHeightField3D);
 		shelter_field->set_name(SNAME("PrecipitationShelter"));
 		shelter_field->set_as_top_level(true);
+		shelter_field->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
 		shelter_field->set_size(SHELTER_VOLUME);
-		shelter_field->set_resolution(GPUParticlesCollisionHeightField3D::RESOLUTION_256);
+		shelter_field->set_resolution(GPUParticlesCollisionHeightField3D::RESOLUTION_512);
 		shelter_field->set_cull_mask(0);
 		// The highest user render layer is reserved by the terrain water probe.
 		shelter_field->set_heightfield_mask((1u << 19) - 1u);
@@ -409,26 +414,30 @@ void CrimsonWeatherEffects::_update_shelter(Node3D *p_root, const Vector3 &p_cen
 		Ref<Texture2DRD> depth;
 		depth.instantiate();
 		depth->get_rid(); // Create its stable shader handle on the main thread.
-		shelter_texture = depth;
 		renderer->call_on_render_thread(callable_mp_static(&bind_shelter_depth).bind(shelter_field->get_base(), depth));
 		for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
 			const Ref<ShaderMaterial> material = particles->get_material_override();
 			material->set_shader_parameter(SNAME("shelter_enabled"), true);
-			material->set_shader_parameter(SNAME("shelter_depth"), shelter_texture);
+			material->set_shader_parameter(SNAME("shelter_depth"), depth);
 			material->set_shader_parameter(SNAME("shelter_volume"), SHELTER_VOLUME);
 		}
 	}
-	shelter_field->set_global_position(anchor);
+	const Basis capture_basis(Quaternion(Vector3(0.0, 1.0, 0.0), upstream));
+	const Transform3D capture_transform(capture_basis, anchor);
+	shelter_field->set_global_transform(capture_transform);
+	// Move the renderer instance before this frame samples the matching depth map.
+	renderer->instance_set_transform(shelter_field->get_instance(), capture_transform);
 	renderer->particles_collision_height_field_update(shelter_field->get_base());
 	for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
 		const Ref<ShaderMaterial> material = particles->get_material_override();
 		material->set_shader_parameter(SNAME("shelter_origin"), anchor);
+		material->set_shader_parameter(SNAME("world_to_shelter"), capture_basis.transposed());
 	}
 	shelter_next_update = now + SHELTER_REFRESH_MSEC;
 #endif
 }
 
-void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, double p_delta, bool p_play_audio, real_t p_luminance) {
+void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_rain, real_t p_snow, real_t p_thunder, const Vector2 &p_wind, bool p_shelter_snow, double p_delta, bool p_play_audio, real_t p_luminance) {
 	const real_t rain = CLAMP(p_rain, 0.0, 1.0);
 	const real_t snow = CLAMP(p_snow, 0.0, 1.0);
 	_update_lightning(CLAMP(p_thunder, 0.0, 1.0), p_delta);
@@ -483,7 +492,7 @@ void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_r
 	root->set_global_position(center);
 	root->show();
 	if (rain > 0.0 || snow > 0.0) {
-		_update_shelter(root, center);
+		_update_shelter(root, center, wind, p_shelter_snow);
 	}
 	const Vector3 rain_displacement(horizontal_drift.x, -rain_fall, horizontal_drift.y);
 	const Vector3 snow_displacement(horizontal_drift.x, -snow_fall, horizontal_drift.y);
@@ -522,13 +531,12 @@ void CrimsonWeatherEffects::update(Node *p_owner, Camera3D *p_camera, real_t p_r
 
 void CrimsonWeatherEffects::reset(bool p_exiting_tree) {
 	if (Node3D *root = ObjectDB::get_instance<Node3D>(root_id)) {
-		if (shelter_texture.is_valid()) {
+		if (shelter_field) {
 			// Release the shader bindings before the collider frees its depth texture.
 			for (MultiMeshInstance3D *particles : { rain_mesh, snow_mesh, rain_distance_mesh, snow_distance_mesh }) {
 				const Ref<ShaderMaterial> material = particles->get_material_override();
 				material->set_shader_parameter(SNAME("shelter_depth"), Variant());
 			}
-			shelter_texture.unref();
 		}
 		if (rain_audio) {
 			rain_audio->set_stream(Ref<AudioStream>());
@@ -550,7 +558,6 @@ void CrimsonWeatherEffects::reset(bool p_exiting_tree) {
 	thunder_audio = nullptr;
 	rain_audio = nullptr;
 	shelter_field = nullptr;
-	shelter_texture.unref();
 	shelter_next_update = 0;
 	next_flash = -1.0;
 	flash_age = 2.0;

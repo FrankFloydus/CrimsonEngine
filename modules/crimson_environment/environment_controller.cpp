@@ -334,6 +334,10 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 	const Ref<WeatherPreset> from = weather_presets[weather_from];
 	const Ref<WeatherPreset> to = weather_presets[weather_to];
 	const real_t weight = transition_progress;
+	// The incoming weather supplies the shared shelter direction when it has precipitation.
+	const bool incoming_is_wet = to->get_rain_intensity() > 0.0 || to->get_snow_intensity() > 0.0;
+	const Ref<WeatherPreset> &shelter_weather = incoming_is_wet ? to : from;
+	const bool shelter_uses_snow = shelter_weather->get_snow_intensity() > shelter_weather->get_rain_intensity();
 	const real_t sun_height = _orbit_direction(_get_solar_angle()).y;
 	const real_t daylight = Math::smoothstep(real_t(-0.22), real_t(0.24), sun_height);
 	const real_t before = weather_effects.get_lightning_energy();
@@ -342,7 +346,7 @@ bool EnvironmentController::_update_weather_effects(double p_delta) {
 			Math::lerp(from->get_snow_intensity(), to->get_snow_intensity(), weight),
 			Math::lerp(from->get_thunder_intensity(), to->get_thunder_intensity(), weight),
 			from->get_precipitation_wind().lerp(to->get_precipitation_wind(), weight),
-			p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
+			shelter_uses_snow, p_delta, !editor_mode, Math::lerp(real_t(0.38), real_t(1.0), daylight));
 	return !Math::is_equal_approx(before, weather_effects.get_lightning_energy());
 }
 
