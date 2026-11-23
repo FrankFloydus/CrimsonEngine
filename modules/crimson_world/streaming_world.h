@@ -100,6 +100,7 @@ class StreamingWorld : public Node3D {
 	int64_t origin_shifts = 0;
 	int64_t loads = 0;
 	int64_t unloads = 0;
+	bool playtest_spawn_exact = false;
 	bool desired_dirty = true;
 	bool tiles_pending = false;
 	bool active = false;
@@ -133,6 +134,7 @@ class StreamingWorld : public Node3D {
 	void _place_runtime_spawn_on_terrain();
 	void _update_runtime();
 	void _setup_distant_terrain();
+	void _rebase_authored_content(Node3D *p_source, const Vector3 &p_offset);
 	void _index_distant_scenes();
 	void _update_distant_scenes();
 	void _rebuild_desired();

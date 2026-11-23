@@ -58,6 +58,16 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	Label *world_summary = nullptr;
 	Label *selection_summary = nullptr;
 	PopupMenu *cell_menu = nullptr;
+	PopupMenu *viewport_menu = nullptr;
+	ObjectID viewport_click_camera;
+	ObjectID viewport_click_scene;
+	Vector3 viewport_ray_start;
+	Vector3 viewport_ray_end;
+	Point2i viewport_popup_position;
+	real_t viewport_click_motion = 0.0;
+	ObjectID viewport_spawn_world;
+	Vector2i viewport_spawn_cell;
+	Vector3 viewport_spawn_position;
 	ObjectID world_id;
 	ObjectID relief_terrain_id;
 	Ref<ImageTexture> terrain_relief;
@@ -91,9 +101,15 @@ class StreamingWorldEditorPlugin : public EditorPlugin {
 	void _extend_selection(StreamingWorld *p_world);
 	void _fill_selection(StreamingWorld *p_world);
 	void _play_from_selection(StreamingWorld *p_world);
+	void _popup_viewport_menu(ObjectID p_scene, const Vector3 &p_ray_start, const Vector3 &p_ray_end, const Point2i &p_screen_position);
+	void _play_from_viewport(int p_id);
+	void _play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position = nullptr);
 
 protected:
 	void _notification(int p_what);
+
+public:
+	AfterGUIInput forward_3d_gui_input(Camera3D *p_camera, const Ref<InputEvent> &p_event) override;
 };
 
 #endif // TOOLS_ENABLED

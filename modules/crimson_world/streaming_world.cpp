@@ -159,6 +159,16 @@ void StreamingWorld::_notification(int p_what) {
 				set_physics_process(true);
 				set_process_input(graphical);
 				_apply_playtest_spawn();
+				if (origin_cell != Vector2i()) {
+					Node3D *source = _get_streaming_source();
+					const Vector3 spawn_position = source ? source->get_global_position() : Vector3();
+					_rebase_authored_content(source, _tile_position(origin_cell, Vector2i()));
+					// A streaming source nested under an authored parent is already in the shifted frame.
+					if (source && source->get_global_position() != spawn_position) {
+						source->set_global_position(spawn_position);
+						source->reset_physics_interpolation();
+					}
+				}
 				if (CrimsonTerrain *terrain = get_heightfield_terrain()) {
 					terrain->set_water_origin_cell(origin_cell);
 					terrain->connect(SNAME("ground_material_changed"), callable_mp(this, &StreamingWorld::_refresh_ground_material));
@@ -826,14 +836,41 @@ void StreamingWorld::_apply_playtest_spawn() {
 	if (!source) {
 		return;
 	}
-	playtest_spawn_cell = Vector2i(int(x), int(z));
-	origin_cell = playtest_spawn_cell;
-	const Vector2 extent = _cell_extent(playtest_spawn_cell);
-	source->set_global_position(to_global(Vector3(extent.x * 0.5, 0.6, extent.y * 0.5)));
+	const Vector2i spawn_cell = Vector2i(int(x), int(z));
+	const Vector2 extent = _cell_extent(spawn_cell);
+	Vector3 local_spawn(extent.x * 0.5, 0.6, extent.y * 0.5);
+	const bool exact = request.has("position");
+	if (exact) {
+		const Variant value = request["position"];
+		if (value.get_type() != Variant::ARRAY) {
+			return;
+		}
+		const Array position = value;
+		if (position.size() != 3 || !position[0].is_num() || !position[1].is_num() || !position[2].is_num()) {
+			return;
+		}
+		const double local_x = double(position[0]) - double(spawn_cell.x) * cell_size;
+		const double local_z = double(position[2]) - double(spawn_cell.y) * cell_size;
+		if (!(local_x >= 0 && local_x < extent.x && local_z >= 0 && local_z < extent.y)) {
+			return;
+		}
+		local_spawn = Vector3(local_x, double(position[1]) + 0.6, local_z);
+		if (!local_spawn.is_finite()) {
+			return;
+		}
+	}
+
+	playtest_spawn_cell = spawn_cell;
+	playtest_spawn_exact = exact;
+	origin_cell = spawn_cell;
+	source->set_global_position(to_global(local_spawn));
 	source->reset_physics_interpolation();
 }
 
 void StreamingWorld::_place_runtime_spawn_on_terrain() {
+	if (playtest_spawn_exact) {
+		return;
+	}
 	const bool playtest = _in_bounds(playtest_spawn_cell);
 	const Vector2i spawn_cell = playtest ? playtest_spawn_cell : _source_cell();
 	if (!playtest && !_has_heightfield_terrain_cell(spawn_cell)) {
@@ -886,6 +923,24 @@ void StreamingWorld::_setup_distant_terrain() {
 		_refresh_ground_material();
 	}
 	distant_terrain.setup(this, terrain->get_distant_heightfield_path(), cells, cell_size, origin_cell, ground_material);
+}
+
+void StreamingWorld::_rebase_authored_content(Node3D *p_source, const Vector3 &p_offset) {
+	if (p_offset.is_zero_approx()) {
+		return;
+	}
+
+	const Vector3 global_offset = get_global_transform().basis.xform(p_offset);
+	// Internal cell containers, legacy scene tiles, terrain and distant proxies have their own transforms.
+	for (int i = 0; i < get_child_count(); i++) {
+		Node3D *child = Object::cast_to<Node3D>(get_child(i));
+		if (!child || child == p_source || child->get_name() == SNAME("TerrainCells") ||
+				Object::cast_to<CrimsonTerrain>(child) || Object::cast_to<StreamingWorldDistantScene>(child)) {
+			continue;
+		}
+		child->set_global_position(child->get_global_position() - global_offset);
+		child->reset_physics_interpolation();
+	}
 }
 
 void StreamingWorld::_index_distant_scenes() {
@@ -1042,6 +1097,7 @@ bool StreamingWorld::_shift_origin_if_needed(Node3D *p_source, const Vector3 &p_
 		entry.value->set_position(entry.value->get_position() - shift);
 		entry.value->reset_physics_interpolation();
 	}
+	_rebase_authored_content(p_source, shift);
 	p_source->set_global_position(to_global(p_local_position - shift));
 	p_source->reset_physics_interpolation();
 	origin_shifts++;

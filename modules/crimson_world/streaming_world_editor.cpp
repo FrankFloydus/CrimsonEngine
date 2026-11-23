@@ -39,6 +39,7 @@
 #include "core/io/image.h"
 #include "core/io/json.h"
 #include "core/math/math_funcs.h"
+#include "core/math/triangle_mesh.h"
 #include "core/object/callable_mp.h"
 #include "core/os/os.h"
 #include "editor/docks/editor_dock.h"
@@ -47,16 +48,21 @@
 #include "editor/editor_node.h"
 #include "editor/editor_string_names.h"
 #include "editor/editor_undo_redo_manager.h"
+#include "editor/plugins/editor_plugin_list.h"
 #include "editor/run/editor_run_bar.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/themes/editor_scale.h"
+#include "scene/3d/camera_3d.h"
+#include "scene/3d/mesh_instance_3d.h"
 #include "scene/gui/box_container.h"
 #include "scene/gui/label.h"
 #include "scene/gui/popup_menu.h"
 #include "scene/main/scene_tree.h"
 #include "scene/main/timer.h"
+#include "scene/resources/3d/world_3d.h"
 #include "scene/resources/font.h"
+#include "servers/rendering/rendering_server.h"
 
 static int get_axis_label_step(real_t p_min_spacing, real_t p_cell_pixels) {
 	const int min_cells = MAX(1, int(Math::ceil(p_min_spacing / p_cell_pixels)));
@@ -127,12 +133,22 @@ void StreamingWorldEditorPlugin::_notification(int p_what) {
 			cell_menu->connect(SceneStringName(id_pressed), callable_mp(this, &StreamingWorldEditorPlugin::_cell_action_pressed));
 			cell_map->add_child(cell_menu);
 
+			viewport_menu = memnew(PopupMenu);
+			viewport_menu->set_name("WorldViewportContextMenu");
+			viewport_menu->add_item(TTRC("Play from Here"), PLAY_FROM_CELL);
+			viewport_menu->connect(SceneStringName(id_pressed), callable_mp(this, &StreamingWorldEditorPlugin::_play_from_viewport));
+			add_child(viewport_menu);
+			set_input_event_forwarding_always_enabled();
+
 			add_dock(dock);
 			EditorDockManager::get_singleton()->set_dock_enabled(dock, false);
 			EditorNode::get_singleton()->get_editor_selection()->connect(SNAME("selection_changed"), callable_mp(this, &StreamingWorldEditorPlugin::_update_world_selection));
 			_update_world_selection();
 		} break;
 		case NOTIFICATION_EXIT_TREE: {
+			EditorNode::get_singleton()->get_editor_plugins_force_input_forwarding()->remove_plugin(this);
+			memdelete(viewport_menu);
+			viewport_menu = nullptr;
 			EditorNode::get_singleton()->get_editor_selection()->disconnect(SNAME("selection_changed"), callable_mp(this, &StreamingWorldEditorPlugin::_update_world_selection));
 			if (StreamingWorld *world = _get_world()) {
 				world->disconnect(SNAME("world_cells_changed"), callable_mp(this, &StreamingWorldEditorPlugin::_refresh));
@@ -645,29 +661,195 @@ void StreamingWorldEditorPlugin::_fill_selection(StreamingWorld *p_world) {
 	undo_redo->commit_action();
 }
 
-void StreamingWorldEditorPlugin::_play_from_selection(StreamingWorld *p_world) {
+namespace {
+bool get_spawn_cell(StreamingWorld *p_world, const Vector3 &p_global_position, Vector3 &r_local_position, Vector2i &r_cell) {
+	const Vector3 position = p_world->to_local(p_global_position);
+	const Vector2i world_size = p_world->get_world_size();
+	if (!position.is_finite() || position.x < 0.0 || position.z < 0.0 || position.x >= world_size.x || position.z >= world_size.y) {
+		return false;
+	}
+	const int cell_size = p_world->get_cell_size();
+	r_local_position = position;
+	r_cell = Vector2i(Math::floor(position.x / cell_size), Math::floor(position.z / cell_size));
+	return true;
+}
+} // namespace
+
+EditorPlugin::AfterGUIInput StreamingWorldEditorPlugin::forward_3d_gui_input(Camera3D *p_camera, const Ref<InputEvent> &p_event) {
+	const Ref<InputEventMouseButton> button = p_event;
+	if (button.is_valid() && button->get_button_index() == MouseButton::RIGHT) {
+		if (!button->is_pressed()) {
+			// Let Godot restore the cursor and leave freelook before opening the menu.
+			if (viewport_click_camera == p_camera->get_instance_id()) {
+				callable_mp(this, &StreamingWorldEditorPlugin::_popup_viewport_menu).call_deferred(viewport_click_scene, viewport_ray_start, viewport_ray_end, viewport_popup_position);
+			}
+			viewport_click_camera = ObjectID();
+			return AFTER_GUI_INPUT_PASS;
+		}
+
+		viewport_click_camera = ObjectID();
+		Node *scene_root = get_tree()->get_edited_scene_root();
+		if (!scene_root || button->is_alt_pressed() || button->is_shift_pressed() || button->is_ctrl_pressed() || button->is_meta_pressed() ||
+				button->get_button_mask().has_flag(MouseButtonMask::LEFT) || button->get_button_mask().has_flag(MouseButtonMask::MIDDLE)) {
+			return AFTER_GUI_INPUT_PASS;
+		}
+		Node3DEditor *editor = Node3DEditor::get_singleton();
+		for (unsigned int index = 0; index < Node3DEditor::VIEWPORTS_COUNT; ++index) {
+			Node3DEditorViewport *editor_viewport = editor->get_editor_viewport(index);
+			// Exclude camera preview and active instant transforms.
+			if (editor_viewport->get_camera_3d() != p_camera || editor_viewport->is_processing_input()) {
+				continue;
+			}
+			const Point2 click = button->get_position();
+			viewport_click_camera = p_camera->get_instance_id();
+			viewport_click_scene = scene_root->get_instance_id();
+			viewport_ray_start = p_camera->project_ray_origin(click);
+			viewport_ray_end = p_camera->project_position(click, p_camera->get_far());
+			viewport_popup_position = Point2i(editor_viewport->get_surface()->get_screen_position() + click);
+			viewport_click_motion = 0.0;
+			break;
+		}
+	} else if (viewport_click_camera.is_valid()) {
+		const Ref<InputEventMouseMotion> motion = p_event;
+		const Ref<InputEventKey> key = p_event;
+		if (motion.is_valid()) {
+			const Vector2 screen_delta = motion->get_relative_screen_position();
+			viewport_click_motion += (screen_delta.is_zero_approx() ? motion->get_relative() : screen_delta).length();
+			if (viewport_click_motion > 4.0 * EDSCALE) {
+				viewport_click_camera = ObjectID();
+			}
+		} else if ((key.is_valid() && key->is_pressed()) || button.is_valid()) {
+			// Mouse or keyboard navigation during RMB is a camera gesture.
+			viewport_click_camera = ObjectID();
+		}
+	}
+	return AFTER_GUI_INPUT_PASS;
+}
+
+void StreamingWorldEditorPlugin::_popup_viewport_menu(ObjectID p_scene, const Vector3 &p_ray_start, const Vector3 &p_ray_end, const Point2i &p_screen_position) {
+	if (!viewport_menu || !is_inside_tree()) {
+		return;
+	}
 	Node *scene_root = get_tree()->get_edited_scene_root();
-	if (!scene_root || scene_root->get_scene_file_path().is_empty()) {
-		EditorNode::get_singleton()->show_warning(TTR("Save the scene before playing from a cell."));
+	if (!scene_root || scene_root->get_instance_id() != p_scene) {
+		return;
+	}
+	StreamingWorld *world = _get_world();
+	if (!world || (world != scene_root && !scene_root->is_ancestor_of(world))) {
+		world = Object::cast_to<StreamingWorld>(scene_root);
+	}
+	if (!world) {
+		const TypedArray<Node> worlds = scene_root->find_children("*", "StreamingWorld", true, false);
+		if (worlds.size() == 1) {
+			Object *first_world = worlds[0];
+			world = Object::cast_to<StreamingWorld>(first_world);
+		}
+	}
+	if (!world) {
+		return;
+	}
+
+	const Vector3 ray = p_ray_end - p_ray_start;
+	const Vector3 direction = ray.normalized();
+	if (direction.is_zero_approx()) {
+		return;
+	}
+	real_t nearest = ray.length_squared();
+	Vector3 hit;
+	bool found = false;
+	const auto consider = [&](const Vector3 &p_global_hit) {
+		const real_t distance = p_ray_start.distance_squared_to(p_global_hit);
+		if (distance <= nearest && get_spawn_cell(world, p_global_hit, viewport_spawn_position, viewport_spawn_cell)) {
+			found = true;
+			nearest = distance;
+		}
+	};
+
+	const CrimsonTerrain *terrain = world->get_heightfield_terrain();
+	if (terrain && terrain->raycast_editor(p_ray_start, direction, hit)) {
+		consider(hit);
+	}
+
+	const Ref<World3D> world_3d = world->get_world_3d();
+	if (world_3d.is_valid()) {
+		// Look at visible scene mesh triangles so bridges, roofs and other raised
+		// surfaces win over the heightfield behind them.
+		const Vector<ObjectID> candidates = RS::get_singleton()->instances_cull_ray(p_ray_start, p_ray_start + direction * Math::sqrt(nearest), world_3d->get_scenario());
+		for (const ObjectID &id : candidates) {
+			MeshInstance3D *instance = ObjectDB::get_instance<MeshInstance3D>(id);
+			if (!instance || !instance->get_owner() || !instance->is_visible_in_tree() || !scene_root->is_ancestor_of(instance) ||
+					(terrain && terrain->is_ancestor_of(instance))) {
+				continue;
+			}
+			const Ref<Mesh> mesh = instance->get_mesh();
+			if (mesh.is_null()) {
+				continue;
+			}
+			const Transform3D transform = instance->get_global_transform();
+			if (Math::is_zero_approx(transform.basis.determinant())) {
+				continue;
+			}
+			const Transform3D inverse = transform.affine_inverse();
+			const Ref<TriangleMesh> triangles = mesh->generate_triangle_mesh();
+			Vector3 normal;
+			if (triangles.is_valid() && triangles->intersect_ray(inverse.xform(p_ray_start), inverse.basis.xform(direction).normalized(), hit, normal)) {
+				consider(transform.xform(hit));
+			}
+		}
+	}
+
+	if (!found) {
+		return;
+	}
+	viewport_spawn_world = world->get_instance_id();
+	viewport_menu->set_position(p_screen_position);
+	viewport_menu->reset_size();
+	viewport_menu->popup();
+}
+
+void StreamingWorldEditorPlugin::_play_from_viewport(int p_id) {
+	if (p_id != PLAY_FROM_CELL) {
+		return;
+	}
+	if (StreamingWorld *world = ObjectDB::get_instance<StreamingWorld>(viewport_spawn_world)) {
+		_play_from(world, viewport_spawn_cell, &viewport_spawn_position);
+	}
+}
+
+void StreamingWorldEditorPlugin::_play_from_selection(StreamingWorld *p_world) {
+	_play_from(p_world, selection.position);
+}
+
+void StreamingWorldEditorPlugin::_play_from(StreamingWorld *p_world, Vector2i p_cell, const Vector3 *p_position) {
+	Node *scene_root = get_tree()->get_edited_scene_root();
+	if (!scene_root || scene_root->get_scene_file_path().is_empty() || (scene_root != p_world && !scene_root->is_ancestor_of(p_world))) {
+		EditorNode::get_singleton()->show_warning(TTR("Save the scene before playing from here."));
 		return;
 	}
 	if (p_world->get_streaming_source().is_empty() || !Object::cast_to<Node3D>(p_world->get_node_or_null(p_world->get_streaming_source()))) {
-		EditorNode::get_singleton()->show_warning(TTR("Assign a Streaming Source before playing from a cell."));
+		EditorNode::get_singleton()->show_warning(TTR("Assign a Streaming Source before playing from here."));
 		return;
 	}
 
 	Dictionary request;
 	request["scene"] = scene_root->get_scene_file_path();
 	request["world"] = String(scene_root->get_path_to(p_world));
-	request["x"] = selection.position.x;
-	request["z"] = selection.position.y;
+	request["x"] = p_cell.x;
+	request["z"] = p_cell.y;
+	if (p_position) {
+		Array coordinates;
+		coordinates.push_back(p_position->x);
+		coordinates.push_back(p_position->y);
+		coordinates.push_back(p_position->z);
+		request["position"] = coordinates;
+	}
 
 	// The run bar spawns the game synchronously, so the override only reaches this launch.
 	OS *os = OS::get_singleton();
 	const String environment_key = "CRIMSON_PLAY_FROM_CELL";
 	const bool had_override = os->has_environment(environment_key);
 	const String previous = os->get_environment(environment_key);
-	os->set_environment(environment_key, JSON::stringify(request));
+	os->set_environment(environment_key, JSON::stringify(request, "", true, true));
 	EditorRunBar::get_singleton()->play_current_scene();
 	if (had_override) {
 		os->set_environment(environment_key, previous);
