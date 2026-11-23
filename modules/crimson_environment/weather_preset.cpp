@@ -217,6 +217,8 @@ real_t WeatherCloudLayer::sample_opacity(real_t p_day_phase) const {
 void WeatherPreset::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_sky_top", "track"), &WeatherPreset::set_sky_top);
 	ClassDB::bind_method(D_METHOD("get_sky_top"), &WeatherPreset::get_sky_top);
+	ClassDB::bind_method(D_METHOD("set_sky_lower", "track"), &WeatherPreset::set_sky_lower);
+	ClassDB::bind_method(D_METHOD("get_sky_lower"), &WeatherPreset::get_sky_lower);
 	ClassDB::bind_method(D_METHOD("set_sky_horizon", "track"), &WeatherPreset::set_sky_horizon);
 	ClassDB::bind_method(D_METHOD("get_sky_horizon"), &WeatherPreset::get_sky_horizon);
 	ClassDB::bind_method(D_METHOD("set_sun_color", "track"), &WeatherPreset::set_sun_color);
@@ -290,6 +292,7 @@ void WeatherPreset::_bind_methods() {
 
 	ADD_GROUP("Sky", "sky_");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_top", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_top", "get_sky_top");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_lower", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_lower", "get_sky_lower");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "sky_horizon", PROPERTY_HINT_RESOURCE_TYPE, "Gradient"), "set_sky_horizon", "get_sky_horizon");
 
 	ADD_GROUP("Sun", "sun_");
@@ -346,7 +349,7 @@ void WeatherPreset::_bind_methods() {
 }
 
 bool WeatherPreset::_uses_track(const Resource *p_track) const {
-	if (sky_top.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
+	if (sky_top.ptr() == p_track || sky_lower.ptr() == p_track || sky_horizon.ptr() == p_track || sun_color.ptr() == p_track ||
 			sun_disc_color.ptr() == p_track || sun_glare_color.ptr() == p_track || stars_color.ptr() == p_track || moon_color.ptr() == p_track ||
 			ambient_color.ptr() == p_track || fog_color.ptr() == p_track || fog_far_color.ptr() == p_track ||
 			sun_energy.ptr() == p_track || ambient_energy.ptr() == p_track || fog_density.ptr() == p_track ||
@@ -384,6 +387,10 @@ void WeatherPreset::_set_track(Ref<Track> &r_track, const Ref<Track> &p_track) {
 
 void WeatherPreset::set_sky_top(const Ref<Gradient> &p_track) {
 	_set_track(sky_top, p_track);
+}
+
+void WeatherPreset::set_sky_lower(const Ref<Gradient> &p_track) {
+	_set_track(sky_lower, p_track);
 }
 
 void WeatherPreset::set_sky_horizon(const Ref<Gradient> &p_track) {
@@ -603,6 +610,7 @@ WeatherPreset::Sample WeatherPreset::sample(real_t p_day_phase) const {
 	const Color fallback_horizon = night_horizon.lerp(value.sky_horizon, daylight).lerp(twilight_horizon, twilight);
 	value.sky_top = sample_color(sky_top, phase, night_sky.lerp(value.sky_top, daylight));
 	value.sky_horizon = sample_color(sky_horizon, phase, fallback_horizon);
+	value.sky_lower = sample_color(sky_lower, phase, value.sky_top.lerp(value.sky_horizon, 0.52f));
 	value.sun_color = sample_color(sun_color, phase, value.sun_color.lerp(twilight_sun, twilight));
 	value.sun_disc_color = sample_color(sun_disc_color, phase, value.sun_color);
 	value.sun_glare_color = sample_color(sun_glare_color, phase, value.sun_glare_color);

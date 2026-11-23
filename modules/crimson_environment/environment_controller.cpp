@@ -99,6 +99,7 @@ real_t get_star_clock_visibility(double p_hour, const Vector4 &p_windows) {
 struct SolarDiskState {
 	Vector3 direction;
 	real_t visibility;
+	real_t angular_radius;
 };
 
 SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
@@ -118,7 +119,11 @@ SolarDiskState sample_solar_disk(double p_hour, const Vector4 &p_windows) {
 	constexpr real_t east_extreme = 400.0;
 	constexpr real_t north_distance = 25.0;
 	const real_t east = east_extreme * (1.0 - 2.0 * travel);
-	return { Vector3(east, east_extreme - Math::abs(east), -north_distance).normalized(), real_t(MIN(rise, 1.0 - set)) };
+	const Vector3 position(east, east_extreme - Math::abs(east), -north_distance);
+	const real_t distance = position.length();
+	// The core occupies about 3.4% of the solar billboard's full width.
+	constexpr real_t core_half_width = 425.0 * (17.5 / 512.0);
+	return { position / distance, real_t(MIN(rise, 1.0 - set)), Math::atan(core_half_width / distance) };
 }
 
 Vector3 get_lunar_direction(real_t p_angle_degrees, real_t p_orbit_tilt) {
@@ -149,6 +154,7 @@ WeatherPreset::Sample sample_weather_tracks(const Ref<WeatherPreset> &p_preset, 
 	const WeatherPreset::Sample b = p_preset->sample(p_phase.to);
 	const real_t weight = p_phase.weight;
 	a.sky_top = blend_radiance(a.sky_top, b.sky_top, weight);
+	a.sky_lower = blend_radiance(a.sky_lower, b.sky_lower, weight);
 	a.sky_horizon = blend_radiance(a.sky_horizon, b.sky_horizon, weight);
 	a.sun_color = blend_radiance(a.sun_color, b.sun_color, weight);
 	a.sun_disc_color = blend_radiance(a.sun_disc_color, b.sun_disc_color, weight);
@@ -478,7 +484,7 @@ void EnvironmentController::_publish_water_weather() {
 		const StringName group = vformat("_crimson_water_%d", render_world->get_scenario().get_id());
 		get_tree()->call_group(group, SNAME("set_water_weather_tint"), water_tint);
 		get_tree()->call_group(group, SNAME("set_water_weather_rain"), water_rain);
-		get_tree()->call_group(group, SNAME("set_water_reflection_sky"), water_sky_top, water_sky_horizon);
+		get_tree()->call_group(group, SNAME("set_water_reflection_sky"), water_sky_top, water_sky_horizon, water_sky_lower);
 	}
 }
 
@@ -693,7 +699,11 @@ void EnvironmentController::_apply_state() {
 
 	CrimsonSkyState sky;
 	sky.sky_top = blend_radiance(blend_radiance(a.sky_top, b.sky_top, weight), lightning_color, lightning_weight * 0.42f);
+	sky.sky_lower = blend_radiance(blend_radiance(a.sky_lower, b.sky_lower, weight), lightning_color, lightning_weight * 0.53f);
 	sky.sky_horizon = blend_radiance(blend_radiance(a.sky_horizon, b.sky_horizon, weight), lightning_color, lightning_weight * 0.65f);
+	const float from_layered_atmosphere = from->get_sky_lower().is_valid() ? 1.0f : 0.0f;
+	const float to_layered_atmosphere = to->get_sky_lower().is_valid() ? 1.0f : 0.0f;
+	sky.layered_atmosphere = use_climate_phase_timing ? 1.0f : Math::lerp(from_layered_atmosphere, to_layered_atmosphere, float(weight));
 	sky.sun_direction = sun_direction;
 	sky.sun_disc_direction = sun_direction;
 	sky.sun_color = sun_color;
@@ -707,6 +717,7 @@ void EnvironmentController::_apply_state() {
 		const SolarDiskState disk = sample_solar_disk(current_hour, climate_phase_hours);
 		sky.sun_disc_direction = celestial_orientation.xform(disk.direction);
 		sky.sun_disc_visibility = disk.visibility;
+		sky.sun_disc_radius = disk.angular_radius;
 	}
 	sky.sun_glare_strength = Math::lerp(a.sun_glare_strength, b.sun_glare_strength, weight) * sky.sun_disc_visibility;
 	sky.stars_color = blend_radiance(a.stars_color, b.stars_color, weight);
@@ -778,10 +789,11 @@ void EnvironmentController::_apply_state() {
 	update_crimson_sky_material(render_sky, sky, cloud_textures);
 
 	const Color next_water_tint = blend_radiance(a.water_color_multiplier, b.water_color_multiplier, weight);
-	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon) {
+	if (next_water_tint != water_tint || sky.sky_top != water_sky_top || sky.sky_horizon != water_sky_horizon || sky.sky_lower != water_sky_lower) {
 		water_tint = next_water_tint;
 		water_sky_top = sky.sky_top;
 		water_sky_horizon = sky.sky_horizon;
+		water_sky_lower = sky.sky_lower;
 		_publish_water_weather();
 	}
 }

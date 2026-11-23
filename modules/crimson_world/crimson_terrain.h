@@ -88,8 +88,10 @@ class CrimsonTerrain : public Node3D {
 	ReflectionProbe *water_reflection_probe = nullptr;
 	Color water_reflection_sky_top;
 	Color water_reflection_sky_horizon;
+	Color water_reflection_sky_lower;
 	Color water_reflection_captured_sky_top;
 	Color water_reflection_captured_sky_horizon;
+	Color water_reflection_captured_sky_lower;
 	Color water_reflection_ambient;
 	float water_reflection_ambient_energy = 0.0f;
 	float water_reflection_fog_density = 0.0f;
@@ -269,7 +271,7 @@ public:
 	void set_water_flow_speed(real_t p_speed);
 	real_t get_water_flow_speed() const { return water_flow_speed; }
 	void set_water_origin_cell(Vector2i p_origin);
-	void set_water_reflection_sky(const Color &p_top, const Color &p_horizon);
+	void set_water_reflection_sky(const Color &p_top, const Color &p_horizon, const Color &p_lower = Color());
 	void set_water_weather_tint(const Color &p_tint);
 	void set_water_weather_rain(real_t p_intensity);
 };

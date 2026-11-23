@@ -49,7 +49,9 @@ render_mode disable_fog;
 #endif
 
 uniform vec4 sky_top : source_color = vec4(0.26, 0.52, 0.85, 1.0);
+uniform vec4 sky_lower : source_color = vec4(0.44, 0.63, 0.86, 1.0);
 uniform vec4 sky_horizon : source_color = vec4(0.60, 0.74, 0.87, 1.0);
+uniform float layered_atmosphere = 0.0;
 uniform vec4 sun_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
 uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_disc_direction = vec3(0.0, 1.0, 0.0);
@@ -57,6 +59,7 @@ uniform float sun_energy = 1.0;
 uniform vec4 sun_disc_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
 uniform vec4 sun_glare_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float sun_disc_visibility = 1.0;
+uniform float sun_disc_radius = 0.00469;
 uniform float sun_glare_strength = 0.0;
 uniform bool use_celestial_timing = false;
 uniform vec4 moon_color : source_color = vec4(0.87, 0.90, 1.0, 1.0);
@@ -183,7 +186,23 @@ vec4 render_clouds(vec3 ray) {
 	return clouds;
 }
 
+vec3 render_layered_atmosphere(float height) {
+	float elevation = max(height, 0.0);
+	// The lower color is strongest around 19 degrees. The horizon and upper
+	// colors overlap it on either side, with a mild increase in total radiance.
+	float lower = smoothstep(0.036, 0.315, elevation);
+	lower += 0.32 * lower * (1.0 - lower);
+	float upper = clamp(1.031 * (1.0 - exp(-pow(max(elevation - 0.31, 0.0) / 0.29, 1.45))), 0.0, 1.0);
+	float overlap = 1.0 + 0.32 * (lower * (1.0 - lower) * (1.0 - upper) + upper * (1.0 - upper));
+	vec3 color = mix(sky_to_linear(sky_horizon.rgb), sky_to_linear(sky_lower.rgb), lower);
+	color = mix(color, sky_to_linear(sky_top.rgb), upper) * overlap;
+	return color * mix(1.0, 0.39, smoothstep(0.0, 0.88, -height));
+}
+
 vec3 render_atmosphere(vec3 ray) {
+	if (layered_atmosphere >= 1.0) {
+		return sky_from_linear(render_layered_atmosphere(ray.y));
+	}
 	float elevation = max(ray.y, 0.0);
 	float horizon_haze = exp(-elevation * 3.7);
 	vec3 atmosphere = mix(sky_top.rgb, sky_horizon.rgb, horizon_haze);
@@ -195,6 +214,9 @@ vec3 render_atmosphere(vec3 ray) {
 		pow(mu, 48.0) * daylight * 0.12);
 	if (ray.y < 0.0) {
 		atmosphere *= mix(1.0, 0.39, smoothstep(0.0, 0.88, -ray.y));
+	}
+	if (layered_atmosphere > 0.0) {
+		return sky_from_linear(mix(sky_to_linear(atmosphere), render_layered_atmosphere(ray.y), layered_atmosphere));
 	}
 	return atmosphere;
 }
@@ -228,9 +250,29 @@ vec3 render_stars(vec3 ray) {
 
 vec3 draw_sun(vec3 atmosphere, vec3 ray) {
 	float angle_cosine = dot(ray, sun_disc_direction);
+	if (use_celestial_timing) {
+		if (sun_disc_visibility <= 0.0 || angle_cosine <= 0.0) {
+			return atmosphere;
+		}
+		// Tangent-plane coordinates scale with the solar distance. Glare is an
+		// independently tinted lens profile, with wider horizontal coverage.
+		vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), sun_disc_direction));
+		vec3 up = cross(sun_disc_direction, right);
+		vec2 offset = vec2(dot(ray, right), dot(ray, up)) / (angle_cosine * tan(sun_disc_radius));
+		float radius = length(offset);
+		float edge = max(fwidth(radius) * 0.5, 0.001);
+		float core = 1.0 - smoothstep(1.0 - edge, 1.0 + edge, radius);
+		float halo_radius = radius / 2.5;
+		float surround = exp2(-halo_radius * halo_radius) * (1.0 - smoothstep(1.5, 6.9, radius));
+		float body = (0.35 * core + 0.65 * surround) * 1.65 * sun_disc_visibility;
+		vec2 glare_offset = offset / vec2(10.81, 5.728);
+		float glare = exp2(-dot(glare_offset, glare_offset)) * sun_glare_strength;
+		return sky_from_linear(sky_to_linear(atmosphere) + sky_to_linear(sun_disc_color.rgb) * body +
+				sky_to_linear(sun_glare_color.rgb) * glare);
+	}
 	float edge = max(fwidth(angle_cosine) * 0.50, 0.0000010);
 	float disk = smoothstep(0.999989 - edge, 0.999989 + edge, angle_cosine);
-	float strength = use_celestial_timing ? 5.8 : 2.1 + min(sun_energy, 4.0) * 3.5;
+	float strength = 2.1 + min(sun_energy, 4.0) * 3.5;
 	float halo = pow(max(angle_cosine, 0.0), 128.0);
 	return atmosphere + sun_disc_color.rgb * (disk * strength * sun_disc_visibility) +
 			sun_glare_color.rgb * (halo * sun_glare_strength);
@@ -400,7 +442,9 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 		}
 	};
 	set_uniform(SNAME("sky_top"), p_state.sky_top);
+	set_uniform(SNAME("sky_lower"), p_state.sky_lower);
 	set_uniform(SNAME("sky_horizon"), p_state.sky_horizon);
+	set_uniform(SNAME("layered_atmosphere"), p_state.layered_atmosphere);
 	set_uniform(SNAME("sun_color"), p_state.sun_color);
 	set_uniform(SNAME("sun_direction"), p_state.sun_direction.normalized());
 	set_uniform(SNAME("sun_disc_direction"), p_state.sun_disc_direction.normalized());
@@ -408,6 +452,7 @@ void update_crimson_sky_material(const Ref<ShaderMaterial> &p_material, const Cr
 	set_uniform(SNAME("sun_disc_color"), p_state.sun_disc_color);
 	set_uniform(SNAME("sun_glare_color"), p_state.sun_glare_color);
 	set_uniform(SNAME("sun_disc_visibility"), CLAMP(p_state.sun_disc_visibility, 0.0f, 1.0f));
+	set_uniform(SNAME("sun_disc_radius"), p_state.sun_disc_radius);
 	set_uniform(SNAME("sun_glare_strength"), CLAMP(p_state.sun_glare_strength, 0.0f, 1.0f));
 	set_uniform(SNAME("use_celestial_timing"), p_state.use_celestial_timing);
 	set_uniform(SNAME("moon_color"), p_state.moon_color);

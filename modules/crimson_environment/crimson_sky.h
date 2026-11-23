@@ -56,6 +56,7 @@ struct CrimsonSkyState {
 	};
 
 	Color sky_top = Color(0.26f, 0.52f, 0.85f);
+	Color sky_lower = Color(0.44f, 0.63f, 0.86f);
 	Color sky_horizon = Color(0.60f, 0.74f, 0.87f);
 	Color sun_color = Color(1.0f, 0.95f, 0.86f);
 	Color sun_disc_color = Color(1.0f, 0.95f, 0.86f);
@@ -69,7 +70,9 @@ struct CrimsonSkyState {
 	Vector3 second_moon_direction = Vector3(0.0f, -1.0f, 0.0f);
 	float sun_energy = 1.0f;
 	float sun_disc_visibility = 1.0f;
+	float sun_disc_radius = 0.00469f;
 	float sun_glare_strength = 0.0f;
+	float layered_atmosphere = 0.0f;
 	bool use_celestial_timing = false;
 	float moon_phase = 0.5f;
 	float second_moon_phase = 0.5f;

@@ -71,6 +71,7 @@ class EnvironmentController : public Node {
 	Color water_tint = Color(1, 1, 1);
 	Color water_sky_top;
 	Color water_sky_horizon;
+	Color water_sky_lower;
 	real_t water_rain = 0.0;
 	Vector2 cloud_offsets[CrimsonSkyState::MAX_CLOUD_LAYERS];
 	CrimsonCloudTextures cloud_textures;

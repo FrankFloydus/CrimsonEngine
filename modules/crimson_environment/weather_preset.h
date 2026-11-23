@@ -106,6 +106,7 @@ class WeatherPreset : public Resource {
 	GDCLASS(WeatherPreset, Resource);
 
 	Ref<Gradient> sky_top;
+	Ref<Gradient> sky_lower;
 	Ref<Gradient> sky_horizon;
 	Ref<Gradient> sun_color;
 	Ref<Gradient> sun_disc_color;
@@ -153,6 +154,7 @@ public:
 	struct Sample {
 		Color sky_top = Color(0.26, 0.52, 0.85);
 		Color sky_horizon = Color(0.60, 0.74, 0.87);
+		Color sky_lower = sky_top.lerp(sky_horizon, 0.52f);
 		Color sun_color = Color(1.0, 0.95, 0.86);
 		Color sun_disc_color = sun_color;
 		Color sun_glare_color = Color(0.0, 0.0, 0.0);
@@ -175,6 +177,8 @@ public:
 
 	void set_sky_top(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_sky_top() const { return sky_top; }
+	void set_sky_lower(const Ref<Gradient> &p_track);
+	Ref<Gradient> get_sky_lower() const { return sky_lower; }
 	void set_sky_horizon(const Ref<Gradient> &p_track);
 	Ref<Gradient> get_sky_horizon() const { return sky_horizon; }
 	void set_sun_color(const Ref<Gradient> &p_track);
