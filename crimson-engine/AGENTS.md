@@ -29,6 +29,8 @@ The [project instructions](../AGENTS.md) apply here. This directory contains the
 
 ## Build and verify
 
+Build from this directory. Build revision metadata follows the Git root one level up in the monorepo and also supports older engine-only checkouts.
+
 Use Python with SCons 4.11.1, an MSVC 14.5 Windows x64 toolchain and Windows SDK 10.0.26100.0 to reproduce the verified Windows editor build. Confirm the Python environment with `python -m SCons --version`. For D3D12, [`platform/windows/detect.py`](platform/windows/detect.py) checks the required Mesa/NIR library dependency. [`misc/scripts/install_d3d12_sdk_windows.py`](misc/scripts/install_d3d12_sdk_windows.py) provisions the Windows D3D12 build dependencies when needed. The Agility SDK path is an optional build setting. The Microsoft-signed Agility runtime pair `D3D12Core.dll` and `d3d12SDKLayers.dll` beside the installed engine matches the verified candidate's `bin/` copies. These runtime DLLs and the Mesa/NIR link library serve different build and runtime roles. The verified build uses `accesskit=no`.
 
 From `crimson-engine/` in PowerShell:

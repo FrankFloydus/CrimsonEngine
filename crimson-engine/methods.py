@@ -169,13 +169,17 @@ def get_git_info():
 
     # Parse Git hash if we're in a Git repo.
     git_hash = ""
-    git_folder = ".git"
+    git_marker = base_folder / ".git"
+    if not git_marker.exists():
+        # In the Crimson monorepo, the engine source is one level below Git.
+        git_marker = base_folder.parent / ".git"
+    git_folder = git_marker
 
-    if os.path.isfile(".git"):
-        with open(".git", "r", encoding="utf-8") as file:
+    if git_marker.is_file():
+        with git_marker.open("r", encoding="utf-8") as file:
             module_folder = file.readline().strip()
         if module_folder.startswith("gitdir: "):
-            git_folder = module_folder[8:]
+            git_folder = git_marker.parent / module_folder[8:]
 
     if os.path.isfile(os.path.join(git_folder, "HEAD")):
         with open(os.path.join(git_folder, "HEAD"), "r", encoding="utf8") as file:
@@ -183,9 +187,8 @@ def get_git_info():
         if head.startswith("ref: "):
             ref = head[5:]
             # If this directory is a Git worktree instead of a root clone.
-            parts = git_folder.split("/")
-            if len(parts) > 2 and parts[-2] == "worktrees":
-                git_folder = "/".join(parts[0:-2])
+            if git_folder.parent.name == "worktrees":
+                git_folder = git_folder.parent.parent
             head = os.path.join(git_folder, ref)
             packedrefs = os.path.join(git_folder, "packed-refs")
             if os.path.isfile(head):
@@ -206,7 +209,7 @@ def get_git_info():
 
     # Get the UNIX timestamp of the build commit.
     git_timestamp = 0
-    if os.path.exists(".git"):
+    if git_marker.exists():
         try:
             git_timestamp = subprocess.check_output(
                 ["git", "log", "-1", "--pretty=format:%ct", "--no-show-signature", git_hash], encoding="utf-8"
