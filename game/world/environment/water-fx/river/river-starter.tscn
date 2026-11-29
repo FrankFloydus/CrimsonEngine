@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="CrimsonWaterProfile" path="res://world/environment/inland_river_water.tres" id="1_water"]
+[ext_resource type="Texture2D" path="res://world/materials/cascade_flow_fields.png" id="2_foam"]
+
+[node name="River" type="CrimsonRiver"]
+points = PackedVector3Array(0, 0, -12, 0, 0, -2, 0, 0, 6, 2, 0, 16)
+widths = PackedFloat32Array(3, 4, 4.5, 5)
+flow_speed = 1.45
+water_profile = ExtResource("1_water")
+cascade_foam_texture = ExtResource("2_foam")
+
+[node name="RockContactEffects" type="Node3D" parent="."]

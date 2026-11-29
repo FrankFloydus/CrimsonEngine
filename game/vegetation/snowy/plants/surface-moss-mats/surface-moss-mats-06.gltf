@@ -1,0 +1,430 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Surface Moss Mats 320580273 Snowy",
+      "extras": {
+        "preset": "surface-moss-mats",
+        "seed": 320580273,
+        "height": 0.11,
+        "spread": 1,
+        "density": 0.8,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.011200000000000002,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.0168
+        },
+        "family": "groundcover",
+        "windScale": 0.04,
+        "index": 1451,
+        "label": "Surface Moss Mats",
+        "variantLabel": "",
+        "ordinal": 6,
+        "typeFolder": "surface-moss-mats",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/surface-moss-mats/surface-moss-mats-06.gltf",
+        "binRelativePath": "snowy/plants/surface-moss-mats/surface-moss-mats-06.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Petals and accents",
+      "extras": {
+        "role": "accents"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 15192,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 15192,
+      "byteLength": 15192,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 30384,
+      "byteLength": 10128,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 40512,
+      "byteLength": 20256,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 60768,
+      "byteLength": 14040,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 74808,
+      "byteLength": 90288,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 165096,
+      "byteLength": 90288,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 255384,
+      "byteLength": 60192,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 315576,
+      "byteLength": 120384,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 435960,
+      "byteLength": 49248,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 485208,
+      "uri": "surface-moss-mats-06.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 1266,
+      "max": [
+        0.8521531820297241,
+        0.08959569036960602,
+        0.8938309550285339
+      ],
+      "min": [
+        -1.2498379945755005,
+        0,
+        -0.7075068354606628
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 1266,
+      "max": [
+        0.7254288792610168,
+        0.9999995827674866,
+        0.8244420886039734
+      ],
+      "min": [
+        -0.678752601146698,
+        0.551773726940155,
+        -0.7219335436820984
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 1266,
+      "max": [
+        0.9800000190734863,
+        0.9773705005645752
+      ],
+      "min": [
+        0.019999999552965164,
+        0.02262949012219906
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 1266,
+      "max": [
+        0.9999998211860657,
+        0.5961517691612244,
+        0.588824987411499,
+        -1
+      ],
+      "min": [
+        0.6684941649436951,
+        -0.7212246656417847,
+        -0.4904080033302307,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 7020,
+      "max": [
+        1265
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 7524,
+      "max": [
+        0.7697216868400574,
+        0.10999999940395355,
+        0.8566567301750183
+      ],
+      "min": [
+        -1.1473599672317505,
+        0.010269365273416042,
+        -0.6395180225372314
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 7524,
+      "max": [
+        0.9588754177093506,
+        0.9998852014541626,
+        0.9601843357086182
+      ],
+      "min": [
+        -0.9563825130462646,
+        0.25318023562431335,
+        -0.9537604451179504
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 7524,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 7524,
+      "max": [
+        0.9999909996986389,
+        0.2830168604850769,
+        0.9999818801879883,
+        1
+      ],
+      "min": [
+        -0.999947726726532,
+        -0.3378832936286926,
+        -0.9999940395355225,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 24624,
+      "max": [
+        7523
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Petals and accents"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Foliage normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Petals and accents color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Petals and accents normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/4f20c6eb98507fb7dd08273444eaa4e3d0eba16d38c1cb9ea709a9f14252fc86.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/e02648dbc5a522ee3734a8ff2b75f0b904477253647dc2ca8643999d1649f089.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/c40ddc5c21de035b6a8d5c0d548485d3d9bff2f387dcd21946ca734bfd947b09.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/be7f36ae0fa1ab238202653399c78f5ef5ed78ab145c029f0935331d5bb354f3.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://y0jvwrthe47f" path="res://forest_leaves_03_diff_1k.jpg" id="2_diffuse"]
+
+[resource]
+resource_name = "Forest Leaf Litter"
+albedo_texture = ExtResource("2_diffuse")
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+specular_enabled = false
+metadata/crimson_terrain_normal_from_diffuse = true

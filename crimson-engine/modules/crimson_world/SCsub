@@ -1,0 +1,25 @@
+#!/usr/bin/env python
+from misc.utility.scons_hints import *
+
+Import("env")
+Import("env_modules")
+
+import crimson_world_builders
+
+env.CommandNoCache(
+    "#modules/crimson_world/crimson_ground_albedo.gen.h",
+    ["#modules/crimson_world/assets/ground_albedo.png", "#modules/crimson_world/crimson_world_builders.py"],
+    env.Run(crimson_world_builders.make_ground_texture),
+)
+
+env.RD_GLSL("crimson_water_ssr.glsl")
+
+env_crimson = env_modules.Clone()
+if env.editor_build:
+    kissfft_dir = "#thirdparty/kissfft/"
+    env_crimson.Prepend(CPPPATH=[kissfft_dir])
+    env_kissfft = env_crimson.Clone()
+    env_kissfft.disable_warnings()
+    env_kissfft.add_source_files(env.modules_sources, [kissfft_dir + "kiss_fft.c", kissfft_dir + "tools/kiss_fftnd.c"])
+
+env_crimson.add_source_files(env.modules_sources, "*.cpp")

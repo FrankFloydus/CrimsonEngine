@@ -1,0 +1,251 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Agave 1500848855 Snowy",
+      "extras": {
+        "preset": "agave",
+        "seed": 1500848855,
+        "height": 0.72,
+        "spread": 1,
+        "density": 0.77,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "dryland",
+        "windScale": 1,
+        "index": 439,
+        "label": "Agave",
+        "variantLabel": "",
+        "ordinal": 10,
+        "typeFolder": "agave",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/agave/agave-10.gltf",
+        "binRelativePath": "snowy/plants/agave/agave-10.bin",
+        "category": "plants"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 11520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 11520,
+      "byteLength": 11520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 23040,
+      "byteLength": 7680,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 30720,
+      "byteLength": 15360,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 46080,
+      "byteLength": 6912,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 52992,
+      "uri": "agave-10.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 960,
+      "max": [
+        1.0253520011901855,
+        0.7200000286102295,
+        0.7765312790870667
+      ],
+      "min": [
+        -0.8808154463768005,
+        0,
+        -0.9851714372634888
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 960,
+      "max": [
+        0.9925572276115417,
+        0.9990095496177673,
+        0.9916324615478516
+      ],
+      "min": [
+        -0.9987648725509644,
+        -0.9995163083076477,
+        -0.9658675193786621
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 960,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 960,
+      "max": [
+        0.9986488223075867,
+        0.5424026250839233,
+        0.9999880194664001,
+        1
+      ],
+      "min": [
+        -0.9975510239601135,
+        -0.5231630802154541,
+        -0.9996809959411621,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 3456,
+      "max": [
+        959
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Foliage normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/d4fed695d7df6b755340011a6a0b546ed4f6c1d4b6b088147ad2107d5e1c4418.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/61ab66a1583135151ded24eefcd37f083fb50766c3f945e5c11c3573dbc9cc48.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

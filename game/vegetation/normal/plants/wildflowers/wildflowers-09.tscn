@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://vegetation/_shared/FloraWind.gd" id="1"]
+[ext_resource type="PackedScene" path="res://vegetation/normal/plants/wildflowers/wildflowers-09.gltf" id="2"]
+
+[node name="Wildflowers09" type="Node3D"]
+script = ExtResource("1")
+plant_height = 0.6200
+wind_strength = 0.2800
+wind_gusts = 0.3800
+wind_direction = 58.0000
+wind_speed = 1.0000
+wind_flutter = 0.4200
+
+[node name="Plant" parent="." instance=ExtResource("2")]

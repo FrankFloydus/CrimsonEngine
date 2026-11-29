@@ -1,0 +1,22 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/exterior_climate.gd" id="1_climate"]
+
+[resource]
+resource_name = "Soul Cairn Climate"
+script = ExtResource("1_climate")
+sunrise = Vector2(5.5, 10)
+sunset = Vector2(16, 20.5)
+color_extension = 0.5
+sun_alpha_transition = 0.5
+volatility = 0
+sun_disc_enabled = false
+sun_glare_enabled = false
+moon_visibility = Vector2(0, 0)
+moon_phase_days = 3.0
+use_streaming_landmarks = false
+fallback_region = ""
+fallback_record_choices = Array[Vector2i]([Vector2i(33559559, 99), Vector2i(33637713, 1)])
+metadata/source_record = "dawnguard.esm:001409"
+metadata/source_sun_disc = "absent"
+metadata/source_sun_glare = "absent"

@@ -1,0 +1,608 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Broad-Canopy Fungal Grove 3580061894",
+      "extras": {
+        "preset": "giant-solstheim-fungal-tree",
+        "seed": 3580061894,
+        "height": 8.4,
+        "spread": 1,
+        "density": 0.66,
+        "variant": "",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.019600000000000003,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.029400000000000003
+        },
+        "family": "fungi",
+        "windScale": 0.07,
+        "index": 1268,
+        "label": "Broad-Canopy Fungal Grove",
+        "variantLabel": "",
+        "ordinal": 5,
+        "typeFolder": "broad-canopy-fungal-grove",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/broad-canopy-fungal-grove/broad-canopy-fungal-grove-05.gltf",
+        "binRelativePath": "normal/plants/broad-canopy-fungal-grove/broad-canopy-fungal-grove-05.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    },
+    {
+      "name": "Seed heads",
+      "extras": {
+        "role": "seeds"
+      },
+      "mesh": 2
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 5988,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 5988,
+      "byteLength": 5988,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 11976,
+      "byteLength": 3992,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 15968,
+      "byteLength": 7984,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 23952,
+      "byteLength": 4920,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 28872,
+      "byteLength": 12180,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 41052,
+      "byteLength": 12180,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 53232,
+      "byteLength": 8120,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 61352,
+      "byteLength": 16240,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 77592,
+      "byteLength": 11088,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 88680,
+      "byteLength": 10164,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 98844,
+      "byteLength": 10164,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 109008,
+      "byteLength": 6776,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 115784,
+      "byteLength": 13552,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 129336,
+      "byteLength": 9072,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 138408,
+      "uri": "broad-canopy-fungal-grove-05.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 499,
+      "max": [
+        1.936740756034851,
+        7.271928310394287,
+        4.740653038024902
+      ],
+      "min": [
+        -5.561767101287842,
+        0,
+        -5.152037620544434
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 499,
+      "max": [
+        0.9999473690986633,
+        0.9542527794837952,
+        0.9999675154685974
+      ],
+      "min": [
+        -0.9999473690986633,
+        -0.9183418154716492,
+        -0.9999675154685974
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 499,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 499,
+      "max": [
+        0.9998834133148193,
+        0.8044544458389282,
+        1,
+        1
+      ],
+      "min": [
+        -0.9998581409454346,
+        -0.8044546842575073,
+        -0.9999828934669495,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 2460,
+      "max": [
+        498
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1015,
+      "max": [
+        5.084208965301514,
+        8.399999618530273,
+        6.394537448883057
+      ],
+      "min": [
+        -6.395909309387207,
+        2.3178389072418213,
+        -6.692531585693359
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1015,
+      "max": [
+        0.8160905241966248,
+        0.9992377758026123,
+        0.8309157490730286
+      ],
+      "min": [
+        -0.8037968873977661,
+        0.5368667840957642,
+        -0.8058465123176575
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1015,
+      "max": [
+        0.9750000238418579,
+        0.9750000238418579
+      ],
+      "min": [
+        0.02500000037252903,
+        0.02500000037252903
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1015,
+      "max": [
+        0.9999921321868896,
+        0.8036020994186401,
+        0.3906556963920593,
+        -1
+      ],
+      "min": [
+        0.5738328099250793,
+        -0.8189679384231567,
+        -0.38948193192481995,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 5544,
+      "max": [
+        1014
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 847,
+      "max": [
+        5.084208965301514,
+        7.174048900604248,
+        6.394537448883057
+      ],
+      "min": [
+        -6.395909309387207,
+        2.3178389072418213,
+        -6.692531585693359
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 847,
+      "max": [
+        0.36168596148490906,
+        -0.8987244963645935,
+        0.35441023111343384
+      ],
+      "min": [
+        -0.3487585186958313,
+        -0.9999265074729919,
+        -0.39698755741119385
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 847,
+      "max": [
+        0.9750000238418579,
+        0.9750000238418579
+      ],
+      "min": [
+        0.02500000037252903,
+        0.02500000037252903
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 847,
+      "max": [
+        0.9999931454658508,
+        0.3667099177837372,
+        0.41084539890289307,
+        1
+      ],
+      "min": [
+        0.9111663103103638,
+        -0.3536369204521179,
+        -0.382662832736969,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 4536,
+      "max": [
+        846
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 4,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 5,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Seed heads"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Foliage normal"
+    },
+    {
+      "sampler": 4,
+      "source": 4,
+      "name": "Seed heads color"
+    },
+    {
+      "sampler": 5,
+      "source": 5,
+      "name": "Seed heads normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/29a4acafbcb050405fc438c36eb378f4dead1fe4b765aa8a9aa413da0ad77e0a.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/fe9e8ca0b93e19fa39bf777f069123d39c08c319842a1c05d16d134c028438b7.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/37dfbdad8aeb6379df12613d6c11d865be4d4d766854db3e983000f053456512.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/d34394980b6f8bb74d4e6befa1f6053c2a2d9136bdcffa754da90f5d8ea57799.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/218eb03a8b8e7b29b374a141e193885af847a90b31193855f1e3dc1a905ab5bf.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/8946a6f45026dec328d3b1bfa21c0ad4125e5e18d2d17961eedaf34c24f1d23e.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "TANGENT": 13
+          },
+          "indices": 14,
+          "material": 2
+        }
+      ]
+    }
+  ]
+}

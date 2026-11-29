@@ -1,0 +1,430 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Lichen 543447287 Snowy",
+      "extras": {
+        "preset": "lichen",
+        "seed": 543447287,
+        "height": 0.12,
+        "spread": 1,
+        "density": 0.75,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "fungi",
+        "windScale": 1,
+        "index": 503,
+        "label": "Lichen",
+        "variantLabel": "",
+        "ordinal": 2,
+        "typeFolder": "lichen",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/lichen/lichen-02.gltf",
+        "binRelativePath": "snowy/plants/lichen/lichen-02.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Petals and accents",
+      "extras": {
+        "role": "accents"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 51072,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 51072,
+      "byteLength": 51072,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 102144,
+      "byteLength": 34048,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 136192,
+      "byteLength": 68096,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 204288,
+      "byteLength": 36480,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 240768,
+      "byteLength": 6804,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 247572,
+      "byteLength": 6804,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 254376,
+      "byteLength": 4536,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 258912,
+      "byteLength": 9072,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 267984,
+      "byteLength": 3888,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 271872,
+      "uri": "lichen-02.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4256,
+      "max": [
+        1.2193622589111328,
+        0.11999999731779099,
+        1.158692479133606
+      ],
+      "min": [
+        -1.135208010673523,
+        0,
+        -1.4878687858581543
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4256,
+      "max": [
+        0.9036176204681396,
+        0.9999319314956665,
+        0.9032042622566223
+      ],
+      "min": [
+        -0.9438477158546448,
+        0.29070693254470825,
+        -0.9128076434135437
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4256,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 4256,
+      "max": [
+        0.9998098611831665,
+        0.8299486637115479,
+        0.9999722838401794,
+        1
+      ],
+      "min": [
+        -0.9999638199806213,
+        -0.9526591300964355,
+        -0.999970555305481,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 18240,
+      "max": [
+        4255
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 567,
+      "max": [
+        1.0453015565872192,
+        0.08546961843967438,
+        0.9595285058021545
+      ],
+      "min": [
+        -1.0384811162948608,
+        0.007161806803196669,
+        -1.4217861890792847
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 567,
+      "max": [
+        1,
+        1,
+        1
+      ],
+      "min": [
+        -1,
+        -1,
+        -1
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 567,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 567,
+      "max": [
+        1,
+        0,
+        1,
+        1
+      ],
+      "min": [
+        -1,
+        0,
+        -1,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 1944,
+      "max": [
+        566
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Petals and accents"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Foliage normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Petals and accents color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Petals and accents normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/c7e24949a4c1fa8b126396a921c1bea24d35130b30e13322de03aa2d9ef51b22.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/4664b9f5f159210b91b1c4b83ee2ba3fd5fc705de03f71afc7542b52f4a6fe0a.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/ba7fdbdb2fd1d76e5e5475e2ad94ccff00b8811e5cf233e5b257d8c87ff8e1a0.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/d3e3e66c88afabcb4019406fc9c1db852e35670f4f6cca7c9fbc76766a53ae3c.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

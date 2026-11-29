@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Surface Root Mats Ceiling 102811330",
+      "extras": {
+        "preset": "wall-floor-and-ceiling-root-mats",
+        "seed": 102811330,
+        "height": 0.34,
+        "spread": 1,
+        "density": 0.77,
+        "variant": "ceiling",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.028000000000000004,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.042
+        },
+        "family": "vines",
+        "windScale": 0.1,
+        "index": 1644,
+        "label": "Surface Root Mats",
+        "variantLabel": "Ceiling",
+        "ordinal": 3,
+        "typeFolder": "surface-root-mats",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/surface-root-mats/surface-root-mats-ceiling-03.gltf",
+        "binRelativePath": "normal/plants/surface-root-mats/surface-root-mats-ceiling-03.bin",
+        "category": "plants"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 81312,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 81312,
+      "byteLength": 81312,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 162624,
+      "byteLength": 54208,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 216832,
+      "byteLength": 108416,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 325248,
+      "byteLength": 61644,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 386892,
+      "uri": "surface-root-mats-ceiling-03.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 6776,
+      "max": [
+        0.3960086405277252,
+        0.3400000035762787,
+        0.3045731484889984
+      ],
+      "min": [
+        -0.36327314376831055,
+        0,
+        -0.38181784749031067
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 6776,
+      "max": [
+        0.9999975562095642,
+        1,
+        0.9509396553039551
+      ],
+      "min": [
+        -0.9999975562095642,
+        -1,
+        -0.9552625417709351
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 6776,
+      "max": [
+        1,
+        4.259462356567383
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 6776,
+      "max": [
+        0.9999338388442993,
+        0.9646188616752625,
+        1,
+        1
+      ],
+      "min": [
+        -0.998886227607727,
+        -0.9646785855293274,
+        -1,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 30822,
+      "max": [
+        6775
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/46259318d5be77f5418ddbd17cf3c6b1d3b19af723c9d7d939bc1fa5f0a03b20.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5ad092df7b1865a711a9fbf1bce794e3d0a62b6f79928fce1ba5d7b863e17919.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

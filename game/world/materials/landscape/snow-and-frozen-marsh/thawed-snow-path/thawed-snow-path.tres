@@ -1,0 +1,41 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/thawed-snow-path/albedo.png" id="1_jl4jt"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/thawed-snow-path/specular.png" id="2_0nq52"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/thawed-snow-path/normal.png" id="3_qesgo"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/thawed-snow-path/shininess.png" id="4_47sb5"]
+
+[resource]
+resource_name = "Thawed Snow Path"
+snow_surface = true
+snow_mask_from_albedo_alpha = true
+albedo_texture = ExtResource("1_jl4jt")
+normal_enabled = true
+normal_texture = ExtResource("3_qesgo")
+uv1_scale = Vector3(0.18518518, 0.18518518, 0.18518518)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.33
+specular_exponent = 55.0
+gloss_texture = ExtResource("2_0nq52")
+shininess_texture = ExtResource("4_47sb5")
+shininess_texture_min = 30.25
+shininess_texture_max = 85.25
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 0.72,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.44,
+&"wrap": true
+},
+"source_override": ""
+}

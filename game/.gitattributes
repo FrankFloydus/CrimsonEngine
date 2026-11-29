@@ -1,0 +1,8 @@
+# Normalize EOL for all files that Git considers text files.
+* text=auto eol=lf
+
+# Binary terrain backing files required by the authored scenes.
+world/landscape/*.res filter=lfs diff=lfs merge=lfs -text
+world/landscape/*.scn filter=lfs diff=lfs merge=lfs -text
+world/terrain/*.res filter=lfs diff=lfs merge=lfs -text
+world/terrain/*.scn filter=lfs diff=lfs merge=lfs -text

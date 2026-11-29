@@ -1,0 +1,39 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/weathered-bone-debris/albedo.png" id="1_bhulu"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/weathered-bone-debris/specular.png" id="2_jb0pl"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/weathered-bone-debris/normal.png" id="3_vlyqc"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/weathered-bone-debris/shininess.png" id="4_tigb7"]
+
+[resource]
+resource_name = "Weathered Bone Debris"
+albedo_texture = ExtResource("1_bhulu")
+normal_enabled = true
+normal_texture = ExtResource("3_vlyqc")
+uv1_scale = Vector3(0.21739131, 0.21739131, 0.21739131)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.25
+specular_exponent = 36.0
+gloss_texture = ExtResource("2_jb0pl")
+shininess_texture = ExtResource("4_tigb7")
+shininess_texture_min = 19.8
+shininess_texture_max = 55.8
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.12,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

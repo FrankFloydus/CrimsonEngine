@@ -1,0 +1,11 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/weather_region.gd" id="1_region"]
+
+[resource]
+resource_name = "Large Cascade Volcanic Tundra"
+script = ExtResource("1_region")
+region = "volcanic_tundra"
+priority = 53
+override_weather = true
+boundary = PackedVector2Array(1944, 3374, 2030, 3374, 2030, 3465, 1944, 3465)

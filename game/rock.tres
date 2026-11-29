@@ -1,0 +1,14 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3 uid="uid://bmmp2qajsikmr"]
+
+[ext_resource type="Texture2D" uid="uid://cb5krpdtvc618" path="res://rock_face_03_diff_1k.jpg" id="1_bkrg5"]
+[ext_resource type="Texture2D" uid="uid://clav8jtesmayf" path="res://rock_face_03_nor_gl_1k.png" id="2_1tfid"]
+
+[resource]
+resource_name = "Landscape Rock"
+albedo_texture = ExtResource("1_bkrg5")
+normal_enabled = true
+normal_texture = ExtResource("2_1tfid")
+normal_scale = 0.45
+uv1_scale = Vector3(0.085, 0.085, 0.085)
+uv1_offset = Vector3(0.045, 0, 0)
+specular_enabled = false

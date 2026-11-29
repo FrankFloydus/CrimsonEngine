@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://world/environment/water-fx/river/spline_river.gd" id="1_spline"]
+[ext_resource type="CrimsonWaterProfile" path="res://world/environment/inland_river_water.tres" id="2_water"]
+
+[sub_resource type="Curve3D" id="Curve3D_river"]
+resource_local_to_scene = true
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, -0.023, 3.1, 0, 0, 0, 0, 0.023, -3.1, 0, -0.023, 2.6, 0, -0.07, 9.3, -0.15, 0.021, -2.6, 0.21, -0.024, 3.3, 0.3, -0.134, 17.1, -0.57, 0.024, -3.3, 0, 0, 0, 2, -0.206, 27),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[node name="SplineRiver" type="Path3D"]
+curve = SubResource("Curve3D_river")
+script = ExtResource("1_spline")
+water_profile = ExtResource("2_water")

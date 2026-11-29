@@ -1,0 +1,360 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://world/environment/water-fx/waterfall/waterfall_starter.gd" id="controller"]
+[ext_resource type="Script" path="res://world/environment/water-fx/waterfall/assets/controllers/waterfall_anchor.gd" id="anchor"]
+[ext_resource type="Script" path="res://world/environment/water-fx/waterfall/assets/controllers/receiving_pool_effect.gd" id="pool_control"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-fall-sheet.res" id="fall"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-fall-backing.res" id="backing"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-crest-transition.res" id="crest_roll"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-approach.res" id="approach"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-receiving-pool.res" id="pool"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/starter-lower-water.res" id="lower_water"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/river-surface.gdshader" id="river-surface"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/water-sheet.gdshader" id="water-sheet"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/opaque-body.gdshader" id="opaque-body"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/immersed-tail.gdshader" id="immersed-tail"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/whitewater-foam.gdshader" id="whitewater-foam"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/crest-foam.gdshader" id="crest-foam"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/receiving-pool-foam.gdshader" id="receiving-pool-foam"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-rebound-droplets-process.gdshader" id="impact-rebound-droplets-process"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-rebound-droplets-draw-material.gdshader" id="impact-rebound-droplets-draw-material"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-vapor-fill.gdshader" id="impact-vapor-fill"]
+[ext_resource type="Texture2D" path="res://world/materials/cascade_flow_fields.png" id="detail"]
+[ext_resource type="Texture2D" path="res://world/materials/large-cascade-face-flow.png" id="face_flow"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/skirt-vapor-density.res" id="vapor_texture"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-swell-normals.res" id="swell"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-ripple-normals.res" id="ripple"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-crosswind-normals.res" id="crosswind"]
+
+[sub_resource type="ShaderMaterial" id="UpperWaterMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("river-surface")
+shader_parameter/swell_normals = ExtResource("swell")
+shader_parameter/crosswind_normals = ExtResource("crosswind")
+shader_parameter/ripple_normals = ExtResource("ripple")
+shader_parameter/water_flow_enabled = false
+shader_parameter/water_flow_speed = 1.0
+shader_parameter/terrain_extent = Vector2(1, 1)
+shader_parameter/water_surface_river = true
+shader_parameter/water_authored_origin = Vector2(0, 0)
+shader_parameter/water_river_flow_speed = 2.1
+shader_parameter/water_river_foam_mask_enabled = true
+shader_parameter/water_river_foam_mask = ExtResource("detail")
+shader_parameter/weather_water_tint = Vector4(1, 1, 1, 1)
+shader_parameter/water_profile_enabled = true
+shader_parameter/water_staged_ssr_enabled = false
+shader_parameter/water_ssr_eye = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_right = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_backward = Vector3(0, 0, 0)
+shader_parameter/water_ssr_projection_scale = Vector2(0, 0)
+shader_parameter/water_shallow_color = Vector3(0.055813115, 0.073238954, 0.035005096)
+shader_parameter/water_deep_color = Vector3(0.005315042, 0.0119870845, 0.00854038)
+shader_parameter/water_reflection_tint = Vector3(0.15487248, 0.20490175, 0.14362463)
+shader_parameter/water_optics_fog = Vector3(0.06, 2.65, 1.23)
+shader_parameter/water_optics_surface = Vector4(0.79, 0.075, 0.245, 0.57)
+shader_parameter/water_optics_depth = Vector4(0.24, 0.78, 0.18, 0.67)
+shader_parameter/water_optics_sun = Vector4(520, 1.3, 1850, 0.52)
+shader_parameter/water_solar_direction = Vector3(0, 0, 0)
+shader_parameter/water_solar_radiance = Vector3(0, 0, 0)
+shader_parameter/weather_rain_intensity = 0.0
+shader_parameter/rain_field_origin = Vector2(0, 0)
+shader_parameter/rain_field_span = 0.0
+shader_parameter/wading_wakes_enabled = false
+shader_parameter/wake_field_origin = Vector2(0, 0)
+shader_parameter/wake_field_span = 0.0
+shader_parameter/underwater_haze = Vector3(0.023, 0.078, 0.094)
+shader_parameter/underwater_surface_visible = false
+
+[sub_resource type="ShaderMaterial" id="LowerWaterMaterial"]
+resource_local_to_scene = true
+shader = ExtResource("river-surface")
+shader_parameter/swell_normals = ExtResource("swell")
+shader_parameter/crosswind_normals = ExtResource("crosswind")
+shader_parameter/ripple_normals = ExtResource("ripple")
+shader_parameter/water_flow_enabled = false
+shader_parameter/water_flow_speed = 1.0
+shader_parameter/terrain_extent = Vector2(1, 1)
+shader_parameter/water_surface_river = true
+shader_parameter/water_authored_origin = Vector2(0, 0)
+shader_parameter/water_river_flow_speed = 2.1
+shader_parameter/water_river_foam_mask_enabled = false
+shader_parameter/water_river_foam_mask = ExtResource("detail")
+shader_parameter/weather_water_tint = Vector4(1, 1, 1, 1)
+shader_parameter/water_profile_enabled = true
+shader_parameter/water_staged_ssr_enabled = false
+shader_parameter/water_ssr_eye = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_right = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_backward = Vector3(0, 0, 0)
+shader_parameter/water_ssr_projection_scale = Vector2(0, 0)
+shader_parameter/water_shallow_color = Vector3(0.055813115, 0.073238954, 0.035005096)
+shader_parameter/water_deep_color = Vector3(0.005315042, 0.0119870845, 0.00854038)
+shader_parameter/water_reflection_tint = Vector3(0.15487248, 0.20490175, 0.14362463)
+shader_parameter/water_optics_fog = Vector3(0.06, 2.65, 1.23)
+shader_parameter/water_optics_surface = Vector4(0.79, 0.075, 0.245, 0.57)
+shader_parameter/water_optics_depth = Vector4(0.24, 0.78, 0.18, 0.67)
+shader_parameter/water_optics_sun = Vector4(520, 1.3, 1850, 0.52)
+shader_parameter/water_solar_direction = Vector3(0, 0, 0)
+shader_parameter/water_solar_radiance = Vector3(0, 0, 0)
+shader_parameter/weather_rain_intensity = 0.0
+shader_parameter/rain_field_origin = Vector2(0, 0)
+shader_parameter/rain_field_span = 0.0
+shader_parameter/wading_wakes_enabled = false
+shader_parameter/wake_field_origin = Vector2(0, 0)
+shader_parameter/wake_field_span = 0.0
+shader_parameter/underwater_haze = Vector3(0.023, 0.078, 0.094)
+shader_parameter/underwater_surface_visible = false
+
+[sub_resource type="ShaderMaterial" id="FaceSurface"]
+resource_local_to_scene = true
+render_priority = 5
+shader = ExtResource("water-sheet")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 7.5
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 7.54
+shader_parameter/river_transition = Vector2(0.28, 0.95)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("face_flow")
+shader_parameter/cascade_detail_texture = ExtResource("detail")
+
+[sub_resource type="ShaderMaterial" id="FaceBody"]
+resource_local_to_scene = true
+shader = ExtResource("opaque-body")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 7.5
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 7.54
+shader_parameter/river_transition = Vector2(-1, -1)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("face_flow")
+shader_parameter/cascade_detail_texture = ExtResource("detail")
+
+[sub_resource type="ShaderMaterial" id="FaceTail"]
+resource_local_to_scene = true
+render_priority = 4
+shader = ExtResource("immersed-tail")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 7.5
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 7.54
+shader_parameter/river_transition = Vector2(-1, -1)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("face_flow")
+shader_parameter/cascade_detail_texture = ExtResource("detail")
+
+[sub_resource type="ShaderMaterial" id="FaceFoam"]
+resource_local_to_scene = true
+render_priority = 6
+shader = ExtResource("whitewater-foam")
+shader_parameter/foam_fields = ExtResource("detail")
+shader_parameter/flow_fields = ExtResource("face_flow")
+shader_parameter/fall_arc_length = 7.54
+shader_parameter/scroll_period = 3.2
+shader_parameter/tile_repeats = Vector2(7.0, 1.16)
+shader_parameter/foam_opacity = 0.82
+
+[sub_resource type="ShaderMaterial" id="CrestFilm"]
+resource_local_to_scene = true
+render_priority = 2
+shader = ExtResource("crest-foam")
+shader_parameter/foam_texture = ExtResource("detail")
+shader_parameter/compact_strip = false
+shader_parameter/scroll_period = 2.0
+shader_parameter/texture_repeats = Vector2(2.8, 1.7)
+shader_parameter/opacity = 0.69
+
+[sub_resource type="ShaderMaterial" id="BroadPoolFoam"]
+resource_local_to_scene = true
+render_priority = 1
+shader = ExtResource("receiving-pool-foam")
+shader_parameter/foam_fields = ExtResource("detail")
+shader_parameter/foam_tint = Color(0.87, 0.88, 0.83, 1)
+shader_parameter/footprint_meters = Vector2(6.66, 8.72)
+shader_parameter/tile_meters = Vector2(3, 1.92)
+shader_parameter/flow_center = Vector2(0, -0.65)
+shader_parameter/texture_offset = Vector2(0.17, 0.63)
+shader_parameter/inner_fade_meters = Vector2(0.63, 1.12)
+shader_parameter/radial_stretch = Vector4(-0.1316, -0.1057, 0.0843, 0.0608)
+shader_parameter/angular_shear = -0.3
+shader_parameter/phase_offset = 0.0
+shader_parameter/mid_footprint_opacity = 0.8
+shader_parameter/contact_band_influence = 0.0
+shader_parameter/lighting_influence = 0.58
+
+[sub_resource type="ShaderMaterial" id="CompactPoolFoam"]
+resource_local_to_scene = true
+render_priority = 2
+shader = ExtResource("receiving-pool-foam")
+shader_parameter/foam_fields = ExtResource("detail")
+shader_parameter/foam_tint = Color(0.92, 0.92, 0.87, 1)
+shader_parameter/footprint_meters = Vector2(3.94, 5.43)
+shader_parameter/tile_meters = Vector2(2.33, 4.14)
+shader_parameter/flow_center = Vector2(0.26, -0.17)
+shader_parameter/texture_offset = Vector2(0.64, 0.37)
+shader_parameter/inner_fade_meters = Vector2(0.63, 1.12)
+shader_parameter/radial_stretch = Vector4(0.0488, 0.0808, 0.0986, 0.0909)
+shader_parameter/angular_shear = -0.3
+shader_parameter/phase_offset = 0.36
+shader_parameter/mid_footprint_opacity = 0.624
+shader_parameter/contact_band_influence = 1.0
+shader_parameter/lighting_influence = 0.58
+
+[sub_resource type="ShaderMaterial" id="DropletPhysics"]
+resource_local_to_scene = true
+shader = ExtResource("impact-rebound-droplets-process")
+shader_parameter/strike_width = 6.0
+shader_parameter/drop_energy = 0.8
+shader_parameter/pool_grade = 0.0
+shader_parameter/authored = false
+
+[sub_resource type="ShaderMaterial" id="DropletShading"]
+resource_local_to_scene = true
+render_priority = 12
+shader = ExtResource("impact-rebound-droplets-draw-material")
+shader_parameter/authored = false
+
+[sub_resource type="ShaderMaterial" id="ToeMistMaterial"]
+resource_local_to_scene = true
+render_priority = 8
+shader = ExtResource("impact-vapor-fill")
+shader_parameter/vapor_field = ExtResource("vapor_texture")
+shader_parameter/half_size = Vector3(3.3, 1.1, 1.78)
+shader_parameter/extinction = 0.64
+shader_parameter/phase = 0.53
+shader_parameter/skirt_flow = Vector3(0.02, -0.41, 1.15)
+shader_parameter/fill_flow = Vector3(0.03, 0.18, 0.65)
+
+[sub_resource type="PlaneMesh" id="CrestFoamMesh"]
+size = Vector2(5.9, 3.1)
+
+[sub_resource type="QuadMesh" id="DropletQuad"]
+resource_local_to_scene = true
+material = SubResource("DropletShading")
+
+[sub_resource type="BoxMesh" id="ToeMistMesh"]
+size = Vector3(6.6, 2.2, 3.56)
+
+[node name="WaterfallStarter" type="Node3D"]
+script = ExtResource("controller")
+
+[node name="CrestPlacement" type="Node3D" parent="."]
+
+[node name="Crest" type="Marker3D" parent="CrestPlacement"]
+gizmo_extents = 0.72
+script = ExtResource("anchor")
+
+[node name="ToePlacement" type="Node3D" parent="."]
+position = Vector3(0, -5, 2.8)
+
+[node name="Toe" type="Marker3D" parent="ToePlacement"]
+gizmo_extents = 0.72
+script = ExtResource("anchor")
+
+[node name="Approach" type="Node3D" parent="."]
+
+[node name="UpperWater" type="MeshInstance3D" parent="Approach" groups=["crimson_river_surface"]]
+material_override = SubResource("UpperWaterMaterial")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("approach")
+
+[node name="CrestFoam" type="MeshInstance3D" parent="Approach"]
+material_override = SubResource("CrestFilm")
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("CrestFoamMesh")
+position = Vector3(0, 0.025, -2.11)
+
+[node name="Face" type="Node3D" parent="."]
+
+[node name="CrestRoll" type="MeshInstance3D" parent="Face" groups=["crimson_river_surface"]]
+material_override = SubResource("UpperWaterMaterial")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("crest_roll")
+
+[node name="WaterCore" type="MeshInstance3D" parent="Face"]
+material_override = SubResource("FaceBody")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("backing")
+
+[node name="WaterSheet" type="MeshInstance3D" parent="Face"]
+material_override = SubResource("FaceSurface")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("fall")
+
+[node name="ImmersedTail" type="MeshInstance3D" parent="Face"]
+material_override = SubResource("FaceTail")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("backing")
+
+[node name="FaceWhitewater" type="MeshInstance3D" parent="Face"]
+material_override = SubResource("FaceFoam")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("fall")
+
+[node name="Impact" type="Node3D" parent="."]
+position = Vector3(0, -5, 2.8)
+
+[node name="Pool" type="Node3D" parent="Impact"]
+
+[node name="LowerWater" type="MeshInstance3D" parent="Impact/Pool" groups=["crimson_river_surface"]]
+material_override = SubResource("LowerWaterMaterial")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("lower_water")
+
+[node name="BroadFoam" type="MeshInstance3D" parent="Impact/Pool"]
+material_override = SubResource("BroadPoolFoam")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("pool")
+position = Vector3(0, 0.012, 0)
+
+[node name="CompactFoam" type="MeshInstance3D" parent="Impact/Pool"]
+material_override = SubResource("CompactPoolFoam")
+cast_shadow = 0
+gi_mode = 0
+mesh = ExtResource("pool")
+position = Vector3(0, 0.017, 0)
+
+[node name="Mist" type="MeshInstance3D" parent="Impact/Pool"]
+material_override = SubResource("ToeMistMaterial")
+cast_shadow = 0
+gi_mode = 0
+mesh = SubResource("ToeMistMesh")
+position = Vector3(0, 0.98, 0.95)
+
+[node name="ReceivingPoolEffect" type="Marker3D" parent="Impact/Pool" node_paths=PackedStringArray("receiving_surface", "waterfall_transition")]
+gizmo_extents = 0.55
+script = ExtResource("pool_control")
+position = Vector3(0, 0.02, 1.75)
+footprint = Vector2(7.6, 8.4)
+strength = 0.68
+edge_softness = 0.72
+receiving_surface = NodePath("../BroadFoam")
+waterfall_transition = NodePath("../CompactFoam")
+
+[node name="ShortSplash" type="GPUParticles3D" parent="Impact"]
+cast_shadow = 0
+gi_mode = 0
+amount = 125
+lifetime = 1.18
+preprocess = 1.18
+fixed_fps = 60
+local_coords = true
+visibility_aabb = AABB(-6, -0.35, -0.65, 12, 3.2, 10)
+process_material = SubResource("DropletPhysics")
+draw_pass_1 = SubResource("DropletQuad")

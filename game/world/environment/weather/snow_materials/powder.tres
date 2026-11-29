@@ -1,0 +1,25 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://world/environment/weather/snow_surface.gdshader" id="1_snow"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_powder_albedo.png" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_powder_normal.png" id="3_normal"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_powder_specular.png" id="4_specular"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_windpack_albedo.png" id="5_packed_albedo"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_windpack_normal.png" id="6_packed_normal"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/snow_materials/snow_windpack_specular.png" id="7_packed_specular"]
+
+[resource]
+resource_name = "Weather Snow - Powder"
+render_priority = -20
+shader = ExtResource("1_snow")
+shader_parameter/snow_albedo = ExtResource("2_albedo")
+shader_parameter/snow_normal = ExtResource("3_normal")
+shader_parameter/specular_mask = ExtResource("4_specular")
+shader_parameter/repeats_per_metre = 0.5
+shader_parameter/normal_strength = 0.76
+shader_parameter/gloss_strength = 0.15
+shader_parameter/gloss_exponent = 22.0
+shader_parameter/use_exposed_windpack = true
+shader_parameter/packed_albedo = ExtResource("5_packed_albedo")
+shader_parameter/packed_normal = ExtResource("6_packed_normal")
+shader_parameter/packed_specular = ExtResource("7_packed_specular")

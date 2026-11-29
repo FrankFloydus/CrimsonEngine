@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://vegetation/crimson/models/coastal-grass-01.res" id="1_mesh"]
+[ext_resource type="ShaderMaterial" path="res://vegetation/crimson/materials/meadow_grass.tres" id="2_material"]
+
+[node name="CoastalMeadowGrass" type="Node3D"]
+
+[node name="Grass" type="MeshInstance3D" parent="."]
+material_override = ExtResource("2_material")
+mesh = ExtResource("1_mesh")

@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/normal/plants/moss-coated-rocks/moss-coated-rocks-04.gltf" id="1"]
+[ext_resource type="Material" path="res://world/materials/cascade_rock.tres" id="2"]
+[ext_resource type="Material" path="res://world/materials/cascade_rock_moss.tres" id="3"]
+
+[node name="CascadeRock" instance=ExtResource("1")]
+
+[node name="Wood and stems" parent="Moss-Coated Rocks 2827089509" index="0"]
+material_override = ExtResource("2")
+
+[node name="Foliage" parent="Moss-Coated Rocks 2827089509" index="1"]
+material_override = ExtResource("3")

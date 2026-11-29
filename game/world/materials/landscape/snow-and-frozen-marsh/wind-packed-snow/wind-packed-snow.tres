@@ -1,0 +1,41 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/wind-packed-snow/albedo.png" id="1_2tevy"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/wind-packed-snow/specular.png" id="2_f1um1"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/wind-packed-snow/normal.png" id="3_7g868"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/wind-packed-snow/shininess.png" id="4_o8app"]
+
+[resource]
+resource_name = "Wind Packed Snow"
+snow_surface = true
+albedo_color = Color(1.69, 1.61, 1.55, 1)
+albedo_texture = ExtResource("1_2tevy")
+normal_enabled = true
+normal_texture = ExtResource("3_7g868")
+uv1_scale = Vector3(0.42, 0.42, 0.42)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.18
+specular_exponent = 55.0
+gloss_texture = ExtResource("2_f1um1")
+shininess_texture = ExtResource("4_o8app")
+shininess_texture_min = 18.0
+shininess_texture_max = 54.0
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 0.72,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.44,
+&"wrap": true
+},
+"source_override": ""
+}

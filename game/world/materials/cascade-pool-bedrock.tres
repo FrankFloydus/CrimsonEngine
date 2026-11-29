@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bgnv4b4p8q2ep"]
+
+[ext_resource type="Shader" uid="uid://css016ndvwgnf" path="res://world/materials/cascade-pool-bedrock.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" uid="uid://cb5krpdtvc618" path="res://rock_face_03_diff_1k.jpg" id="2_rock"]
+[ext_resource type="Texture2D" uid="uid://clav8jtesmayf" path="res://rock_face_03_nor_gl_1k.png" id="3_rock_normal"]
+[ext_resource type="Texture2D" uid="uid://y0jvwrthe47f" path="res://forest_leaves_03_diff_1k.jpg" id="4_leaves"]
+[ext_resource type="Texture2D" uid="uid://draoi3locgd3m" path="res://mud_forest_diff_1k.jpg" id="5_soil"]
+
+[resource]
+resource_name = "Cascade Pool Bedrock"
+render_priority = 0
+shader = ExtResource("1_shader")
+shader_parameter/rock_albedo = ExtResource("2_rock")
+shader_parameter/rock_normal = ExtResource("3_rock_normal")
+shader_parameter/tile_metres = 4.9970002136075
+shader_parameter/normal_strength = 0.46400002204
+shader_parameter/moss_layer = false
+shader_parameter/forest_floor = ExtResource("4_leaves")
+shader_parameter/forest_soil = ExtResource("5_soil")
+shader_parameter/terrain_origin = Vector2(1986, 3415)

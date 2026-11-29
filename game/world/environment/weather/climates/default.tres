@@ -1,0 +1,19 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/exterior_climate.gd" id="1_climate"]
+
+[resource]
+resource_name = "Default Climate"
+script = ExtResource("1_climate")
+sunrise = Vector2(5.5, 10)
+sunset = Vector2(16, 20.5)
+color_extension = 0.5
+sun_alpha_transition = 0.5
+volatility = 0
+moon_visibility = Vector2(1, 1)
+moon_phase_days = 3.0
+use_streaming_landmarks = false
+fallback_region = "pine_forest"
+fallback_weights = PackedFloat32Array(1, 0, 0, 0, 0, 0, 0)
+metadata/source_record = "skyrim.esm:00015F"
+metadata/source_weather = "skyrim.esm:0000081A"

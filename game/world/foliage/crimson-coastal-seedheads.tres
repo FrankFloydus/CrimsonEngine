@@ -1,0 +1,22 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-grass-02.tscn" id="1_source"]
+
+[resource]
+resource_name = "Coastal Seedheads"
+source = ExtResource("1_source")
+density = 135.0
+min_spacing = 0.33
+slope_range = Vector2(0, 44)
+water_placement = 1
+support_max_drop = 0.17
+align_to_normal = true
+align_max_angle = 13.0
+scale_min = Vector3(0.82, 0.82, 0.82)
+scale_max = Vector3(1.26, 1.26, 1.26)
+yaw_range = Vector2(0, 360)
+pitch_range = Vector2(-4, 4)
+roll_range = Vector2(-3, 3)
+height_offset = Vector2(-0.015, -0.003)
+cull_distance = 100.0
+cast_shadows = false

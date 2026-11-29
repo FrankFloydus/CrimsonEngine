@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/environment/weather/northern_sky.gdshader" id="1_sky"]
+[ext_resource type="Texture3D" path="res://world/environment/weather/cloud_field.res" id="2_field"]
+
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_overcast.png" id="3_overcast"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_snow.png" id="8_snow"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_scud.png" id="4_scud"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_fair.png" id="5_fair"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_cirrus.png" id="6_cirrus"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/cloud_horizon.png" id="7_horizon"]
+
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cavern-sky-veils.png" id="9_veil"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cavern-sky-trim.png" id="10_veil_trim"]
+
+[resource]
+resource_name = "Layered Northern Sky"
+shader = ExtResource("1_sky")
+shader_parameter/cloud_field = ExtResource("2_field")
+shader_parameter/worldspace_veil_art = ExtResource("9_veil")
+shader_parameter/worldspace_veil_trim_art = ExtResource("10_veil_trim")
+shader_parameter/overcast_texture = ExtResource("3_overcast")
+shader_parameter/snow_ceiling_texture = ExtResource("8_snow")
+shader_parameter/scud_texture = ExtResource("4_scud")
+shader_parameter/fair_texture = ExtResource("5_fair")
+shader_parameter/cirrus_texture = ExtResource("6_cirrus")
+shader_parameter/horizon_texture = ExtResource("7_horizon")

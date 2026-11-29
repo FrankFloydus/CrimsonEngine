@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Winter Climbing Vines Bare 525009456",
+      "extras": {
+        "preset": "dead-ice-and-snow-climbing-vines",
+        "seed": 525009456,
+        "height": 1.75,
+        "spread": 1,
+        "density": 0.69,
+        "variant": "bare",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.033600000000000005,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.05039999999999999
+        },
+        "family": "vines",
+        "windScale": 0.12,
+        "index": 1544,
+        "label": "Winter Climbing Vines",
+        "variantLabel": "Bare",
+        "ordinal": 3,
+        "typeFolder": "winter-climbing-vines",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/winter-climbing-vines/winter-climbing-vines-bare-03.gltf",
+        "binRelativePath": "normal/plants/winter-climbing-vines/winter-climbing-vines-bare-03.bin",
+        "category": "plants"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 57984,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 57984,
+      "byteLength": 57984,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 115968,
+      "byteLength": 38656,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 154624,
+      "byteLength": 77312,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 231936,
+      "byteLength": 44928,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 276864,
+      "uri": "winter-climbing-vines-bare-03.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        1.1335645914077759,
+        1.75,
+        0.4906350374221802
+      ],
+      "min": [
+        -1.1987755298614502,
+        0,
+        -0.19755521416664124
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        0.999187171459198,
+        0.9999992847442627,
+        0.950974702835083
+      ],
+      "min": [
+        -0.999187171459198,
+        -0.9999992847442627,
+        -0.950974702835083
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        1,
+        4.169546127319336
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        0.9992400407791138,
+        0.9135564565658569,
+        0.9999999403953552,
+        1
+      ],
+      "min": [
+        -0.997999906539917,
+        -0.9135570526123047,
+        -0.9999999403953552,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 22464,
+      "max": [
+        4831
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/46259318d5be77f5418ddbd17cf3c6b1d3b19af723c9d7d939bc1fa5f0a03b20.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5ad092df7b1865a711a9fbf1bce794e3d0a62b6f79928fce1ba5d7b863e17919.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

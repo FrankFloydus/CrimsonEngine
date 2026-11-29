@@ -1,0 +1,39 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/sulfur-mineral-crust/albedo.png" id="1_ng7fj"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/sulfur-mineral-crust/specular.png" id="2_bku71"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/sulfur-mineral-crust/normal.png" id="3_eo2oj"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/sulfur-mineral-crust/shininess.png" id="4_6d55u"]
+
+[resource]
+resource_name = "Sulfur Mineral Crust"
+albedo_texture = ExtResource("1_ng7fj")
+normal_enabled = true
+normal_texture = ExtResource("3_eo2oj")
+uv1_scale = Vector3(0.1923077, 0.1923077, 0.1923077)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.25
+specular_exponent = 33.0
+gloss_texture = ExtResource("2_bku71")
+shininess_texture = ExtResource("4_6d55u")
+shininess_texture_min = 18.15
+shininess_texture_max = 51.15
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.12,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

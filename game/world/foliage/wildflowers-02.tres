@@ -1,0 +1,24 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/normal/plants/wildflowers/wildflowers-02.gltf" id="1_source"]
+
+[resource]
+resource_name = "Wildflowers 02"
+source = ExtResource("1_source")
+density = 42.0
+min_spacing = 0.65
+slope_range = Vector2(0, 35)
+water_placement = 1
+align_to_normal = true
+random_yaw = true
+random_pitch = 3
+scale_mode = 3
+scale_min = Vector3(0.8, 0.75, 0.8)
+scale_max = Vector3(1.15, 1.3, 1.15)
+height_offset = Vector2(-0.025, -0.01)
+support_max_drop = 0.22
+cull_distance = 100.0
+lod_bias = 0.65
+cast_shadows = false
+auto_ground_contact = true
+align_max_angle = 26

@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Broken Snag 796137439 Snowy",
+      "extras": {
+        "preset": "snag",
+        "seed": 796137439,
+        "height": 5.5,
+        "spread": 1,
+        "density": 0.72,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "deadwood",
+        "windScale": 1,
+        "index": 199,
+        "label": "Broken Snag",
+        "variantLabel": "",
+        "ordinal": 10,
+        "typeFolder": "broken-snag",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/trees/broken-snag/broken-snag-10.gltf",
+        "binRelativePath": "snowy/trees/broken-snag/broken-snag-10.bin",
+        "category": "trees"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 7692,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 7692,
+      "byteLength": 7692,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 15384,
+      "byteLength": 5128,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 20512,
+      "byteLength": 10256,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 30768,
+      "byteLength": 4020,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 34788,
+      "uri": "broken-snag-10.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 641,
+      "max": [
+        0.5783627033233643,
+        5.5,
+        0.6084303855895996
+      ],
+      "min": [
+        -0.5306538939476013,
+        0,
+        -0.44078460335731506
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 641,
+      "max": [
+        0.9993444681167603,
+        0.9541550874710083,
+        0.9999121427536011
+      ],
+      "min": [
+        -0.999835193157196,
+        -0.9510483145713806,
+        -0.9991405010223389
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 641,
+      "max": [
+        1,
+        8.441817283630371
+      ],
+      "min": [
+        0,
+        6.418077828129753e-05
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 641,
+      "max": [
+        0.999998927116394,
+        0.9998146891593933,
+        0.9968704581260681,
+        1
+      ],
+      "min": [
+        -0.9999999403953552,
+        -0.98284512758255,
+        -0.9914089441299438,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 2010,
+      "max": [
+        640
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/9adb0784f7e4f81323c8d0ac3848a16b67d9e5c3f59752cae2230cc5547f84ed.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/9dc9ee97d5efca69eb10dd0e1ac4977c8aed741f436b074ae330abe6bd32fe40.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1419 @@
+[gd_scene format=3]
+
+[ext_resource type="Material" path="res://world/environment/water-fx/waterfall/assets/materials/river-surface-material.tres" id="1_d2qgh"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/upstream-river-surface.res" id="2_qrycm"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/river-transition.res" id="3_cd4w7"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/skirt-runout.gdshader" id="skirt_runout_shader"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/crest-foam.gdshader" id="crest_foam"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/crest-foam-additive.gdshader" id="crest_foam_additive"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/crest-occlusion.gdshader" id="crest_occlusion"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/upstream-foam-patch-02.res" id="6_edc2b"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-foam-strip.res" id="7_yafgh"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-foam-strip-02.res" id="8_lrcfu"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-foam-strip-03.res" id="9_4hf18"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/local-splash-short.gdshader" id="10_dbqes"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-short-splash-0010-cc7-c-local-splash-short.res" id="11_1wsqi"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-short-splash-0010-cc7-f-local-splash-short.res" id="12_qy60v"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-short-splash-0010-cc80-local-splash-short.res" id="13_fw4un"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-short-splash-0010-cc81-local-splash-short.res" id="14_ju48n"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-short-splash-0010-cc82-local-splash-short.res" id="15_oxskd"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-long-splash-00109-b28-local-splash-long.res" id="16_cd6kc"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-long-splash-0010-cc7-d-local-splash-long.res" id="17_aknd3"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/crest-long-splash-0010-cc7-e-local-splash-long.res" id="18_lwvp8"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/water-sheet.gdshader" id="19_cybt8"]
+[ext_resource type="Texture2D" uid="uid://dxg8ux10ywetk" path="res://world/materials/large-cascade-face-flow.png" id="20_63htf"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/waterfall-body-000-ae337-water-sheet.res" id="21_w3ju6"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/whitewater-foam.gdshader" id="22_i1g2u"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/face-crossstreams.gdshader" id="face_crossstreams"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/opaque-body.gdshader" id="23_kx84i"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/immersed-tail.gdshader" id="immersed_tail_shader"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/waterfall-body-000-ae337-opaque-body.res" id="24_et4as"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/waterfall-body-000-ae3-c6-water-sheet.res" id="25_lsukw"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/waterfall-body-000-ae3-c6-opaque-body.res" id="26_pevbu"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/face-short-splash-00109-b25-local-splash-short.res" id="27_cpq6j"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/face-short-splash-00109-b26-local-splash-short.res" id="28_njpw0"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/face-long-splash-00109-b27-local-splash-long.res" id="29_osp3t"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/face-long-splash-00109-b29-local-splash-long.res" id="30_l8kag"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/skirt-jets.res" id="31_bf8ld"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/skirt-vapor.gdshader" id="32_cf3x7"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/churn-vapor.gdshader" id="churn_vapor_shader"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-vapor-fill.gdshader" id="impact_vapor_fill"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/skirt-vapor-density.res" id="33_7youi"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/skirt-vapor-02.res" id="34_8uan2"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/skirt-jets-02.res" id="35_7fbap"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/skirt-vapor-03.res" id="36_bo4ff"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-film-bursts.gdshader" id="37_p8pl5"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/impact-film-bursts-02.res" id="38_pgyxt"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/churn-vapor-puffs.res" id="39_wx3sr"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-rebound-droplets-process.gdshader" id="40_5byio"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/impact-rebound-droplets-draw-material.gdshader" id="41_kpvs1"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/pool-rapids.res" id="42_52mvs"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/waterfall/assets/meshes/receiving-pool-surface.res" id="45_eh0e4"]
+[ext_resource type="Script" path="res://world/environment/water-fx/waterfall/assets/controllers/receiving_pool_effect.gd" id="pool_effect"]
+[ext_resource type="Material" path="res://world/environment/water-fx/waterfall/assets/materials/receiving-pool-broad-foam.tres" id="pool_broad_foam"]
+[ext_resource type="Material" path="res://world/environment/water-fx/waterfall/assets/materials/receiving-pool-compact-foam.tres" id="pool_compact_foam"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/pool-rapids.gdshader" id="pool_rapids"]
+[ext_resource type="Texture2D" uid="uid://r4qsdvd5vll6" path="res://world/materials/cascade_flow_fields.png" id="rock_contact_texture"]
+[ext_resource type="Shader" path="res://world/environment/water-fx/waterfall/assets/shaders/short-splash.gdshader" id="short_splash"]
+
+[sub_resource type="ShaderMaterial" id="CrestOcclusion"]
+resource_name = "Crest Depth Occlusion"
+render_priority = -120
+shader = ExtResource("crest_occlusion")
+shader_parameter/last_course_distance = 33.97
+shader_parameter/bank_margin = 0.035
+
+[sub_resource type="ShaderMaterial" id="ApproachFoamPrimary"]
+render_priority = 7
+shader = ExtResource("crest_foam")
+shader_parameter/foam_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 3.3333
+shader_parameter/compact_strip = false
+shader_parameter/texture_repeats = Vector2(2.87, 4.04)
+shader_parameter/texture_offset = Vector2(-0.83, -2.17)
+shader_parameter/lane_offset = -0.16
+shader_parameter/opacity = 0.37
+
+[sub_resource type="ShaderMaterial" id="ApproachFoamSecondary"]
+render_priority = 8
+shader = ExtResource("crest_foam")
+shader_parameter/foam_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 3.3333
+shader_parameter/compact_strip = false
+shader_parameter/texture_repeats = Vector2(2.87, 3.87)
+shader_parameter/texture_offset = Vector2(-0.31, -2.37)
+shader_parameter/lane_offset = 0.16
+shader_parameter/opacity = 0.37
+
+[sub_resource type="ShaderMaterial" id="CrestFoamCompact"]
+render_priority = 7
+shader = ExtResource("crest_foam")
+shader_parameter/foam_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 2.0
+shader_parameter/opacity = 0.56
+
+[sub_resource type="ShaderMaterial" id="CrestFoamAdditive"]
+render_priority = 8
+shader = ExtResource("crest_foam_additive")
+shader_parameter/foam_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 13.3333
+shader_parameter/compact_strip = false
+shader_parameter/texture_repeats = Vector2(0.61, 1.23)
+shader_parameter/opacity = 0.24
+
+[sub_resource type="ShaderMaterial" id="CrestFoamBroad"]
+render_priority = 9
+shader = ExtResource("crest_foam")
+shader_parameter/foam_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 6.6667
+shader_parameter/compact_strip = false
+shader_parameter/texture_repeats = Vector2(0.85, 1.73)
+shader_parameter/opacity = 0.56
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_whgkrAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.00394173, -2.3507082, 0.012742541)
+shader_parameter/seed_phase = 18.113
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_whgkrContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.00394173, -2.3507082, 0.012742541)
+shader_parameter/seed_phase = 18.113
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kyayuAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.0016064255, -3.1499493, 0.017800953)
+shader_parameter/seed_phase = 18.29
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_kyayuContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.0016064255, -3.1499493, 0.017800953)
+shader_parameter/seed_phase = 18.29
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7a462AirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.0023169895, -3.1499493, 0.017722476)
+shader_parameter/seed_phase = 18.939
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7a462ContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.0023169895, -3.1499493, 0.017722476)
+shader_parameter/seed_phase = 18.939
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glmccAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.0031998472, -3.1499496, 0.017584527)
+shader_parameter/seed_phase = 18.998
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glmccContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.0031998472, -3.1499496, 0.017584527)
+shader_parameter/seed_phase = 18.998
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_icq3aAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.0045948774, -3.14995, 0.017272573)
+shader_parameter/seed_phase = 19.057
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_icq3aContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.0045948774, -3.14995, 0.017272573)
+shader_parameter/seed_phase = 19.057
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2j4as"]
+render_priority = 12
+shader = ExtResource("10_dbqes")
+shader_parameter/gravity = Vector3(-0.45762146, -3.0307724, 0.72629285)
+shader_parameter/seed_phase = 34.574
+shader_parameter/long_emitter = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0j360"]
+render_priority = 12
+shader = ExtResource("10_dbqes")
+shader_parameter/gravity = Vector3(0.0026709517, -3.1499496, 0.017672595)
+shader_parameter/seed_phase = 18.172
+shader_parameter/long_emitter = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hypxi"]
+render_priority = 12
+shader = ExtResource("10_dbqes")
+shader_parameter/gravity = Vector3(0.0046434314, -3.74994, 0.020764884)
+shader_parameter/seed_phase = 18.231
+shader_parameter/long_emitter = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_17cvn"]
+render_priority = 5
+shader = ExtResource("19_cybt8")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 8.220572
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 13.656074
+shader_parameter/river_transition = Vector2(0.3877186, 0.95879704)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("20_63htf")
+shader_parameter/cascade_detail_texture = ExtResource("rock_contact_texture")
+shader_parameter/flow_across = Vector3(-0.9838699, 0, -0.17888543)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_geg1m"]
+render_priority = 6
+shader = ExtResource("22_i1g2u")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+shader_parameter/flow_fields = ExtResource("20_63htf")
+shader_parameter/fall_arc_length = 13.656074
+shader_parameter/scroll_period = 3.2
+shader_parameter/tile_repeats = Vector2(13.26, 1.39956)
+
+[sub_resource type="ShaderMaterial" id="FaceCrossStreams"]
+render_priority = 7
+shader = ExtResource("face_crossstreams")
+shader_parameter/flow_texture = ExtResource("rock_contact_texture")
+shader_parameter/scroll_period = 3.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_53l0i"]
+render_priority = 0
+shader = ExtResource("23_kx84i")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 8.220572
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 13.656074
+shader_parameter/river_transition = Vector2(-1, -1)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("20_63htf")
+shader_parameter/cascade_detail_texture = ExtResource("rock_contact_texture")
+shader_parameter/flow_across = Vector3(-0.9838699, 0, -0.17888543)
+
+[sub_resource type="ShaderMaterial" id="ImmersedTailMaterial"]
+render_priority = 4
+shader = ExtResource("immersed_tail_shader")
+shader_parameter/water_tint = Color(0.81, 0.88, 0.87, 1)
+shader_parameter/seed_phase = 0.148
+shader_parameter/flow_rate = 2.1
+shader_parameter/flow_acceleration = 8.220572
+shader_parameter/freefall = 1.0
+shader_parameter/aerated_plunge = true
+shader_parameter/fall_arc_length = 13.656074
+shader_parameter/river_transition = Vector2(-1, -1)
+shader_parameter/cascade_foam_texture_enabled = true
+shader_parameter/cascade_foam_texture = ExtResource("20_63htf")
+shader_parameter/cascade_detail_texture = ExtResource("rock_contact_texture")
+shader_parameter/flow_across = Vector3(-0.9838699, 0, -0.17888543)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2cxiuAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.81897664, -1.3267518, 2.7370613)
+shader_parameter/seed_phase = 34.397
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.93
+shader_parameter/spray_lift = 1.22
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.195
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_2cxiuContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(-0.81897664, -1.3267518, 2.7370613)
+shader_parameter/seed_phase = 34.397
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jp8wkAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.4941648, -0.96613383, 2.9571755)
+shader_parameter/seed_phase = 34.456
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.93
+shader_parameter/spray_lift = 1.22
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.195
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_jp8wkContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0.4941648, -0.96613383, 2.9571755)
+shader_parameter/seed_phase = 34.456
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_7dxd2"]
+render_priority = 12
+shader = ExtResource("10_dbqes")
+shader_parameter/gravity = Vector3(0.42755073, -1.7755014, 2.5665722)
+shader_parameter/seed_phase = 34.515
+shader_parameter/long_emitter = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_6gfiv"]
+render_priority = 12
+shader = ExtResource("10_dbqes")
+shader_parameter/gravity = Vector3(-0.31744835, -0.76518214, 3.0391161)
+shader_parameter/seed_phase = 34.633
+shader_parameter/long_emitter = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_teuay"]
+render_priority = 10
+shader = ExtResource("skirt_runout_shader")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+shader_parameter/phase_offset = 0.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_dqd02"]
+render_priority = 9
+shader = ExtResource("32_cf3x7")
+shader_parameter/vapor_field = ExtResource("33_7youi")
+shader_parameter/area = Vector2(7.098, 4.674)
+shader_parameter/skirt = true
+shader_parameter/seed = 8.460177
+shader_parameter/opacity_multiplier = 0.88
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_co5eb"]
+render_priority = 10
+shader = ExtResource("skirt_runout_shader")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+shader_parameter/phase_offset = 0.39
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_f7kbq"]
+render_priority = 9
+shader = ExtResource("32_cf3x7")
+shader_parameter/vapor_field = ExtResource("33_7youi")
+shader_parameter/area = Vector2(6.37, 4.182)
+shader_parameter/skirt = true
+shader_parameter/seed = 5.2654867
+shader_parameter/opacity_multiplier = 0.56
+
+[sub_resource type="ShaderMaterial" id="StrikeFilms"]
+render_priority = 10
+shader = ExtResource("37_p8pl5")
+shader_parameter/size_scale = 1.0
+shader_parameter/source_phase = 0.0
+shader_parameter/knot_opacity = 0.43
+shader_parameter/film_opacity = 0.68
+
+[sub_resource type="ShaderMaterial" id="ImpactVaporFillWest"]
+render_priority = 8
+shader = ExtResource("impact_vapor_fill")
+shader_parameter/vapor_field = ExtResource("33_7youi")
+shader_parameter/half_size = Vector3(3.45, 2.58, 2.52)
+shader_parameter/extinction = 1.14
+shader_parameter/phase = 0.31
+
+[sub_resource type="BoxMesh" id="ImpactVaporVolumeWest"]
+size = Vector3(6.9, 5.16, 5.04)
+
+[sub_resource type="ShaderMaterial" id="ImpactVaporFillEast"]
+render_priority = 8
+shader = ExtResource("impact_vapor_fill")
+shader_parameter/vapor_field = ExtResource("33_7youi")
+shader_parameter/half_size = Vector3(3.3, 2.38, 2.65)
+shader_parameter/extinction = 0.97
+shader_parameter/phase = 0.82
+
+[sub_resource type="BoxMesh" id="ImpactVaporVolumeEast"]
+size = Vector3(6.6, 4.76, 5.3)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_0noc3"]
+render_priority = 11
+shader = ExtResource("churn_vapor_shader")
+shader_parameter/vapor_field = ExtResource("33_7youi")
+shader_parameter/seed = 0.03539823
+shader_parameter/opacity_multiplier = 0.67
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fx2ci"]
+shader = ExtResource("40_5byio")
+shader_parameter/strike_width = 16.53
+shader_parameter/drop_energy = 1.0
+shader_parameter/pool_grade = -0.007666519
+shader_parameter/authored = true
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fsafj"]
+render_priority = 12
+shader = ExtResource("41_kpvs1")
+shader_parameter/authored = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_p1v04"]
+material = SubResource("ShaderMaterial_fsafj")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_uvdn5"]
+render_priority = 3
+shader = ExtResource("pool_rapids")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="PoolRapidsSecondary"]
+render_priority = 4
+shader = ExtResource("pool_rapids")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+shader_parameter/footprint_meters = Vector2(2.77, 5.11)
+shader_parameter/tile_meters = Vector2(7.98, 7.30)
+shader_parameter/lane_center = Vector2(0.462, 0.0)
+shader_parameter/texture_offset = Vector2(0.6777, -0.261)
+
+[sub_resource type="ShaderMaterial" id="PoolRapidsHighlight"]
+render_priority = 5
+shader = ExtResource("pool_rapids")
+shader_parameter/foam_fields = ExtResource("rock_contact_texture")
+shader_parameter/footprint_meters = Vector2(0.92, 4.09)
+shader_parameter/tile_meters = Vector2(2.93, 3.21)
+shader_parameter/lane_center = Vector2(0.284, -0.052)
+shader_parameter/texture_offset = Vector2(0.8867, -0.8672)
+shader_parameter/scroll_period = 2.0
+shader_parameter/geometry_alpha = true
+
+[sub_resource type="ShaderMaterial" id="NewEastFaceShortAirborneSpray"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0, -0.662032, 3.079645)
+shader_parameter/seed_phase = 24.14
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = true
+shader_parameter/spray_size = 1.93
+shader_parameter/spray_lift = 1.22
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.195
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = false
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[sub_resource type="ShaderMaterial" id="NewEastFaceShortContactFilm"]
+render_priority = 12
+shader = ExtResource("short_splash")
+shader_parameter/gravity = Vector3(0, -0.662032, 3.079645)
+shader_parameter/seed_phase = 24.14
+shader_parameter/long_emitter = false
+shader_parameter/playback_speed = 1.0
+shader_parameter/freeze_preview = false
+shader_parameter/preview_time = 0.28
+shader_parameter/show_airborne = false
+shader_parameter/spray_size = 1.75
+shader_parameter/spray_lift = 1.15
+shader_parameter/spray_opacity = 1.28
+shader_parameter/spray_emission = 0.17
+shader_parameter/minimum_sprite_pixels = 3.1
+shader_parameter/spray_depth_softness = 0.048
+shader_parameter/show_contact_film = true
+shader_parameter/contact_opacity = 1.45
+shader_parameter/contact_emission = 0.078
+shader_parameter/contact_depth_softness = 0.039
+
+[node name="LargeCascadeWater" type="Node3D" unique_id=708303221]
+
+[node name="UpstreamRiver" type="MeshInstance3D" parent="." unique_id=2081185390 groups=["crimson_river_surface"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.9, 10.08, 36)
+material_override = ExtResource("1_d2qgh")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 650.0
+instance_shader_parameters/fall_shoulder_reflection = Vector4(28.75, 31.35, 34.4, 0.089)
+mesh = ExtResource("2_qrycm")
+
+[node name="CrestOcclusion" type="MeshInstance3D" parent="UpstreamRiver"]
+material_override = SubResource("CrestOcclusion")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 650.0
+mesh = ExtResource("2_qrycm")
+
+[node name="Waterfall" type="Node3D" parent="." unique_id=563063085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 9.87, 6.3)
+
+[node name="RiverTransition" type="MeshInstance3D" parent="Waterfall" unique_id=297270439 groups=["crimson_river_surface"]]
+material_override = ExtResource("1_d2qgh")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 650.0
+instance_shader_parameters/pool_foam_project_x = Vector4(-0.6752998, 0, 0.122781776, 920.8829)
+instance_shader_parameters/pool_foam_project_z = Vector4(-0.12268625, 0, -0.6747744, 2546.0542)
+instance_shader_parameters/pool_foam_tuning = Vector4(0.53, 1, 0.67, 0.95)
+instance_shader_parameters/fall_shoulder_reflection = Vector4(28.75, 31.35, 34.4, 0.089)
+mesh = ExtResource("3_cd4w7")
+
+[node name="CrestOcclusion" type="MeshInstance3D" parent="Waterfall/RiverTransition"]
+material_override = SubResource("CrestOcclusion")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 650.0
+mesh = ExtResource("3_cd4w7")
+
+[node name="BroadFoam" type="MeshInstance3D" parent="Waterfall/RiverTransition" groups=["receiving_pool_foam_layer"]]
+material_override = ExtResource("pool_broad_foam")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 110.0
+mesh = ExtResource("3_cd4w7")
+
+[node name="CompactFoam" type="MeshInstance3D" parent="Waterfall/RiverTransition" groups=["receiving_pool_foam_layer"]]
+material_override = ExtResource("pool_compact_foam")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 110.0
+mesh = ExtResource("3_cd4w7")
+
+[node name="MixwaterEffects" type="Node3D" parent="Waterfall" unique_id=1858074678]
+
+[node name="ApproachFoam_000AE340" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=86322665]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1012, 0.15400028, 8.7548)
+metadata/source_form_id = "000AE340"
+metadata/role = &"approach_rapids"
+
+[node name="UpstreamFoamPatch" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ApproachFoam_000AE340" unique_id=626373365]
+transform = Transform3D(-0.9360552, 0.00090147, 0.35185218, -0.0011272619, 0.9999839, -0.0055609574, -0.35185152, -0.0056019924, -0.93603915, 0, 0, 0)
+material_override = SubResource("ApproachFoamPrimary")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 2.5567281
+mesh = ExtResource("6_edc2b")
+
+[node name="UpstreamFoamSecondary" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ApproachFoam_000AE340"]
+transform = Transform3D(-0.9360552, 0.00090147, 0.35185218, -0.0011272619, 0.9999839, -0.0055609574, -0.35185152, -0.0056019924, -0.93603915, 0, 0.005, 0)
+material_override = SubResource("ApproachFoamSecondary")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 2.5567281
+mesh = ExtResource("6_edc2b")
+
+[node name="CrestFoam_00109B1D" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1531719923]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2535, 0.054100037, 2.571)
+metadata/source_form_id = "00109B1D"
+metadata/role = &"crest_strip"
+
+[node name="CrestFoamStrip" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1D" unique_id=1334971061]
+transform = Transform3D(-0.9997905, 0.00090146996, -0.020449385, 0.0010158246, 0.9999839, -0.0055823885, 0.020444006, -0.0056019924, -0.99977535, 0, 0, 0)
+material_override = SubResource("CrestFoamCompact")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4907652
+mesh = ExtResource("7_yafgh")
+
+[node name="CrestFoamAdditive" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1D"]
+transform = Transform3D(-0.9997905, 0.00090146996, -0.020449385, 0.0010158246, 0.9999839, -0.0055823885, 0.020444006, -0.0056019924, -0.99977535, 0, 0, 0)
+material_override = SubResource("CrestFoamAdditive")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4907652
+mesh = ExtResource("7_yafgh")
+
+[node name="CrestFoamBroad" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1D"]
+transform = Transform3D(-0.9997905, 0.00090146996, -0.020449385, 0.0010158246, 0.9999839, -0.0055823885, 0.020444006, -0.0056019924, -0.99977535, 0, 0, 0)
+material_override = SubResource("CrestFoamBroad")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4907652
+mesh = ExtResource("7_yafgh")
+
+[node name="CrestFoam_00109B1E" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1352958994]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6742997, 0.067500114, 3.9849997)
+metadata/source_form_id = "00109B1E"
+metadata/role = &"crest_strip"
+
+[node name="CrestFoamStrip" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1E" unique_id=339903460]
+transform = Transform3D(-0.97997653, 0.0009014702, -0.19911104, 0.0019988257, 0.9999839, -0.0053103357, 0.19910306, -0.0056019924, -0.97996265, 0, 0, 0)
+material_override = SubResource("CrestFoamCompact")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4934037
+mesh = ExtResource("8_lrcfu")
+
+[node name="CrestFoamAdditive" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1E"]
+transform = Transform3D(-0.97997653, 0.0009014702, -0.19911104, 0.0019988257, 0.9999839, -0.0053103357, 0.19910306, -0.0056019924, -0.97996265, 0, 0, 0)
+material_override = SubResource("CrestFoamAdditive")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4934037
+mesh = ExtResource("8_lrcfu")
+
+[node name="CrestFoamBroad" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1E"]
+transform = Transform3D(-0.97997653, 0.0009014702, -0.19911104, 0.0019988257, 0.9999839, -0.0053103357, 0.19910306, -0.0056019924, -0.97996265, 0, 0, 0)
+material_override = SubResource("CrestFoamBroad")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4934037
+mesh = ExtResource("8_lrcfu")
+
+[node name="CrestFoam_00109B1F" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=800606380]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4881, 0.098400116, 4.6161995)
+metadata/source_form_id = "00109B1F"
+metadata/role = &"crest_strip"
+
+[node name="CrestFoamStrip" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1F" unique_id=2084790484]
+transform = Transform3D(-0.99504864, 0.00090146996, 0.099384815, 0.00034023944, 0.9999839, -0.0056638503, -0.09938833, -0.0056019924, -0.995033, 0, 0, 0)
+material_override = SubResource("CrestFoamCompact")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4960423
+mesh = ExtResource("9_4hf18")
+
+[node name="CrestFoamAdditive" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1F"]
+transform = Transform3D(-0.99504864, 0.00090146996, 0.099384815, 0.00034023944, 0.9999839, -0.0056638503, -0.09938833, -0.0056019924, -0.995033, 0, 0, 0)
+material_override = SubResource("CrestFoamAdditive")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4960423
+mesh = ExtResource("9_4hf18")
+
+[node name="CrestFoamBroad" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestFoam_00109B1F"]
+transform = Transform3D(-0.99504864, 0.00090146996, 0.099384815, 0.00034023944, 0.9999839, -0.0056638503, -0.09938833, -0.0056019924, -0.995033, 0, 0, 0)
+material_override = SubResource("CrestFoamBroad")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+instance_shader_parameters/seed_phase = 1.4960423
+mesh = ExtResource("9_4hf18")
+
+[node name="CrestShortSplash_0010CC7C" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=455572993]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8522, 0.049300194, 2.2891998)
+metadata/source_form_id = "0010CC7C"
+metadata/role = &"crest_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC7C" unique_id=1855340018]
+transform = Transform3D(-1.3268048, 0.0012079703, -0.18758585, 0.0022469119, 1.3399787, -0.0072636553, 0.1875763, -0.0075066704, -1.3267853, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_whgkrAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("11_1wsqi")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC7C" unique_id=2018231212]
+transform = Transform3D(-1.3268048, 0.0012079703, -0.18758585, 0.0022469119, 1.3399787, -0.0072636553, 0.1875763, -0.0075066704, -1.3267853, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_whgkrContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("11_1wsqi")
+
+[node name="CrestShortSplash_0010CC7F" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1239055076]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0007, 0.05300045, 0.9024997)
+metadata/source_form_id = "0010CC7F"
+metadata/role = &"crest_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC7F" unique_id=1239572470]
+transform = Transform3D(-0.997582, 0.00090147014, 0.06949312, 0.0005099763, 0.9999839, -0.005651097, -0.06949708, -0.0056019924, -0.99756646, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_kyayuAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("12_qy60v")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC7F" unique_id=52420091]
+transform = Transform3D(-0.997582, 0.00090147014, 0.06949312, 0.0005099763, 0.9999839, -0.005651097, -0.06949708, -0.0056019924, -0.99756646, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_kyayuContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("12_qy60v")
+
+[node name="CrestShortSplash_0010CC80" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=448648498]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7166, 0.07540035, 1.9460001)
+metadata/source_form_id = "0010CC80"
+metadata/role = &"crest_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC80" unique_id=2144354334]
+transform = Transform3D(-0.9583723, 0.0009014701, 0.28552014, -0.000735552, 0.99998385, -0.0056261825, -0.28552058, -0.0056019924, -0.9583562, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_7a462AirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("13_fw4un")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC80" unique_id=264360947]
+transform = Transform3D(-0.9583723, 0.0009014701, 0.28552014, -0.000735552, 0.99998385, -0.0056261825, -0.28552058, -0.0056019924, -0.9583562, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_7a462ContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("13_fw4un")
+
+[node name="CrestShortSplash_0010CC81" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=965352716]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5764003, 0.058400154, 2.5665998)
+metadata/source_form_id = "0010CC81"
+metadata/role = &"crest_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC81" unique_id=2092587945]
+transform = Transform3D(-0.94290453, 0.00090147025, 0.33306193, -0.0010158247, 0.99998385, -0.005582389, -0.33306164, -0.0056019924, -0.9428885, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_glmccAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("14_ju48n")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC81" unique_id=779171890]
+transform = Transform3D(-0.94290453, 0.00090147025, 0.33306193, -0.0010158247, 0.99998385, -0.005582389, -0.33306164, -0.0056019924, -0.9428885, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_glmccContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("14_ju48n")
+
+[node name="CrestShortSplash_0010CC82" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1591887073]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1145, 0.080200195, 1.6194997)
+metadata/source_form_id = "0010CC82"
+metadata/role = &"crest_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC82" unique_id=1897434571]
+transform = Transform3D(-0.9949585, 0.00090147025, -0.10028189, 0.0014586906, 0.99998385, -0.005483355, 0.10027536, -0.005601992, -0.9949439, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_icq3aAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("15_oxskd")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestShortSplash_0010CC82" unique_id=1541360752]
+transform = Transform3D(-0.9949585, 0.00090147025, -0.10028189, 0.0014586906, 0.99998385, -0.005483355, 0.10027536, -0.005601992, -0.9949439, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_icq3aContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("15_oxskd")
+
+[node name="CrestLongSplash_00109B28" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=497428952]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8054355, -0.1965814, -0.3038734)
+metadata/source_form_id = "00109B28"
+metadata/role = &"crest_long_spray"
+
+[node name="LocalSplashLong" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestLongSplash_00109B28" unique_id=1957799314]
+transform = Transform3D(-0.894512, 0.02814702, -0.44615707, 0.14527667, 0.96215, -0.23056914, 0.42278022, -0.27106306, -0.8647437, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_2j4as")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("16_cd6kc")
+
+[node name="CrestLongSplash_0010CC7D" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1257419574]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5834, 0.08010006, 1.3639998)
+metadata/source_form_id = "0010CC7D"
+metadata/role = &"crest_long_spray"
+
+[node name="LocalSplashLong" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestLongSplash_0010CC7D" unique_id=619391764]
+transform = Transform3D(-0.9524706, 0.00090147014, 0.3046292, -0.0008479211, 0.9999839, -0.0056103473, -0.30462933, -0.0056019924, -0.95245457, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_0j360")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("17_aknd3")
+
+[node name="CrestLongSplash_0010CC7E" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1982842495]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3211, 0.050499916, 2.7083998)
+metadata/source_form_id = "0010CC7E"
+metadata/role = &"crest_long_spray"
+
+[node name="LocalSplashLong" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/CrestLongSplash_0010CC7E" unique_id=1403186552]
+transform = Transform3D(-0.7802183, 0.00075723475, 0.31122136, -0.0010401284, 0.83998644, -0.004651333, -0.31122056, -0.0047056735, -0.78020483, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_hypxi")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("18_lwvp8")
+
+[node name="WaterfallBody_000AE337" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=797133672]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9856, 0, 0.4803996)
+metadata/source_form_id = "000AE337"
+metadata/role = &"face_lobe"
+
+[node name="WaterSheet" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE337" unique_id=2035515236]
+material_override = SubResource("ShaderMaterial_17cvn")
+cast_shadow = 0
+visibility_range_end = 200.0
+mesh = ExtResource("21_w3ju6")
+
+[node name="WhitewaterFoam" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE337" unique_id=1805757409]
+material_override = SubResource("ShaderMaterial_geg1m")
+cast_shadow = 0
+visibility_range_end = 170.0
+mesh = ExtResource("21_w3ju6")
+
+[node name="FaceCrossStreams" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE337"]
+material_override = SubResource("FaceCrossStreams")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 170.0
+instance_shader_parameters/phase = 0.148
+mesh = ExtResource("21_w3ju6")
+
+[node name="OpaqueBody" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE337" unique_id=1539669922]
+material_override = SubResource("ShaderMaterial_53l0i")
+cast_shadow = 0
+visibility_range_end = 200.0
+mesh = ExtResource("24_et4as")
+
+[node name="ImmersedTail" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE337"]
+material_override = SubResource("ImmersedTailMaterial")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 200.0
+mesh = ExtResource("24_et4as")
+
+[node name="WaterfallBody_000AE3C6" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1349587910]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9856, 0, -0.4804001)
+metadata/source_form_id = "000AE3C6"
+metadata/role = &"face_lobe"
+
+[node name="WaterSheet" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE3C6" unique_id=1607533139]
+material_override = SubResource("ShaderMaterial_17cvn")
+cast_shadow = 0
+visibility_range_end = 200.0
+mesh = ExtResource("25_lsukw")
+
+[node name="WhitewaterFoam" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE3C6" unique_id=994220918]
+material_override = SubResource("ShaderMaterial_geg1m")
+cast_shadow = 0
+visibility_range_end = 170.0
+mesh = ExtResource("25_lsukw")
+
+[node name="FaceCrossStreams" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE3C6"]
+material_override = SubResource("FaceCrossStreams")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 170.0
+instance_shader_parameters/phase = 0.371
+instance_shader_parameters/lobe_u_start = 0.5
+mesh = ExtResource("25_lsukw")
+
+[node name="OpaqueBody" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE3C6" unique_id=795996573]
+material_override = SubResource("ShaderMaterial_53l0i")
+cast_shadow = 0
+visibility_range_end = 200.0
+mesh = ExtResource("26_pevbu")
+
+[node name="ImmersedTail" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/WaterfallBody_000AE3C6"]
+material_override = SubResource("ImmersedTailMaterial")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 200.0
+mesh = ExtResource("26_pevbu")
+
+[node name="FaceShortSplash_00109B25" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=19331380]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8046713, -4.5415087, -5.9076385)
+metadata/source_form_id = "00109B25"
+metadata/role = &"face_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplash_00109B25" unique_id=1096371653]
+transform = Transform3D(-0.96501505, 0.08173603, -0.24912897, 0.25999263, 0.4211911, -0.8689085, 0.033909775, -0.9032814, -0.42770648, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_2cxiuAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("27_cpq6j")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplash_00109B25" unique_id=935426094]
+transform = Transform3D(-0.96501505, 0.08173603, -0.24912897, 0.25999263, 0.4211911, -0.8689085, 0.033909775, -0.9032814, -0.42770648, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_2cxiuContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("27_cpq6j")
+
+[node name="FaceShortSplash_00109B26" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=713768787]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.376375, -5.791336, -6.3643193)
+metadata/source_form_id = "00109B26"
+metadata/role = &"face_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplash_00109B26" unique_id=2111560618]
+transform = Transform3D(-0.97562957, 0.0995309, 0.19555213, -0.1568777, 0.3067092, -0.93878585, -0.15341581, -0.946585, -0.28362036, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_jp8wkAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("28_njpw0")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplash_00109B26" unique_id=1527133460]
+transform = Transform3D(-0.97562957, 0.0995309, 0.19555213, -0.1568777, 0.3067092, -0.93878585, -0.15341581, -0.946585, -0.28362036, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_jp8wkContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("28_njpw0")
+
+[node name="FaceLongSplash_00109B27" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1278656141]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.76318, -2.8461452, -4.927168)
+metadata/source_form_id = "00109B27"
+metadata/role = &"face_long_spray"
+
+[node name="LocalSplashLong" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceLongSplash_00109B27" unique_id=434431336]
+transform = Transform3D(-0.97664714, 0.062125847, 0.20567149, -0.13573042, 0.5636513, -0.81478494, -0.16654621, -0.8236733, -0.5420561, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_7dxd2")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("29_osp3t")
+
+[node name="FaceLongSplash_00109B29" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=2086940005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.627996, -5.3958707, -5.225683)
+metadata/source_form_id = "00109B29"
+metadata/role = &"face_long_spray"
+
+[node name="LocalSplashLong" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceLongSplash_00109B29" unique_id=775208661]
+transform = Transform3D(-0.9921822, 0.096285485, -0.07939502, 0.10077726, 0.24291493, -0.96479857, -0.07360984, -0.9652572, -0.25071925, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_6gfiv")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("30_l8kag")
+
+[node name="ImpactSkirt_000AE33D" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=437475526]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5613999, -10.5506, -7.5266004)
+metadata/source_form_id = "000AE33D"
+metadata/role = &"toe_skirt"
+
+[node name="SkirtJets" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_000AE33D" unique_id=853706841]
+transform = Transform3D(-0.9322717, 0.0013713888, -0.36175656, 0.004007075, 0.9999707, -0.006535704, 0.361737, -0.007542636, -0.9322498, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_teuay")
+cast_shadow = 0
+extra_cull_margin = 0.07
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("31_bf8ld")
+
+[node name="SkirtVapor" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_000AE33D" unique_id=1444518534]
+transform = Transform3D(-0.7141198, 0.0013028193, -0.62652326, 0.0055247983, 0.919973, -0.0043842094, 0.6133092, -0.0070146513, -0.69907284, 0.4, 0, -0.02)
+material_override = SubResource("ShaderMaterial_dqd02")
+cast_shadow = 0
+custom_aabb = AABB(-6.67212, -3.12312, -3.12312, 13.34424, 9.04624, 10.92024)
+gi_mode = 0
+visibility_range_end = 88.0
+visibility_range_end_margin = 14.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("34_8uan2")
+
+[node name="ImpactVaporFill" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_000AE33D"]
+transform = Transform3D(-0.932272, 0, -0.361757, 0, 1, 0, 0.361757, 0, -0.932272, 0.78, 2.38, -1.10)
+material_override = SubResource("ImpactVaporFillWest")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 88.0
+visibility_range_end_margin = 14.0
+visibility_range_fade_mode = 1
+mesh = SubResource("ImpactVaporVolumeWest")
+
+[node name="ImpactSkirt_00109B2A" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=972094656]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.353, -10.6213, -7.2592)
+metadata/source_form_id = "00109B2A"
+metadata/role = &"toe_skirt"
+
+[node name="SkirtJets" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_00109B2A" unique_id=865278718]
+transform = Transform3D(-0.8824035, 0.0013713886, 0.47049168, -0.0023386693, 0.9999707, -0.007300869, -0.47048786, -0.007542636, -0.8823743, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_co5eb")
+cast_shadow = 0
+extra_cull_margin = 0.07
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("35_7fbap")
+
+[node name="SkirtVapor" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_00109B2A" unique_id=2005762466]
+transform = Transform3D(-0.49757326, 0.001206822, 0.7258234, -0.004193248, 0.76997745, -0.004154831, -0.6928172, -0.006335814, -0.474936, -0.56, 0, -0.04)
+material_override = SubResource("ShaderMaterial_f7kbq")
+cast_shadow = 0
+custom_aabb = AABB(-5.9877996, -2.8028, -2.8028, 11.975599, 8.4056, 9.7876)
+gi_mode = 0
+visibility_range_end = 88.0
+visibility_range_end_margin = 14.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("36_bo4ff")
+
+[node name="ImpactVaporFill" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/ImpactSkirt_00109B2A"]
+transform = Transform3D(-0.882404, 0, 0.470492, 0, 1, 0, -0.470492, 0, -0.882404, -0.53, 2.17, -1.25)
+material_override = SubResource("ImpactVaporFillEast")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 88.0
+visibility_range_end_margin = 14.0
+visibility_range_fade_mode = 1
+mesh = SubResource("ImpactVaporVolumeEast")
+
+[node name="PlungeChurn_00109B2B" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=1501424579]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3267999, -10.6206, -7.3503003)
+metadata/source_form_id = "00109B2B"
+metadata/role = &"toe_churn"
+
+[node name="ImpactFilmBursts" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/PlungeChurn_00109B2B" unique_id=60774260]
+transform = Transform3D(-0.9838699, 0.0013713883, 0.17888018, 0, 0.9999707, -0.0076662945, -0.17888543, -0.0075426362, -0.98384106, 0, 0, -0.02)
+material_override = SubResource("StrikeFilms")
+cast_shadow = 0
+custom_aabb = AABB(-8.5, -4, -7, 17, 9, 16)
+gi_mode = 0
+visibility_range_end = 104.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("38_pgyxt")
+
+[node name="ChurnVapor" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/PlungeChurn_00109B2B" unique_id=533917743]
+transform = Transform3D(-0.9838699, 0.0013713883, 0.17888018, 0, 0.819976, -0.0062863617, -0.17888543, -0.0075426362, -0.98384106, -1.53, 0, -0.04)
+material_override = SubResource("ShaderMaterial_0noc3")
+cast_shadow = 0
+custom_aabb = AABB(-11.498268, -5.3821683, -5.3821683, 22.996536, 13.564337, 15.864336)
+gi_mode = 0
+visibility_range_end = 88.0
+visibility_range_end_margin = 14.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("39_wx3sr")
+
+[node name="ImpactReboundDroplets" type="GPUParticles3D" parent="Waterfall/MixwaterEffects/PlungeChurn_00109B2B" unique_id=1546095578]
+transform = Transform3D(-0.9838699, 0, 0.17888543, 0, 1, 0, -0.17888543, 0, -0.9838699, 0, 0, 0)
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 56.0
+amount = 74
+lifetime = 1.23
+preprocess = 1.23
+use_fixed_seed = true
+seed = 3245249555
+fixed_fps = 60
+visibility_aabb = AABB(-11.715, -0.26516542, -0.55, 23.43, 2.2651653, 9.05)
+local_coords = true
+process_material = SubResource("ShaderMaterial_fx2ci")
+draw_pass_1 = SubResource("QuadMesh_p1v04")
+
+[node name="PoolRapids_00109B2C" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=3010282]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2368, -10.6496, -10.115601)
+metadata/source_form_id = "00109B2C"
+metadata/role = &"pool_rapids"
+
+[node name="PoolRapids" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/PoolRapids_00109B2C" unique_id=616828450]
+transform = Transform3D(-0.9949882, 0.0013713886, -0.09998424, 0.002118624, 0.9999707, -0.0073677343, 0.09997125, -0.007542636, -0.9949618, 0, 0, 0)
+material_override = SubResource("ShaderMaterial_uvdn5")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("42_52mvs")
+
+[node name="SecondaryLane" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/PoolRapids_00109B2C"]
+transform = Transform3D(-0.9949882, 0.0013713886, -0.09998424, 0.002118624, 0.9999707, -0.0073677343, 0.09997125, -0.007542636, -0.9949618, 0, 0, 0)
+material_override = SubResource("PoolRapidsSecondary")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("42_52mvs")
+
+[node name="HighlightLane" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/PoolRapids_00109B2C"]
+transform = Transform3D(-0.9949882, 0.0013713886, -0.09998424, 0.002118624, 0.9999707, -0.0073677343, 0.09997125, -0.007542636, -0.9949618, 0, 0, 0)
+material_override = SubResource("PoolRapidsHighlight")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 120.0
+visibility_range_end_margin = 17.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("42_52mvs")
+
+[node name="FaceShortSplashEast" type="Node3D" parent="Waterfall/MixwaterEffects" unique_id=893779790]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.521072, -4.534237, -5.348067)
+metadata/role = &"face_small_spray"
+
+[node name="AirborneSpray" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplashEast" unique_id=739485348]
+transform = Transform3D(-0.988534, 0, -0.150999, 0.147626, 0.210169, -0.966455, 0.031735, -0.977665, -0.207759, 0, 0, 0)
+material_override = SubResource("NewEastFaceShortAirborneSpray")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("27_cpq6j")
+
+[node name="ContactFilm" type="MeshInstance3D" parent="Waterfall/MixwaterEffects/FaceShortSplashEast" unique_id=287694387]
+transform = Transform3D(-0.988534, 0, -0.150999, 0.147626, 0.210169, -0.966455, 0.031735, -0.977665, -0.207759, 0, 0, 0)
+material_override = SubResource("NewEastFaceShortContactFilm")
+cast_shadow = 0
+extra_cull_margin = 2.0
+gi_mode = 0
+visibility_range_end = 63.0
+visibility_range_end_margin = 10.0
+visibility_range_fade_mode = 1
+mesh = ExtResource("27_cpq6j")
+
+[node name="ReceivingPool" type="MeshInstance3D" parent="." unique_id=576625771 groups=["crimson_river_surface"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, -0.78, -0.6)
+material_override = ExtResource("1_d2qgh")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 650.0
+instance_shader_parameters/pool_foam_project_x = Vector4(-0.6752998, 0, 0.122781776, 920.8829)
+instance_shader_parameters/pool_foam_project_z = Vector4(-0.12268625, 0, -0.6747744, 2546.0542)
+instance_shader_parameters/pool_foam_tuning = Vector4(0.53, 1, 0.67, 0.95)
+mesh = ExtResource("45_eh0e4")
+
+[node name="BroadFoam" type="MeshInstance3D" parent="ReceivingPool" groups=["receiving_pool_foam_layer"]]
+material_override = ExtResource("pool_broad_foam")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 110.0
+mesh = ExtResource("45_eh0e4")
+
+[node name="CompactFoam" type="MeshInstance3D" parent="ReceivingPool" groups=["receiving_pool_foam_layer"]]
+material_override = ExtResource("pool_compact_foam")
+cast_shadow = 0
+gi_mode = 0
+visibility_range_end = 110.0
+mesh = ExtResource("45_eh0e4")
+
+[node name="ReceivingPoolEffect" type="Marker3D" parent="." unique_id=1783151634 node_paths=PackedStringArray("receiving_surface", "waterfall_transition")]
+transform = Transform3D(-0.9838699, 0, -0.17888543, 0, 1, 0, 0.17888543, 0, -0.9838699, -1.8901367, -0.7506, -2.5541992)
+gizmo_extents = 1.3
+script = ExtResource("pool_effect")
+footprint = Vector2(12.18, 12.102)
+strength = 0.53
+animation_speed = 1.0
+edge_softness = 0.67
+contact_band_strength = 0.95
+receiving_surface = NodePath("../ReceivingPool")
+waterfall_transition = NodePath("../Waterfall/RiverTransition")
+
+[node name="WaterReflectionProbe" type="ReflectionProbe" parent="." unique_id=1212753056]
+visible = false
+blend_distance = 12.0
+max_distance = 135.0
+size = Vector3(96, 28, 96)
+box_projection = true
+reflection_mask = 131072
+mesh_lod_threshold = 3.0
+ambient_mode = 0

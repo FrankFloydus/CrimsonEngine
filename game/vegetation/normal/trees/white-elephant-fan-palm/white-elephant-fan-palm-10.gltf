@@ -1,0 +1,429 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "White Elephant Fan Palm 2980114105",
+      "extras": {
+        "preset": "white-elephant-fan-palm",
+        "seed": 2980114105,
+        "height": 4,
+        "spread": 1,
+        "density": 0.76,
+        "variant": "",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "trees",
+        "windScale": 1,
+        "index": 698,
+        "label": "White Elephant Fan Palm",
+        "variantLabel": "",
+        "ordinal": 10,
+        "typeFolder": "white-elephant-fan-palm",
+        "seasonFolder": "normal",
+        "relativePath": "normal/trees/white-elephant-fan-palm/white-elephant-fan-palm-10.gltf",
+        "binRelativePath": "normal/trees/white-elephant-fan-palm/white-elephant-fan-palm-10.bin",
+        "category": "trees"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 5760,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 5760,
+      "byteLength": 5760,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 11520,
+      "byteLength": 3840,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 15360,
+      "byteLength": 7680,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 23040,
+      "byteLength": 3492,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 26532,
+      "byteLength": 18876,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 45408,
+      "byteLength": 18876,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 64284,
+      "byteLength": 12584,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 76868,
+      "byteLength": 25168,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 102036,
+      "byteLength": 10164,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 112200,
+      "uri": "white-elephant-fan-palm-10.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 480,
+      "max": [
+        0.6058911085128784,
+        3.178744316101074,
+        0.9882697463035583
+      ],
+      "min": [
+        -0.9305354952812195,
+        0,
+        -0.993076503276825
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 480,
+      "max": [
+        0.9985460638999939,
+        0.9531269669532776,
+        0.9973242878913879
+      ],
+      "min": [
+        -0.999777615070343,
+        -0.9531269669532776,
+        -0.9973242878913879
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 480,
+      "max": [
+        1,
+        8.349565505981445
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 480,
+      "max": [
+        0.9986492991447449,
+        0.9531269669532776,
+        0.9999830722808838,
+        1
+      ],
+      "min": [
+        -0.9986492991447449,
+        -0.9531269669532776,
+        -0.9960973262786865,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 1746,
+      "max": [
+        479
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1573,
+      "max": [
+        1.837440848350525,
+        4,
+        2.412475109100342
+      ],
+      "min": [
+        -2.3971967697143555,
+        1.1827205419540405,
+        -2.4494099617004395
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1573,
+      "max": [
+        0.7427085638046265,
+        0.9999749660491943,
+        0.724018394947052
+      ],
+      "min": [
+        -0.7266269326210022,
+        0.6228391528129578,
+        -0.7631002068519592
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1573,
+      "max": [
+        0.9212523102760315,
+        0.9700000286102295
+      ],
+      "min": [
+        0.07874768227338791,
+        0.03999999910593033
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1573,
+      "max": [
+        0.9978283643722534,
+        0.4761258661746979,
+        0.9964014887809753,
+        1
+      ],
+      "min": [
+        -0.9999927282333374,
+        -0.6243049502372742,
+        -0.9999523758888245,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 5082,
+      "max": [
+        1572
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Foliage normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5184a2962b4edd9ebbbdaac89eaa0fcfbf8ea1d5820e22c40b3c48b5968b142a.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/925381ae954450cd3124cc258c0256352f48d4d32ddbe830fa091e681702d41d.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/8fa72445b11d9be3d734200156596bc9a5a01cb5a4c9b176a8177a3c4e901dc3.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/cd16cc2f0961b5df1e3cb074852d65d71316012d1c5dc23515087bb756f06d4c.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

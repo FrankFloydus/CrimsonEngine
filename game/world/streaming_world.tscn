@@ -1,0 +1,117 @@
+[gd_scene format=3 uid="uid://d1ty7ghcrc1f1"]
+
+[ext_resource type="PackedScene" uid="uid://bi0oqsxnmgk1x" path="res://player/player_character.tscn" id="1_player"]
+[ext_resource type="Material" uid="uid://c67hngbteb1yq" path="res://ground.tres" id="4_3s2gv"]
+[ext_resource type="Material" path="res://world/materials/landscape/snow-and-frozen-marsh/powder-snow/powder-snow.tres" id="5_ajdbi"]
+[ext_resource type="Material" uid="uid://bmmp2qajsikmr" path="res://rock.tres" id="5_tppv3"]
+[ext_resource type="Material" path="res://world/materials/landscape/snow-and-frozen-marsh/frost-on-stone/frost-on-stone.tres" id="6_85frx"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-floor-01.tscn" id="7_nr06d"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-grass-01.tscn" id="8_fp1mp"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-grass-02.tscn" id="9_ajdbi"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/ridge-fir-01.tscn" id="10_85frx"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/ridge-fir-02.tscn" id="11_xdeam"]
+[ext_resource type="PackedScene" uid="uid://wrld8oog3dp7" path="res://world/mountains/mountain-massif-1.tscn" id="13_ajdbi"]
+[ext_resource type="PackedScene" uid="uid://brbc6nku1kde2" path="res://world/mountains/mountain-horn-1.tscn" id="15_xdeam"]
+[ext_resource type="PackedScene" path="res://world/environment/weather/cloud_banks/northern_world_cloud_layout.tscn" id="weather_cloud_layout"]
+[ext_resource type="Script" uid="uid://c2i5ttaxqa33f" path="res://world/environment/weather/weather.gd" id="weather_controller"]
+[ext_resource type="Material" path="res://world/environment/weather/northern_sky.tres" id="weather_sky"]
+
+[sub_resource type="Sky" id="Sky_3s2gv"]
+sky_material = ExtResource("weather_sky")
+process_mode = 2
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment_tppv3"]
+background_mode = 2
+sky = SubResource("Sky_3s2gv")
+tonemap_mode = 3
+ssao_enabled = true
+glow_enabled = true
+glow_bloom = 0.61
+adjustment_contrast = 1.19
+
+[sub_resource type="CrimsonTerrainAutoMaterial" id="CrimsonTerrainAutoMaterial_muyen"]
+base_material = ExtResource("4_3s2gv")
+rock_material = ExtResource("5_tppv3")
+slope_degrees = Vector2(12.7, 64.2)
+macro_variation = 1.0
+
+[sub_resource type="CrimsonFoliageType" id="CrimsonFoliageType_1e74n"]
+source = ExtResource("7_nr06d")
+
+[sub_resource type="CrimsonFoliageType" id="CrimsonFoliageType_bg3rb"]
+source = ExtResource("8_fp1mp")
+
+[sub_resource type="CrimsonFoliageType" id="CrimsonFoliageType_dvapl"]
+source = ExtResource("9_ajdbi")
+
+[sub_resource type="CrimsonFoliageType" id="CrimsonFoliageType_mlfwt"]
+source = ExtResource("10_85frx")
+
+[sub_resource type="CrimsonFoliageType" id="CrimsonFoliageType_s6q70"]
+source = ExtResource("11_xdeam")
+
+[node name="World" type="Node3D" unique_id=573392759]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=112699343]
+transform = Transform3D(0.26342377, 0.94777584, 0.17980194, 0.37870753, -0.2730231, 0.8843296, 0.8872364, -0.16486123, -0.43085074, 0, 0, 0)
+light_color = Color(0.8448849, 0.94446385, 0.987964, 1)
+shadow_enabled = true
+directional_shadow_max_distance = 142.875
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1253298276]
+environment = SubResource("Environment_tppv3")
+
+[node name="PlayerCharacter" parent="." unique_id=1802390648 instance=ExtResource("1_player")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2108.9553, 4.35, 3276.3157)
+
+[node name="Weather" type="Node3D" parent="." unique_id=570033138 node_paths=PackedStringArray("weather_streaming_world", "weather_terrain", "weather_environment", "weather_sun", "weather_player", "terrain_cloud_layout")]
+script = ExtResource("weather_controller")
+weather_streaming_world = NodePath("../StreamingWorld")
+weather_terrain = NodePath("../StreamingWorld/CrimsonTerrain")
+weather_environment = NodePath("../WorldEnvironment")
+weather_sun = NodePath("../DirectionalLight3D")
+weather_player = NodePath("../PlayerCharacter")
+starting_weather = "blizzard"
+starting_hour = 12.2
+wind_override_enabled = true
+wind_override_speed = 24.0
+terrain_cloud_layout = NodePath("../StreamingWorld/CloudBankAnchors")
+terrain_cloud_anchors = PackedVector3Array(1690, 72, 3000, 2530, 105, 2780, 2040, 101, 3890, 3100, 142, 3500, 3540, 152, 4460, 4500, 117, 3680, 5520, 113, 4250, 5770, 87, 4020, 5920, 102, 4390, 5740, 189, 4680)
+terrain_cloud_static_forms = PackedInt32Array()
+volumetric_weather_scale = 0.55
+
+[node name="StreamingWorld" type="StreamingWorld" parent="." unique_id=1834891512]
+world_size = Vector2i(6000, 6000)
+streaming_source = NodePath("../PlayerCharacter")
+
+[node name="CloudBankAnchors" parent="StreamingWorld" unique_id=440701037 instance=ExtResource("weather_cloud_layout")]
+
+[node name="CrimsonTerrain" type="CrimsonTerrain" parent="StreamingWorld" unique_id=265557080]
+cell_count = Vector2i(48, 48)
+unassigned_ground_grid = true
+show_terrain_overview = true
+water_enabled = true
+paint_layer_materials = Array[Material]([null, ExtResource("5_ajdbi"), ExtResource("6_85frx")])
+paint_target_blend_modes = {
+&"layer_1": 0
+}
+auto_terrain_material = SubResource("CrimsonTerrainAutoMaterial_muyen")
+foliage_types = Array[CrimsonFoliageType]([SubResource("CrimsonFoliageType_1e74n"), SubResource("CrimsonFoliageType_bg3rb"), SubResource("CrimsonFoliageType_dvapl"), SubResource("CrimsonFoliageType_mlfwt"), SubResource("CrimsonFoliageType_s6q70")])
+
+[node name="Mountain" parent="StreamingWorld" unique_id=1463985797 instance=ExtResource("15_xdeam")]
+transform = Transform3D(0.9927626, 0.120093405, 0, -0.120093405, 0.9927626, 0, 0, 0, 1, 2023.5137, 2.3054163, 3351.4133)
+
+[node name="Mountain3" parent="StreamingWorld" unique_id=400112445 instance=ExtResource("13_ajdbi")]
+transform = Transform3D(-0.41037834, 0, 0.9119154, 0, 1, 0, -0.9119154, 0, -0.41037834, 2032.4211, 0, 3381.273)
+
+[node name="Mountain4" parent="StreamingWorld" unique_id=46126053 instance=ExtResource("13_ajdbi")]
+transform = Transform3D(0.24535133, 0, 0.9694343, 0, 1, 0, -0.9694343, 0, 0.24535133, 2025.3593, 0, 3408.819)
+
+[node name="Mountain5" parent="StreamingWorld" unique_id=344857229 instance=ExtResource("13_ajdbi")]
+transform = Transform3D(-0.59658337, 0.16443844, 0.78552437, 0.039430328, 0.9836076, -0.17595822, -0.801582, -0.074000254, -0.5932878, 2016.9869, 14.662116, 3381.6846)
+
+[node name="Mountain6" parent="StreamingWorld" unique_id=1549589219 instance=ExtResource("13_ajdbi")]
+transform = Transform3D(0.24535133, 0.17481036, 0.953543, 0, 0.98360765, -0.18032207, -0.9694343, 0.04424225, 0.24132945, 2010.9647, 14.540866, 3402.6355)
+
+[editable path="StreamingWorld/CloudBankAnchors"]

@@ -1,0 +1,39 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/fields-and-tundra/tundra-stony-ground/albedo.png" id="1_f4dxv"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/fields-and-tundra/tundra-stony-ground/specular.png" id="2_wheyd"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/fields-and-tundra/tundra-stony-ground/normal.png" id="3_twpch"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/fields-and-tundra/tundra-stony-ground/shininess.png" id="4_4wbrx"]
+
+[resource]
+resource_name = "Tundra Stony Ground"
+albedo_texture = ExtResource("1_f4dxv")
+normal_enabled = true
+normal_texture = ExtResource("3_twpch")
+uv1_scale = Vector3(0.21276596, 0.21276596, 0.21276596)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.17
+specular_exponent = 26.0
+gloss_texture = ExtResource("2_wheyd")
+shininess_texture = ExtResource("4_4wbrx")
+shininess_texture_min = 14.3
+shininess_texture_max = 40.3
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 0.92,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

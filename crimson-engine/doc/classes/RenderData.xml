@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="RenderData" inherits="Object" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Abstract render data object, holds frame data related to rendering a single frame of a viewport.
+	</brief_description>
+	<description>
+		Abstract render data object, exists for the duration of rendering a single viewport. See also [RenderDataRD], [RenderSceneData], and [RenderSceneDataRD].
+		[b]Note:[/b] This is an internal rendering server object. Do not instantiate this class from a script.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_camera_attributes" qualifiers="const">
+			<return type="RID" />
+			<description>
+				Returns the [RID] of the camera attributes object in the [RenderingServer] being used to render this viewport.
+			</description>
+		</method>
+		<method name="get_directional_shadow_data" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="view_direction" type="Vector3" />
+			<description>
+				Returns the current viewport's directional shadow data for the light most closely aligned with [param view_direction]. The direction points toward the light in the main camera's view space.
+				Returns an empty dictionary when no shadowed light faces the requested direction, when the directional shadows have not been rendered, or when the renderer does not support this method. Forward+ exposes these data in compositor callbacks from [constant CompositorEffect.EFFECT_CALLBACK_TYPE_POST_OPAQUE] onward.
+				The [code]texture[/code] is the [RenderingDevice] [RID] of the depth atlas. The [code]matrices[/code] ([code]Array[Projection][/code]) transform positions from the main camera's view space into atlas UV and reverse-Z depth after division by W. The [code]atlas_rects[/code] ([code]Array[Rect2][/code]) give the normalized UV bounds of each cascade. Both arrays have one, two, or four elements.
+				The [code]splits[/code] ([Vector4]) contain the far camera-space distances of the cascades, and [code]z_range[/code] ([Vector4]) contains their light-space depth ranges. Unused components are zero. Compare [code]-view_position.z[/code] with the splits. The [code]fade[/code] ([Vector2]) contains the positive camera-space distances at which the shadow begins fading and becomes fully faded. The [code]opacity[/code] ([float]) is the light's directional shadow opacity.
+				The atlas is owned by the renderer. Sample it within the current compositor callback and keep reads inside the corresponding atlas rectangle.
+			</description>
+		</method>
+		<method name="get_environment" qualifiers="const">
+			<return type="RID" />
+			<description>
+				Returns the [RID] of the environment object in the [RenderingServer] being used to render this viewport.
+			</description>
+		</method>
+		<method name="get_render_scene_buffers" qualifiers="const">
+			<return type="RenderSceneBuffers" />
+			<description>
+				Returns the [RenderSceneBuffers] object managing the scene buffers for rendering this viewport.
+			</description>
+		</method>
+		<method name="get_render_scene_data" qualifiers="const">
+			<return type="RenderSceneData" />
+			<description>
+				Returns the [RenderSceneData] object managing this frames scene data.
+			</description>
+		</method>
+	</methods>
+</class>

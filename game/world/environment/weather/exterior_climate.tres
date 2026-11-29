@@ -1,0 +1,8 @@
+[gd_resource type="Resource" format=3 uid="uid://01ed3fk1obbb"]
+
+[ext_resource type="Script" uid="uid://c2ih2lce8cw4g" path="res://world/environment/weather/exterior_climate.gd" id="1_climate"]
+
+[resource]
+resource_name = "Northern exterior climate"
+script = ExtResource("1_climate")
+fallback_weights = PackedFloat32Array(0, 1, 0, 0, 0, 0, 0)

@@ -1,0 +1,7 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Incomplete terrain transactions and temporary native linker outputs.
+/world/*/.bake-*/
+/addons/cave_native/bin/~cave_native.dll~RF*.TMP

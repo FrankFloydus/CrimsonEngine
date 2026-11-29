@@ -1,0 +1,21 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/crimson/ridge-fir-02.tscn" id="1_source"]
+
+[resource]
+resource_name = "Ridge Fir 02"
+source = ExtResource("1_source")
+density = 2.6
+min_spacing = 4.3
+slope_range = Vector2(0, 32)
+water_placement = 1
+support_max_drop = 0.65
+align_to_normal = false
+scale_min = Vector3(0.82, 0.82, 0.82)
+scale_max = Vector3(1.16, 1.16, 1.16)
+yaw_range = Vector2(0, 360)
+pitch_range = Vector2(-1, 1)
+roll_range = Vector2(-1, 1)
+height_offset = Vector2(-0.19, -0.07)
+cull_distance = 235.0
+cast_shadows = true

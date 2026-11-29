@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Giant Roots and Root Weeds Root Mound 3714648659 Snowy",
+      "extras": {
+        "preset": "shivering-isles-giant-roots-and-root-weeds",
+        "seed": 3714648659,
+        "height": 1.82,
+        "spread": 1,
+        "density": 0.69,
+        "variant": "mound",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.022400000000000003,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.0336
+        },
+        "family": "vines",
+        "windScale": 0.08,
+        "index": 1583,
+        "label": "Giant Roots and Root Weeds",
+        "variantLabel": "Root Mound",
+        "ordinal": 2,
+        "typeFolder": "giant-roots-and-root-weeds",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/giant-roots-and-root-weeds/giant-roots-and-root-weeds-mound-02.gltf",
+        "binRelativePath": "snowy/plants/giant-roots-and-root-weeds/giant-roots-and-root-weeds-mound-02.bin",
+        "category": "plants"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 24048,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 24048,
+      "byteLength": 24048,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 48096,
+      "byteLength": 16032,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 64128,
+      "byteLength": 32064,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 96192,
+      "byteLength": 19224,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 115416,
+      "uri": "giant-roots-and-root-weeds-mound-02.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2004,
+      "max": [
+        2.4423489570617676,
+        1.8200000524520874,
+        1.7713347673416138
+      ],
+      "min": [
+        -2.750375747680664,
+        0,
+        -1.8040962219238281
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2004,
+      "max": [
+        0.9999947547912598,
+        1,
+        0.8660252094268799
+      ],
+      "min": [
+        -0.9999947547912598,
+        -1,
+        -0.8660252094268799
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2004,
+      "max": [
+        1,
+        1.5570693016052246
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 2004,
+      "max": [
+        0.9999459981918335,
+        0.9606465101242065,
+        0.9999998211860657,
+        1
+      ],
+      "min": [
+        -0.9999372959136963,
+        -0.9606465101242065,
+        -0.9999980330467224,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 9612,
+      "max": [
+        2003
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/32b3e62925214651780ce5b48a72416a6e721dcc76771f68ff2fe3a9419e08b6.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/438fcf5dc9ff88ecf1b7f62440feaa7e88b680ef4d31660bbe2ab254c3fd20b7.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/bleached-waste-earth/albedo.png" id="1_dw3oq"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/bleached-waste-earth/specular.png" id="2_bpgrq"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/bleached-waste-earth/normal.png" id="3_0amnj"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/otherworld-ground/bleached-waste-earth/shininess.png" id="4_alncj"]
+
+[resource]
+resource_name = "Bleached Waste Earth"
+albedo_texture = ExtResource("1_dw3oq")
+normal_enabled = true
+normal_texture = ExtResource("3_0amnj")
+uv1_scale = Vector3(0.21739131, 0.21739131, 0.21739131)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.25
+specular_exponent = 36.0
+gloss_texture = ExtResource("2_bpgrq")
+shininess_texture = ExtResource("4_alncj")
+shininess_texture_min = 19.8
+shininess_texture_max = 55.8
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.12,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

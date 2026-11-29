@@ -1,0 +1,608 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Ashland Spike Herbs 220914717 Snowy",
+      "extras": {
+        "preset": "ashland-spike-herbs",
+        "seed": 220914717,
+        "height": 0.56,
+        "spread": 1,
+        "density": 0.7,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.17640000000000003,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.2646
+        },
+        "family": "understory",
+        "windScale": 0.63,
+        "index": 1027,
+        "label": "Ashland Spike Herbs",
+        "variantLabel": "",
+        "ordinal": 4,
+        "typeFolder": "ashland-spike-herbs",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/ashland-spike-herbs/ashland-spike-herbs-04.gltf",
+        "binRelativePath": "snowy/plants/ashland-spike-herbs/ashland-spike-herbs-04.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    },
+    {
+      "name": "Petals and accents",
+      "extras": {
+        "role": "accents"
+      },
+      "mesh": 2
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 8520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8520,
+      "byteLength": 8520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 17040,
+      "byteLength": 5680,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 22720,
+      "byteLength": 11360,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 34080,
+      "byteLength": 6840,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 40920,
+      "byteLength": 26520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 67440,
+      "byteLength": 26520,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 93960,
+      "byteLength": 17680,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 111640,
+      "byteLength": 35360,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 147000,
+      "byteLength": 15600,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 162600,
+      "byteLength": 8400,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 171000,
+      "byteLength": 8400,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 179400,
+      "byteLength": 5600,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 185000,
+      "byteLength": 11200,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 196200,
+      "byteLength": 6000,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 202200,
+      "uri": "ashland-spike-herbs-04.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 710,
+      "max": [
+        0.2728699743747711,
+        0.5566495656967163,
+        0.2321953922510147
+      ],
+      "min": [
+        -0.2564890384674072,
+        0,
+        -0.2169581800699234
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 710,
+      "max": [
+        0.9999999403953552,
+        0.9999998807907104,
+        0.8660253882408142
+      ],
+      "min": [
+        -0.9999999403953552,
+        -0.6671282052993774,
+        -0.8660253882408142
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 710,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 710,
+      "max": [
+        0.9171696901321411,
+        0.6749325394630432,
+        1,
+        1
+      ],
+      "min": [
+        -0.9171698689460754,
+        -0.6749328374862671,
+        -0.9999991655349731,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 3420,
+      "max": [
+        709
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 2210,
+      "max": [
+        0.26614052057266235,
+        0.5155436396598816,
+        0.20520667731761932
+      ],
+      "min": [
+        -0.272769957780838,
+        0.028268592432141304,
+        -0.25568798184394836
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 2210,
+      "max": [
+        0.9534311890602112,
+        0.9623960852622986,
+        0.9541394710540771
+      ],
+      "min": [
+        -0.9541301727294922,
+        0.29422953724861145,
+        -0.9541935324668884
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 2210,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 2210,
+      "max": [
+        0.999998152256012,
+        0.4623805284500122,
+        0.9999870657920837,
+        1
+      ],
+      "min": [
+        -0.9983792304992676,
+        -0.5248532891273499,
+        -0.9992509484291077,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 7800,
+      "max": [
+        2209
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 700,
+      "max": [
+        0.27695631980895996,
+        0.5600000023841858,
+        0.2329622060060501
+      ],
+      "min": [
+        -0.27525684237480164,
+        0.24130195379257202,
+        -0.2381354123353958
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 700,
+      "max": [
+        0.9681958556175232,
+        0.9293414354324341,
+        0.950027585029602
+      ],
+      "min": [
+        -0.9858348965644836,
+        -0.9315304756164551,
+        -0.950027585029602
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 700,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 700,
+      "max": [
+        0.9661080837249756,
+        0.8308159708976746,
+        0.9994603991508484,
+        1
+      ],
+      "min": [
+        -0.9593316316604614,
+        -0.8252847194671631,
+        -0.8421565294265747,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 3000,
+      "max": [
+        699
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 4,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 5,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Petals and accents"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Foliage normal"
+    },
+    {
+      "sampler": 4,
+      "source": 4,
+      "name": "Petals and accents color"
+    },
+    {
+      "sampler": 5,
+      "source": 5,
+      "name": "Petals and accents normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/f81c23e5dda11de974dfc152e555384e8cff1194b5b173b9c5687d6990e09361.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/8e778ae22fd47c3848691046953666a83967c616f1aa5eff175e407e55ff64e7.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5234682c41337d9aabc454fae6181859dbba6c4a4ff9c35c383728efd983cd6f.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/7cd7f033060d8c89c61a0ae65b6cb6aa9245be50f85eec5e0815106cfece7fe4.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/d2c2f5dd2f759ab66ad5c97514362ea65282ae9c8abae43d843a7351dc721086.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/da48cbeb8594c19fd15eb98750f04bc8273d3c4d0549c4292ff73137c88805b2.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "TANGENT": 13
+          },
+          "indices": 14,
+          "material": 2
+        }
+      ]
+    }
+  ]
+}

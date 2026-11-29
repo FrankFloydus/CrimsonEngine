@@ -1,0 +1,19 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://vegetation/crimson/textures/conifer_needles.png" id="1_needles"]
+
+[resource]
+resource_name = "Ridge Fir Needles"
+albedo_color = Color(0.84, 0.9, 0.87, 1)
+albedo_texture = ExtResource("1_needles")
+albedo_desaturation = 0.14
+alpha_scissor_enabled = true
+alpha_scissor_threshold = 0.41
+two_sided = true
+specular_enabled = false
+foliage_soft_lighting_enabled = true
+foliage_soft_lighting_rolloff = 0.42
+wind_enabled = true
+wind_strength = 0.06
+wind_plant_height = 10.3
+wind_speed = 0.74

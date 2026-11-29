@@ -1,0 +1,48 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bc8e8w81m4uyq"]
+
+[ext_resource type="Shader" uid="uid://7oi1uvvkam4b" path="res://world/environment/water-fx/waterfall/assets/shaders/river-surface.gdshader" id="1_isxqk"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-crosswind-normals.res" id="2_1pkva"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-ripple-normals.res" id="3_bcqc0"]
+[ext_resource type="Texture2D" path="res://world/environment/water-fx/waterfall/assets/textures/river-surface-swell-normals.res" id="4_k61vy"]
+[ext_resource type="Texture2D" uid="uid://r4qsdvd5vll6" path="res://world/materials/cascade_flow_fields.png" id="5_gr8hb"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Crimson River"
+render_priority = 0
+shader = ExtResource("1_isxqk")
+shader_parameter/swell_normals = ExtResource("4_k61vy")
+shader_parameter/crosswind_normals = ExtResource("2_1pkva")
+shader_parameter/ripple_normals = ExtResource("3_bcqc0")
+shader_parameter/water_flow_enabled = false
+shader_parameter/water_flow_speed = 1.0
+shader_parameter/terrain_extent = Vector2(1, 1)
+shader_parameter/water_surface_river = true
+shader_parameter/water_authored_origin = Vector2(0, 0)
+shader_parameter/water_river_flow_speed = 2.1
+shader_parameter/water_river_foam_mask_enabled = true
+shader_parameter/water_river_foam_mask = ExtResource("5_gr8hb")
+shader_parameter/weather_water_tint = Vector4(1, 1, 1, 1)
+shader_parameter/water_profile_enabled = true
+shader_parameter/water_staged_ssr_enabled = false
+shader_parameter/water_ssr_eye = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_right = Vector3(0, 0, 0)
+shader_parameter/water_ssr_camera_backward = Vector3(0, 0, 0)
+shader_parameter/water_ssr_projection_scale = Vector2(0, 0)
+shader_parameter/water_shallow_color = Vector3(0.055813115, 0.073238954, 0.035005096)
+shader_parameter/water_deep_color = Vector3(0.005315042, 0.0119870845, 0.00854038)
+shader_parameter/water_reflection_tint = Vector3(0.15487248, 0.20490175, 0.14362463)
+shader_parameter/water_optics_fog = Vector3(0.06, 2.65, 1.23)
+shader_parameter/water_optics_surface = Vector4(0.79, 0.075, 0.245, 0.57)
+shader_parameter/water_optics_depth = Vector4(0.24, 0.78, 0.18, 0.67)
+shader_parameter/water_optics_sun = Vector4(520, 1.3, 1850, 0.52)
+shader_parameter/water_solar_direction = Vector3(0, 0, 0)
+shader_parameter/water_solar_radiance = Vector3(0, 0, 0)
+shader_parameter/weather_rain_intensity = 0.0
+shader_parameter/rain_field_origin = Vector2(0, 0)
+shader_parameter/rain_field_span = 0.0
+shader_parameter/wading_wakes_enabled = false
+shader_parameter/wake_field_origin = Vector2(0, 0)
+shader_parameter/wake_field_span = 0.0
+shader_parameter/underwater_haze = Vector3(0.023, 0.078, 0.094)
+shader_parameter/underwater_surface_visible = false

@@ -1,0 +1,429 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Moss-Coated Rocks 1186557974",
+      "extras": {
+        "preset": "moss-coated-terrain-pieces",
+        "seed": 1186557974,
+        "height": 0.65,
+        "spread": 1,
+        "density": 0.72,
+        "variant": "",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0
+        },
+        "family": "groundcover",
+        "windScale": 0,
+        "index": 1428,
+        "label": "Moss-Coated Rocks",
+        "variantLabel": "",
+        "ordinal": 5,
+        "typeFolder": "moss-coated-rocks",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/moss-coated-rocks/moss-coated-rocks-05.gltf",
+        "binRelativePath": "normal/plants/moss-coated-rocks/moss-coated-rocks-05.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 8160,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8160,
+      "byteLength": 8160,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 16320,
+      "byteLength": 5440,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 21760,
+      "byteLength": 10880,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 32640,
+      "byteLength": 6912,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 39552,
+      "byteLength": 41844,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 81396,
+      "byteLength": 41844,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 123240,
+      "byteLength": 27896,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 151136,
+      "byteLength": 55792,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 206928,
+      "byteLength": 37964,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 244892,
+      "uri": "moss-coated-rocks-05.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 680,
+      "max": [
+        0.9381646513938904,
+        0.6163433194160461,
+        1.1543915271759033
+      ],
+      "min": [
+        -0.8640838861465454,
+        0,
+        -0.9712934494018555
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 680,
+      "max": [
+        0.8746829628944397,
+        0.9998003244400024,
+        0.9356077909469604
+      ],
+      "min": [
+        -0.944824755191803,
+        -1,
+        -0.9831796288490295
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 680,
+      "max": [
+        0.9399999976158142,
+        0.9450666308403015
+      ],
+      "min": [
+        0.019999999552965164,
+        0.03999999910593033
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 680,
+      "max": [
+        0.9999995231628418,
+        0.7623627781867981,
+        0.9982262849807739,
+        1
+      ],
+      "min": [
+        -0.9999386072158813,
+        -0.4847549498081207,
+        -0.999783456325531,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 3456,
+      "max": [
+        679
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 3487,
+      "max": [
+        0.8696865439414978,
+        0.6499999761581421,
+        1.0556427240371704
+      ],
+      "min": [
+        -0.8326799869537354,
+        0.005490351468324661,
+        -0.9573403000831604
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 3487,
+      "max": [
+        0.9816243648529053,
+        0.999977707862854,
+        0.9912968873977661
+      ],
+      "min": [
+        -0.9855494499206543,
+        0,
+        -0.9999392032623291
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 3487,
+      "max": [
+        0.9900000095367432,
+        0.9825558066368103
+      ],
+      "min": [
+        0.009999999776482582,
+        0.017444200813770294
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 3487,
+      "max": [
+        0.9999261498451233,
+        1,
+        0.9993398189544678,
+        1
+      ],
+      "min": [
+        -0.9999462962150574,
+        -0.9871127009391785,
+        -0.999840497970581,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 18981,
+      "max": [
+        3486
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Foliage normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/c37cdef6353948c8fba8f66d0afccc677f4f151761ba6a5c5995524d13aef435.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/fa3235ec4b9c03aeee51969b765eb2f87311f64899920f1aa4642d49cf63ed3c.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/02d4a668101fe90358ae9ec7f3c691c5c507e866267b7beb54285a89dfa8b639.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/9cdbf50c44269b7010aeb31663c82c9d8eb14b6b8f33d0b6f5bebe7ca212509e.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

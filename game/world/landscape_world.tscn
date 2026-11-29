@@ -1,0 +1,390 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" uid="uid://bi0oqsxnmgk1x" path="res://player/player_character.tscn" id="1_player"]
+[ext_resource type="Material" path="res://world/materials/forest_leaves.tres" id="2_forest_leaves"]
+[ext_resource type="PackedScene" uid="uid://fvy2l466bbk8" path="res://vegetation/snowy/trees/alpine-pine/alpine-pine-01.gltf" id="2_fp1mp"]
+[ext_resource type="Material" uid="uid://bmmp2qajsikmr" path="res://rock.tres" id="3_3s2gv"]
+[ext_resource type="Material" uid="uid://c67hngbteb1yq" path="res://ground.tres" id="3_046ag"]
+[ext_resource type="PackedScene" uid="uid://dtmvofh3oqwj0" path="res://vegetation/snowy/trees/alpine-pine/alpine-pine-02.gltf" id="3_ajdbi"]
+[ext_resource type="PackedScene" uid="uid://dheogqmfjakaq" path="res://meshes/peak-snow.glb" id="7_k1ph8"]
+[ext_resource type="Texture2D" uid="uid://r4qsdvd5vll6" path="res://world/materials/cascade_flow_fields.png" id="cascade_foam"]
+[ext_resource type="PackedScene" path="res://world/environment/cascade-rock-01.tscn" id="cascade_rock_a"]
+[ext_resource type="PackedScene" path="res://world/environment/cascade-rock-02.tscn" id="cascade_rock_b"]
+[ext_resource type="PackedScene" path="res://world/environment/cascade-rock-04.tscn" id="cascade_rock_c"]
+[ext_resource type="Resource" path="res://world/environment/weather/large_cascade_weather_region.tres" id="cascade_weather_region"]
+[ext_resource type="PackedScene" path="res://world/environment/weather/cloud_banks/northern_world_cloud_layout.tscn" id="weather_cloud_layout"]
+[ext_resource type="CrimsonWaterProfile" path="res://world/environment/coast_water.tres" id="environment_water_coast"]
+[ext_resource type="Resource" uid="uid://01ed3fk1obbb" path="res://world/environment/weather/exterior_climate.tres" id="exterior_climate"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/broadleaf-oak-01.tres" id="foliage_broadleaf-oak-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/broadleaf-oak-02.tres" id="foliage_broadleaf-oak-02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/crimson-ridge-fir-01.tres" id="foliage_crimson_fir_01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/crimson-ridge-fir-02.tres" id="foliage_crimson_fir_02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/crimson-coastal-floor.tres" id="foliage_crimson_floor"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/crimson-coastal-meadow.tres" id="foliage_crimson_meadow"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/crimson-coastal-seedheads.tres" id="foliage_crimson_seedheads"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/fern-01.tres" id="foliage_fern-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/fern-02.tres" id="foliage_fern-02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/meadow-grass-01.tres" id="foliage_meadow-grass-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/meadow-grass-02.tres" id="foliage_meadow-grass-02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/snowy-alpine-pine-01.tres" id="foliage_snowy-alpine-pine-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/snowy-alpine-pine-02.tres" id="foliage_snowy-alpine-pine-02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/wildflowers-01.tres" id="foliage_wildflowers-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/wildflowers-02.tres" id="foliage_wildflowers-02"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/woodland-fir-01.tres" id="foliage_woodland-fir-01"]
+[ext_resource type="CrimsonFoliageType" path="res://world/foliage/woodland-fir-02.tres" id="foliage_woodland-fir-02"]
+[ext_resource type="PackedScene" path="res://world/environment/water-fx/inland-rock-splashes.tscn" id="inland_rock_splashes"]
+[ext_resource type="PackedScene" uid="uid://b1ufmmwpfv7rk" path="res://world/environment/large-cascade.tscn" id="large_cascade"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/ridge-fir-01.tscn" id="river_fir_a"]
+[ext_resource type="PackedScene" path="res://vegetation/crimson/ridge-fir-02.tscn" id="river_fir_b"]
+[ext_resource type="Material" path="res://world/materials/river_gravel.tres" id="river_gravel"]
+[ext_resource type="PackedScene" uid="uid://cf7rxk5ewhted" path="res://vegetation/normal/plants/moss-coated-rocks/moss-coated-rocks-01.gltf" id="river_rock_a"]
+[ext_resource type="PackedScene" uid="uid://bbafxyep5inpq" path="res://vegetation/normal/plants/moss-coated-rocks/moss-coated-rocks-02.gltf" id="river_rock_b"]
+[ext_resource type="PackedScene" uid="uid://bcafoetgbgqbs" path="res://vegetation/normal/plants/moss-coated-rocks/moss-coated-rocks-04.gltf" id="river_rock_c"]
+[ext_resource type="CrimsonWaterProfile" uid="uid://csioqq4l3m6y" path="res://world/environment/inland_river_water.tres" id="river_water"]
+[ext_resource type="ShaderInclude" uid="uid://cf44ujedud1u3" path="res://world/materials/diffuse_gloss.gdshaderinc" id="terrain_diffuse_gloss"]
+[ext_resource type="Script" uid="uid://c2i5ttaxqa33f" path="res://world/environment/weather/weather.gd" id="weather_controller"]
+[ext_resource type="Script" uid="uid://c6kgofu7q6i7k" path="res://world/environment/weather/weather_region.gd" id="weather_region_type"]
+[ext_resource type="Material" path="res://world/environment/weather/northern_sky.tres" id="weather_sky"]
+[ext_resource type="Material" path="res://world/materials/river_stone_wet.tres" id="wet_river_stone"]
+[ext_resource type="Material" uid="uid://kypwnmridu2f" path="res://world/materials/river_stone_wet_moss.tres" id="wet_river_stone_moss"]
+
+[sub_resource type="Sky" id="Sky_3s2gv"]
+sky_material = ExtResource("weather_sky")
+process_mode = 2
+radiance_size = 1
+
+[sub_resource type="Environment" id="Environment_tppv3"]
+background_mode = 2
+sky = SubResource("Sky_3s2gv")
+tonemap_mode = 3
+ssao_enabled = true
+glow_enabled = true
+glow_bloom = 0.61
+adjustment_contrast = 1.19
+
+[node name="World" type="Node3D" unique_id=573392759]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=112699343]
+transform = Transform3D(0.26342377, 0.94777584, 0.17980194, 0.37870753, -0.2730231, 0.8843296, 0.8872364, -0.16486123, -0.43085074, 0, 0, 0)
+light_color = Color(0.8448849, 0.94446385, 0.987964, 1)
+shadow_enabled = true
+directional_shadow_max_distance = 142.875
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1253298276]
+environment = SubResource("Environment_tppv3")
+
+[node name="StreamingWorld" type="StreamingWorld" parent="." unique_id=1303358152]
+world_size = Vector2i(6000, 6000)
+show_cell_grid = false
+streaming_source = NodePath("../PlayerCharacter")
+
+[node name="AuxScene" parent="StreamingWorld" unique_id=197617515 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5925.727, 4.1406207, 4282.152)
+
+[node name="AuxScene2" parent="StreamingWorld" unique_id=1044232139 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5923.297, 4.2643175, 4282.529)
+
+[node name="AuxScene3" parent="StreamingWorld" unique_id=129434210 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(-0.13809118, 0, -0.9904195, 0, 1, 0, 0.9904195, 0, -0.13809118, 5933.868, 6.0172396, 4281.1543)
+
+[node name="AuxScene4" parent="StreamingWorld" unique_id=1307575442 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(-0.13809118, 0, -0.9904195, 0, 1, 0, 0.9904195, 0, -0.13809118, 5931.438, 5.712567, 4281.5313)
+
+[node name="AuxScene5" parent="StreamingWorld" unique_id=1957645402 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.7049829, 0, 0.70922434, 0, 1, 0, -0.70922434, 0, 0.7049829, 5926.789, 4.1406207, 4278.712)
+
+[node name="AuxScene6" parent="StreamingWorld" unique_id=881942490 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.7049829, 0, 0.70922434, 0, 1, 0, -0.70922434, 0, 0.7049829, 5925.3433, 4.2643175, 4280.7017)
+
+[node name="AuxScene7" parent="StreamingWorld" unique_id=639015626 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.60507774, 0, -0.7961664, 0, 1, 0, 0.7961664, 0, 0.60507774, 5931.8213, 4.2579823, 4272.235)
+
+[node name="AuxScene8" parent="StreamingWorld" unique_id=2130841009 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.60507774, 0, -0.7961664, 0, 1, 0, 0.7961664, 0, 0.60507774, 5930.375, 4.6251874, 4274.224)
+
+[node name="AuxScene9" parent="StreamingWorld" unique_id=107817159 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5916.405, 4.4366355, 4292.177)
+
+[node name="AuxScene10" parent="StreamingWorld" unique_id=1311077776 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5913.9746, 4.5603323, 4292.5537)
+
+[node name="AuxScene11" parent="StreamingWorld" unique_id=853226636 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(-0.13809118, 0, -0.9904195, 0, 1, 0, 0.9904195, 0, -0.13809118, 5924.546, 6.3132544, 4291.179)
+
+[node name="AuxScene12" parent="StreamingWorld" unique_id=403225896 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(-0.13809118, 0, -0.9904195, 0, 1, 0, 0.9904195, 0, -0.13809118, 5922.1157, 6.0085816, 4291.556)
+
+[node name="AuxScene13" parent="StreamingWorld" unique_id=1296600643 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.7049829, 0, 0.70922434, 0, 1, 0, -0.70922434, 0, 0.7049829, 5917.467, 4.4366355, 4288.737)
+
+[node name="AuxScene14" parent="StreamingWorld" unique_id=1640682713 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.7049829, 0, 0.70922434, 0, 1, 0, -0.70922434, 0, 0.7049829, 5916.021, 4.5603323, 4290.7266)
+
+[node name="AuxScene15" parent="StreamingWorld" unique_id=907854524 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.60507774, 0, -0.7961664, 0, 1, 0, 0.7961664, 0, 0.60507774, 5922.499, 6.3132544, 4282.26)
+
+[node name="AuxScene16" parent="StreamingWorld" unique_id=2113293697 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.60507774, 0, -0.7961664, 0, 1, 0, 0.7961664, 0, 0.60507774, 5921.0527, 6.0085816, 4284.249)
+
+[node name="AuxScene17" parent="StreamingWorld" unique_id=219727565 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.7397855, 0, 0.67284274, 0, 1, 0, -0.67284274, 0, 0.7397855, 5913.5435, 3.4433103, 4277.4604)
+
+[node name="AuxScene18" parent="StreamingWorld" unique_id=1209514260 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.7397855, 0, 0.67284274, 0, 1, 0, -0.67284274, 0, 0.7397855, 5911.999, 3.567007, 4279.3745)
+
+[node name="AuxScene19" parent="StreamingWorld" unique_id=1733310193 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.5642387, 0, -0.8256116, 0, 1, 0, 0.8256116, 0, 0.5642387, 5918.895, 5.319929, 4271.245)
+
+[node name="AuxScene20" parent="StreamingWorld" unique_id=1152360445 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.5642387, 0, -0.8256116, 0, 1, 0, 0.8256116, 0, 0.5642387, 5917.3506, 5.0152564, 4273.1587)
+
+[node name="AuxScene21" parent="StreamingWorld" unique_id=133921514 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.044339657, 0, 0.9990165, 0, 1, 0, -0.9990165, 0, 0.044339657, 5912.0146, 3.4433103, 4274.201)
+
+[node name="AuxScene22" parent="StreamingWorld" unique_id=556997237 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.044339657, 0, 0.9990165, 0, 1, 0, -0.9990165, 0, 0.044339657, 5912.2837, 3.567007, 4276.646)
+
+[node name="AuxScene23" parent="StreamingWorld" unique_id=1270267784 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.9833225, 0, -0.18187019, 0, 1, 0, 0.18187019, 0, 0.9833225, 5911.3794, 3.5606718, 4266.024)
+
+[node name="AuxScene24" parent="StreamingWorld" unique_id=565521745 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.9833225, 0, -0.18187019, 0, 1, 0, 0.18187019, 0, 0.9833225, 5911.648, 3.927877, 4268.4683)
+
+[node name="AuxScene25" parent="StreamingWorld" unique_id=2108981586 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.7397855, 0, 0.67284274, 0, 1, 0, -0.67284274, 0, 0.7397855, 5913.392, 3.739325, 4291.1494)
+
+[node name="AuxScene26" parent="StreamingWorld" unique_id=1630706561 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.7397855, 0, 0.67284274, 0, 1, 0, -0.67284274, 0, 0.7397855, 5911.848, 3.8630219, 4293.0635)
+
+[node name="AuxScene27" parent="StreamingWorld" unique_id=2039662342 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.5642387, 0, -0.8256116, 0, 1, 0, 0.8256116, 0, 0.5642387, 5918.7437, 5.615944, 4284.9336)
+
+[node name="AuxScene28" parent="StreamingWorld" unique_id=994611524 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.5642387, 0, -0.8256116, 0, 1, 0, 0.8256116, 0, 0.5642387, 5917.199, 5.311271, 4286.8477)
+
+[node name="AuxScene29" parent="StreamingWorld" unique_id=308167796 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.044339657, 0, 0.9990165, 0, 1, 0, -0.9990165, 0, 0.044339657, 5911.8633, 3.739325, 4287.89)
+
+[node name="AuxScene30" parent="StreamingWorld" unique_id=579210091 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.044339657, 0, 0.9990165, 0, 1, 0, -0.9990165, 0, 0.044339657, 5912.1323, 3.8630219, 4290.3345)
+
+[node name="AuxScene31" parent="StreamingWorld" unique_id=1094076313 instance=ExtResource("2_fp1mp")]
+transform = Transform3D(0.9833225, 0, -0.18187019, 0, 1, 0, 0.18187019, 0, 0.9833225, 5911.228, 5.615944, 4279.7124)
+
+[node name="AuxScene32" parent="StreamingWorld" unique_id=1826305993 instance=ExtResource("3_ajdbi")]
+transform = Transform3D(0.9833225, 0, -0.18187019, 0, 1, 0, 0.18187019, 0, 0.9833225, 5911.4966, 5.311271, 4282.157)
+
+[node name="Terrain" type="CrimsonTerrain" parent="StreamingWorld" unique_id=2088462915]
+cell_count = Vector2i(48, 48)
+storage_path = "res://world/landscape"
+sculpt_resolution = 128
+show_terrain_overview = true
+water_enabled = true
+water_level = -6.0
+water_profile = ExtResource("environment_water_coast")
+paint_layer_materials = Array[Material]([ExtResource("3_046ag"), ExtResource("2_forest_leaves"), ExtResource("3_3s2gv"), ExtResource("river_gravel")])
+diffuse_gloss_lighting = ExtResource("terrain_diffuse_gloss")
+auto_material_enabled = true
+auto_rock_material = ExtResource("3_3s2gv")
+auto_mud_material = ExtResource("3_046ag")
+auto_ground_cover_material = ExtResource("2_forest_leaves")
+auto_ground_cover_amount = 0.56
+auto_pattern_scale = 78.0
+auto_transition_breakup = 0.64
+auto_macro_variation = 0.34
+auto_slope_degrees = Vector2(23, 49)
+auto_rock_elevation_enabled = true
+auto_rock_elevation = Vector2(190, 360)
+auto_shore_height = 3.5
+foliage_types = Array[CrimsonFoliageType]([ExtResource("foliage_meadow-grass-01"), ExtResource("foliage_meadow-grass-02"), ExtResource("foliage_fern-01"), ExtResource("foliage_fern-02"), ExtResource("foliage_wildflowers-01"), ExtResource("foliage_wildflowers-02"), ExtResource("foliage_woodland-fir-01"), ExtResource("foliage_woodland-fir-02"), ExtResource("foliage_broadleaf-oak-01"), ExtResource("foliage_broadleaf-oak-02"), ExtResource("foliage_snowy-alpine-pine-01"), ExtResource("foliage_snowy-alpine-pine-02"), ExtResource("foliage_crimson_meadow"), ExtResource("foliage_crimson_seedheads"), ExtResource("foliage_crimson_fir_01"), ExtResource("foliage_crimson_fir_02"), ExtResource("foliage_crimson_floor")])
+metadata/_edit_lock_ = true
+
+[node name="LargeCascade" parent="StreamingWorld" unique_id=288448672 instance=ExtResource("large_cascade")]
+
+[node name="InlandRiver" type="CrimsonRiver" parent="StreamingWorld" unique_id=312700825]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2078, 0, 3249)
+points = PackedVector3Array(0, 3.88, 0, -7, 3.86, 3.1, -18, 3.84, 5.6, -31, 3.81, 10.3, -41, 3.79, 15.1, -58, 3.76, 23.8, -71, 3.71, 32.4, -79.5, 3.67, 40, -87, 0.97, 43.2, -92.3, 0.82, 48, -100.2, 0.3, 55.2, -106.3, 0.11, 59.9, -113, -0.98, 65.5, -120, -1.44, 71, -131, -2.45, 80.3, -140, -3.25, 85, -148, -3.57, 89.8, -153, -3.59, 91.5, -158.5, -3.6, 91)
+widths = PackedFloat32Array(2.2, 9.4, 7.8, 7.5, 8.8, 10.9, 8.9, 7.4, 10.1, 10.7, 8.4, 7.1, 9.2, 8.1, 10.3, 12.4, 17.6, 14, 2.1)
+waterfall_segments = PackedInt32Array(7, 11)
+flow_speed = 1.45
+water_profile = ExtResource("river_water")
+cascade_foam_texture = ExtResource("cascade_foam")
+
+[node name="RockSplashes" parent="StreamingWorld/InlandRiver" unique_id=1926824283 instance=ExtResource("inland_rock_splashes")]
+
+[node name="Riverbank" type="Node3D" parent="StreamingWorld/InlandRiver" unique_id=270445551]
+
+[node name="Outcrop01" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1764218992 instance=ExtResource("river_rock_a")]
+transform = Transform3D(2.12, 0, 0, 0, 1.39, 0, 0, 0, 1.75, -8, 4.14191, -1)
+
+[node name="Outcrop02" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=950877693 instance=ExtResource("river_rock_b")]
+transform = Transform3D(0.44163, 0, -1.64163, 0, 1.37, 0, 1.23605, 0, 0.33252, -3, 3.55109, 0)
+
+[node name="Outcrop03" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1709315999 instance=ExtResource("river_rock_c")]
+transform = Transform3D(-1.08993, 0, -0.63217, 0, 0.8, 0, 0.71747, 0, -1.23699, -25, 4.06922, 2)
+
+[node name="Outcrop04" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1771001955 instance=ExtResource("river_rock_a")]
+transform = Transform3D(-0.50355, 0, 0.50054, 0, 0.54, 0, -0.50759, 0, -0.51064, -47, 3.10294, 21)
+
+[node name="Outcrop05" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=42634165 instance=ExtResource("river_rock_b")]
+transform = Transform3D(0.44689, 0, 0.78121, 0, 0.79, 0, -0.81593, 0, 0.46675, -66, 2.95129, 27)
+
+[node name="Outcrop06" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=820416952 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(2.70817, 0, -0.7112, 0, 2.05, 0, 0.508, 0, 1.93441, -77, 3.11092, 35.80005)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/Outcrop06/Moss-Coated Rocks 2827089509" parent_id_path=PackedInt32Array(820416952, 863173288) index="0" unique_id=946784760]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 0.575
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/Outcrop06/Moss-Coated Rocks 2827089509" parent_id_path=PackedInt32Array(820416952, 863173288) index="1" unique_id=220770348]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 0.575
+
+[node name="Outcrop07" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=781240386 instance=ExtResource("cascade_rock_a")]
+transform = Transform3D(0.01015, 0.33722, -1.66353, 0, 1.79352, 0.36357, 2.34996, -0.00279, 0.01378, -79.90002, 3.35486, 44.8501)
+
+[node name="Outcrop08" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=722267350 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(-2.31383, 0, -0.63733, 0, 1.65, 0, 0.43551, 0, -1.58112, -87.19995, 1.68909, 40)
+
+[node name="Outcrop09" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1141305865 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(-0.65896, 0, 1.12061, 0, 0.97, 0, -1.27578, 0, -0.7502, -94, -0.33052, 50.80005)
+
+[node name="Outcrop10" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=778076696 instance=ExtResource("cascade_rock_a")]
+transform = Transform3D(1.11417, 0, 1.13434, 0, 1.03, 0, -1.0416, 0, 1.02307, -104, -0.35144, 56.30005)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/Outcrop10/Moss-Coated Rocks 3453716818" parent_id_path=PackedInt32Array(778076696, 210375841) index="0" unique_id=1171280228]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 0.563
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/Outcrop10/Moss-Coated Rocks 3453716818" parent_id_path=PackedInt32Array(778076696, 210375841) index="1" unique_id=2022956838]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 0.563
+
+[node name="Outcrop11" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=2051950336 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(1.55032, 0, -0.87459, 0, 1.29, 0, 0.76158, 0, 1.35, -107, -0.27255, 63.5)
+
+[node name="Outcrop12" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1644582324 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(-0.32267, 0, -1.25932, 0, 1.2, 0, 1.43368, 0, -0.36735, -114, -0.44633, 62)
+
+[node name="Outcrop13" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=527101429 instance=ExtResource("river_rock_a")]
+transform = Transform3D(-1.49989, 0, -0.01794, 0, 0.83, 0, 0.01495, 0, -1.24991, -134, -3.60721, 84.6001)
+
+[node name="Outcrop14" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=578205945 instance=ExtResource("river_rock_b")]
+transform = Transform3D(-0.32015, 0, 1.13574, 0, 1, 0, -1.44374, 0, -0.40697, -148, -3.42299, 98.80005)
+
+[node name="UpperShoulder" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=936544526 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(0.18074, 0, 1.01402, 0, 2.02, 0, -1.69331, 0, 0.30182, -84.30043, 3.23127, 38.51472)
+
+[node name="UpperCrest" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1932381536 instance=ExtResource("cascade_rock_a")]
+transform = Transform3D(0.45247, 0, 0.59814, 0, 1.65, 0, -0.98892, 0, 0.74809, -80.93852, 2.71146, 41.40744)
+
+[node name="UpperLedge" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1453831335 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(-0.06655, 0, 0.97774, 0, 1.75, 0, -1.297, 0, -0.08828, -84.6763, 2.0958, 40.95826)
+
+[node name="UpperWing" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=470936122 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(0.81468, 0, 0.81166, 0, 1.81, 0, -1.1081, 0, 1.11222, -83.44536, 2.23887, 44.46663)
+
+[node name="RapidCrest" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1869928800 instance=ExtResource("cascade_rock_a")]
+transform = Transform3D(0.61958, 0, 0.02283, 0, 1.31, 0, -0.03314, 0, 0.89939, -110.65703, -0.82101, 62.72061)
+
+[node name="RapidWing" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=257533607 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(0.23823, 0, 0.78463, 0, 1.25, 0, -0.84204, 0, 0.25566, -110.40084, -1.01085, 65.47801)
+
+[node name="RiverStoneApproach" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=760449934 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(0.17889, 0, 0.64568, 0, 2.4301, 0, -0.86733, 0, 0.24031, -62.18312, 2.56684, 25.1045)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneApproach/Moss-Coated Rocks 1813185283" parent_id_path=PackedInt32Array(760449934, 2084841403) index="0" unique_id=1280960972]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 1.18
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneApproach/Moss-Coated Rocks 1813185283" parent_id_path=PackedInt32Array(760449934, 2084841403) index="1" unique_id=1789424006]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 1.18
+
+[node name="RiverStoneMiddle" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=438693406 instance=ExtResource("cascade_rock_c")]
+transform = Transform3D(0.54917, 0, 0.28776, 0, 1.9974, 0, -0.38059, 0, 0.72633, -95.60091, -0.42473, 53.10559)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneMiddle/Moss-Coated Rocks 2827089509" parent_id_path=PackedInt32Array(438693406, 863173288) index="0" unique_id=946784760]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 0.961
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneMiddle/Moss-Coated Rocks 2827089509" parent_id_path=PackedInt32Array(438693406, 863173288) index="1" unique_id=220770348]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 0.961
+
+[node name="RiverStoneRunout" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1801593865 instance=ExtResource("cascade_rock_a")]
+transform = Transform3D(0.15771, 0, 0.67173, 0, 2.07273, 0, -0.84697, 0, 0.19886, -124.41073, -2.66695, 72.69934)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneRunout/Moss-Coated Rocks 3453716818" parent_id_path=PackedInt32Array(1801593865, 210375841) index="0" unique_id=1171280228]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 0.92
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/RiverStoneRunout/Moss-Coated Rocks 3453716818" parent_id_path=PackedInt32Array(1801593865, 210375841) index="1" unique_id=2022956838]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 0.92
+
+[node name="RiverStonePool" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=711637109 instance=ExtResource("cascade_rock_b")]
+transform = Transform3D(0.52824, 0, 0.58742, 0, 2.7467, 0, -0.70639, 0, 0.63523, -143.22362, -4.71303, 89.05664)
+
+[node name="Wood and stems" parent="StreamingWorld/InlandRiver/Riverbank/RiverStonePool/Moss-Coated Rocks 1813185283" parent_id_path=PackedInt32Array(711637109, 2084841403) index="0" unique_id=1280960972]
+material_override = ExtResource("wet_river_stone")
+instance_shader_parameters/rock_waterline = 1.298
+
+[node name="Foliage" parent="StreamingWorld/InlandRiver/Riverbank/RiverStonePool/Moss-Coated Rocks 1813185283" parent_id_path=PackedInt32Array(711637109, 2084841403) index="1" unique_id=1789424006]
+material_override = ExtResource("wet_river_stone_moss")
+instance_shader_parameters/rock_waterline = 1.298
+
+[node name="Fir15" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=903000669 instance=ExtResource("river_fir_a")]
+transform = Transform3D(0.70435, 0, 0.41987, 0, 0.82, 0, -0.41987, 0, 0.70435, -14, 3.92, -11)
+
+[node name="Fir16" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1480262067 instance=ExtResource("river_fir_b")]
+transform = Transform3D(0.48797, 0, -0.47359, 0, 0.68, 0, 0.47359, 0, 0.48797, -30, 3.92, 20.8999)
+
+[node name="Fir17" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=44668412 instance=ExtResource("river_fir_a")]
+transform = Transform3D(-0.49585, 0, -0.89137, 0, 1.02, 0, 0.89137, 0, -0.49585, -60, 3.92, 10)
+
+[node name="Fir18" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1135877706 instance=ExtResource("river_fir_b")]
+transform = Transform3D(-0.82465, 0, 0.20605, 0, 0.85, 0, -0.20605, 0, -0.82465, -85, 1.15163, 49.5)
+
+[node name="Fir19" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1926423031 instance=ExtResource("river_fir_a")]
+transform = Transform3D(-0.01364, 0, 0.75988, 0, 0.76, 0, -0.75988, 0, -0.01364, -109, -0.21012, 46.6001)
+
+[node name="Fir20" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=400207689 instance=ExtResource("river_fir_b")]
+transform = Transform3D(0.86477, 0, 0.24936, 0, 0.9, 0, -0.24936, 0, 0.86477, -128, -2.86385, 94)
+
+[node name="Fir21" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=1690996519 instance=ExtResource("river_fir_a")]
+transform = Transform3D(0.56888, 0, -0.94147, 0, 1.1, 0, 0.94147, 0, 0.56888, -152, -3.64762, 79.5)
+
+[node name="Fir22" parent="StreamingWorld/InlandRiver/Riverbank" unique_id=2069769907 instance=ExtResource("river_fir_b")]
+transform = Transform3D(-0.43605, 0, -0.45471, 0, 0.63, 0, 0.45471, 0, -0.43605, -160, -3.43442, 87.5)
+
+[node name="peak-snow" parent="StreamingWorld" unique_id=1659704126 instance=ExtResource("7_k1ph8")]
+transform = Transform3D(0.033506837, 0, -0.81976426, 0, 0.8204488, 0, 0.81976426, 0, 0.033506837, 5908.832, -12.02179, 4396.1284)
+
+[node name="CloudBankAnchors" parent="StreamingWorld" instance=ExtResource("weather_cloud_layout")]
+
+[node name="PlayerCharacter" parent="." unique_id=1802390648 instance=ExtResource("1_player")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 2108.9553, 4.35, 3276.3157)
+
+[node name="Weather" type="Node3D" parent="." unique_id=570033138 node_paths=PackedStringArray("weather_streaming_world", "weather_terrain", "weather_environment", "weather_sun", "weather_player", "terrain_cloud_layout")]
+script = ExtResource("weather_controller")
+weather_streaming_world = NodePath("../StreamingWorld")
+weather_terrain = NodePath("../StreamingWorld/Terrain")
+weather_environment = NodePath("../WorldEnvironment")
+weather_sun = NodePath("../DirectionalLight3D")
+weather_player = NodePath("../PlayerCharacter")
+exterior_climate = ExtResource("exterior_climate")
+region_areas = Array[ExtResource("weather_region_type")]([ExtResource("cascade_weather_region")])
+starting_weather = "cloudy"
+starting_hour = 12.26
+surface_snow_enabled = false
+terrain_cloud_layout = NodePath("../StreamingWorld/CloudBankAnchors")
+volumetric_weather_scale = 0.55
+
+[editable path="StreamingWorld/CloudBankAnchors"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/Outcrop06"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/Outcrop10"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/RiverStoneApproach"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/RiverStoneMiddle"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/RiverStoneRunout"]
+[editable path="StreamingWorld/InlandRiver/Riverbank/RiverStonePool"]

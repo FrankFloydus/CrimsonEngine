@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SnowProjection" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		Projects a layer of snow onto a Legacy material.
+	</brief_description>
+	<description>
+		Assign this resource to [member LegacySpecularMaterial3D.snow_projection]. The snow mask uses the rock normal map, mesh vertex alpha, projection direction, and noise. Downward-facing surfaces are excluded. Texture coordinates use metres measured from the mesh pivot, so changing the mesh's world position leaves the projection attached to the rock.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="albedo_color" type="Color" setter="set_albedo_color" getter="get_albedo_color" default="Color(0.73, 0.75, 0.77, 1)">
+			Tint of the projected snow, multiplied by the albedo texture. Without a texture this color defines the snow surface.
+		</member>
+		<member name="albedo_texture" type="Texture2D" setter="set_albedo_texture" getter="get_albedo_texture">
+			Color texture for the projected snow.
+		</member>
+		<member name="base_fade_metres" type="float" setter="set_base_fade_metres" getter="get_base_fade_metres" default="0.0">
+			Fades snow near the base of the mesh. The distance is measured upwards from the mesh pivot along its local Y axis. Set to [code]0.0[/code] to disable the fade.
+		</member>
+		<member name="coverage" type="float" setter="set_coverage" getter="get_coverage" default="0.5">
+			How far snow spreads from surfaces that face the projection direction. A value of [code]0.0[/code] disables the projection.
+		</member>
+		<member name="detail_normal_strength" type="float" setter="set_detail_normal_strength" getter="get_detail_normal_strength" default="0.25">
+			Strength of the detail normal map relief.
+		</member>
+		<member name="detail_normal_texture" type="Texture2D" setter="set_detail_normal_texture" getter="get_detail_normal_texture">
+			Optional second normal map for fine snow surface detail.
+		</member>
+		<member name="detail_repeat_metres" type="float" setter="set_detail_repeat_metres" getter="get_detail_repeat_metres" default="3.0">
+			Repeat distance in metres for the detail normal texture.
+		</member>
+		<member name="direction" type="Vector3" setter="set_direction" getter="get_direction" default="Vector3(0, 1, 0)">
+			World-space direction that a surface faces to receive snow. The default points upward.
+		</member>
+		<member name="edge_softness" type="float" setter="set_edge_softness" getter="get_edge_softness" default="0.1">
+			Width of the transition in surface-normal alignment. Larger values soften the boundary between rock and snow.
+		</member>
+		<member name="gloss_texture" type="Texture2D" setter="set_gloss_texture" getter="get_gloss_texture">
+			Optional linear texture whose red channel modulates the highlight intensity.
+		</member>
+		<member name="maximum_slope_degrees" type="float" setter="set_maximum_slope_degrees" getter="get_maximum_slope_degrees" default="70.0">
+			The angle, in degrees from [member direction], at which the coverage falls off at maximum strength.
+		</member>
+		<member name="noise_repeat_metres" type="float" setter="set_noise_repeat_metres" getter="get_noise_repeat_metres" default="8.0">
+			Distance in metres across one noise repeat. When using procedural noise, this controls the size of the larger noise features.
+		</member>
+		<member name="noise_strength" type="float" setter="set_noise_strength" getter="get_noise_strength" default="0.25">
+			How strongly noise cuts into the projected coverage.
+		</member>
+		<member name="noise_texture" type="Texture2D" setter="set_noise_texture" getter="get_noise_texture">
+			Optional linear texture whose red channel breaks up the snow boundary. If empty, the shader uses procedural noise.
+		</member>
+		<member name="normal_strength" type="float" setter="set_normal_strength" getter="get_normal_strength" default="0.65">
+			Strength of the snow relief added over the base surface normal.
+		</member>
+		<member name="normal_texture" type="Texture2D" setter="set_normal_texture" getter="get_normal_texture">
+			Normal map for the larger snow surface features.
+		</member>
+		<member name="specular_color" type="Color" setter="set_specular_color" getter="get_specular_color" default="Color(1, 1, 1, 1)">
+			Tint of the projected snow highlight.
+		</member>
+		<member name="specular_exponent" type="float" setter="set_specular_exponent" getter="get_specular_exponent" default="30.0">
+			Controls the width of highlights from local lights. Higher exponents produce narrower highlights.
+		</member>
+		<member name="specular_strength" type="float" setter="set_specular_strength" getter="get_specular_strength" default="0.12">
+			Intensity of the projected snow highlights. Directional lights use a grazing rim.
+		</member>
+		<member name="texture_repeat_metres" type="float" setter="set_texture_repeat_metres" getter="get_texture_repeat_metres" default="24.0">
+			Repeat distance in metres for the projected color, normal, and gloss textures.
+		</member>
+	</members>
+</class>

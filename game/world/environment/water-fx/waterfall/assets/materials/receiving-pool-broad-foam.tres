@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bu54of5ecyw6m"]
+
+[ext_resource type="Texture2D" uid="uid://r4qsdvd5vll6" path="res://world/materials/cascade_flow_fields.png" id="fields"]
+[ext_resource type="Shader" uid="uid://cub17pn5if8xg" path="res://world/environment/water-fx/waterfall/assets/shaders/receiving-pool-foam.gdshader" id="shader"]
+
+[resource]
+render_priority = 1
+shader = ExtResource("shader")
+shader_parameter/foam_fields = ExtResource("fields")
+shader_parameter/foam_tint = Color(0.87, 0.88, 0.83, 1)
+shader_parameter/footprint_meters = Vector2(6.66, 8.72)
+shader_parameter/tile_meters = Vector2(3, 1.92)
+shader_parameter/flow_center = Vector2(0, -0.65)
+shader_parameter/texture_offset = Vector2(0.17, 0.63)
+shader_parameter/inner_fade_meters = Vector2(0.63, 1.12)
+shader_parameter/radial_stretch = Vector4(-0.1316, -0.1057, 0.0843, 0.0608)
+shader_parameter/angular_shear = -0.3
+shader_parameter/phase_offset = 0.0
+shader_parameter/mid_footprint_opacity = 0.8
+shader_parameter/contact_band_influence = 0.0
+shader_parameter/lighting_influence = 0.7490196

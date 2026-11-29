@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/environment/weather/terrain_clouds.gdshader" id="1_58kl8"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/clouds/terrain_cloud_banks.png" id="2_culcs"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_58kl8")
+shader_parameter/bank_atlas = ExtResource("2_culcs")
+shader_parameter/bank_color = null
+shader_parameter/distant_color = null
+shader_parameter/drift = null
+shader_parameter/density = null
+shader_parameter/flash = null

@@ -1,0 +1,23 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/normal/trees/broadleaf-oak/broadleaf-oak-02.gltf" id="1_source"]
+
+[resource]
+resource_name = "Broadleaf Oak 02"
+source = ExtResource("1_source")
+density = 1.1
+min_spacing = 8.5
+slope_range = Vector2(0, 25)
+water_placement = 1
+align_to_normal = false
+random_yaw = true
+random_pitch = 2
+scale_mode = 0
+scale_min = Vector3(0.8, 0.8, 0.8)
+scale_max = Vector3(1.2, 1.2, 1.2)
+height_offset = Vector2(-0.18, -0.11)
+support_max_drop = 0.55
+cull_distance = 220.0
+lod_bias = 0.85
+cast_shadows = true
+auto_ground_contact = true

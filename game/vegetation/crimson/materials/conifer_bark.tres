@@ -1,0 +1,14 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://vegetation/crimson/textures/conifer_bark.png" id="1_bark"]
+
+[resource]
+resource_name = "Ridge Fir Bark"
+albedo_color = Color(0.96, 0.95, 0.89, 1)
+albedo_texture = ExtResource("1_bark")
+specular_strength = 0.042
+specular_exponent = 5.0
+wind_enabled = true
+wind_strength = 0.06
+wind_plant_height = 10.3
+wind_speed = 0.74

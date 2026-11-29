@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LegacySpecularMaterial3D" inherits="Material" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A native surface material with independent specular intensity and shininess.
+	</brief_description>
+	<description>
+		Legacy material for meshes and Landscape Paint layers. Use [b]Surface Effects[/b] for snow, vegetation, river banks, and other specialized controls. Each effect shows its settings when enabled.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="alpha_scissor_enabled" type="bool" setter="set_alpha_scissor_enabled" getter="is_alpha_scissor_enabled" default="false">
+			Use the albedo texture alpha to cut holes in the surface. Useful for leaves and other cutout meshes.
+		</member>
+		<member name="alpha_scissor_threshold" type="float" setter="set_alpha_scissor_threshold" getter="get_alpha_scissor_threshold" default="0.5">
+			Pixels with an alpha value below this threshold are discarded.
+		</member>
+		<member name="emission_enabled" type="bool" setter="set_emission_enabled" getter="is_emission_enabled" default="false">
+			Adds authored glow to the material. Enable this to edit the emission tint, texture, and energy.
+		</member>
+		<member name="foliage_soft_lighting_enabled" type="bool" setter="set_foliage_soft_lighting_enabled" getter="is_foliage_soft_lighting_enabled" default="false">
+			Softens directional lighting around the shaded side of foliage. The mask controls where it affects the surface.
+		</member>
+		<member name="gloss_from_normal_alpha" type="bool" setter="set_gloss_from_normal_alpha" getter="is_gloss_from_normal_alpha" default="false">
+			Reads the strength of highlights from the normal map alpha channel. Use this with normal maps that include an authored gloss channel.
+		</member>
+		<member name="gloss_texture" type="Texture2D" setter="set_gloss_texture" getter="get_gloss_texture">
+			Controls highlight strength. Visible when the material uses a separate gloss map.
+		</member>
+		<member name="moss_enabled" type="bool" setter="set_moss_enabled" getter="is_moss_enabled" default="false">
+			Adds moss coloration to upward-facing rock surfaces.
+		</member>
+		<member name="mountain_enabled" type="bool" setter="set_mountain_enabled" getter="is_mountain_enabled" default="false">
+			Use roughness to control the rock's highlights. Projected snow is assigned separately in [member snow_projection].
+		</member>
+		<member name="normal_enabled" type="bool" setter="set_normal_enabled" getter="is_normal_enabled" default="false">
+			Use the normal map to give the surface relief under lighting. When a normal map also supplies gloss, its texture slot remains available.
+		</member>
+		<member name="pale_in_blizzard" type="bool" setter="set_pale_in_blizzard" getter="is_pale_in_blizzard" default="false">
+			Allow the weather controller to lighten and desaturate exposed rock on this mesh during a blizzard. The effect fades with weather transitions and respects the existing snow mask. Find it under [b]Surface Effects &gt; Rock Weather[/b].
+		</member>
+		<member name="shininess_texture" type="Texture2D" setter="set_shininess_texture" getter="get_shininess_texture">
+			Controls highlight width across the surface. Assigning the texture displays the minimum and maximum shininess values.
+		</member>
+		<member name="snow_mask_from_albedo_alpha" type="bool" setter="set_snow_mask_from_albedo_alpha" getter="is_snow_mask_from_albedo_alpha" default="false">
+			When [member snow_surface] is enabled, use the raw albedo texture alpha as the snow coverage. White receives snow lighting and black keeps the regular material lighting. This is independent of the normal map gloss channel.
+		</member>
+		<member name="snow_projection" type="SnowProjection" setter="set_snow_projection" getter="get_snow_projection">
+			Optional projected snow layer for opaque mesh surfaces. Use this to cover parts of a rock or mountain without altering its geometry.
+		</member>
+		<member name="snow_surface" type="bool" setter="set_snow_surface" getter="is_snow_surface" default="false">
+			Enable snow lighting for this material's own surface. Use this for snow banks and as the material of a Landscape Paint target.
+		</member>
+		<member name="specular_enabled" type="bool" setter="set_specular_enabled" getter="is_specular_enabled" default="true">
+			Enable highlights on the dry surface. The River Bank effect can use the same gloss and shininess maps for its wet highlight.
+		</member>
+		<member name="wet_use_mineral_mask" type="bool" setter="set_wet_use_mineral_mask" getter="is_wet_use_mineral_mask" default="false">
+			Vary the wet edge using rock color and normal-map relief.
+		</member>
+		<member name="wet_waterline_enabled" type="bool" setter="set_wet_waterline_enabled" getter="is_wet_waterline_enabled" default="false">
+			Adds darkening and wet highlights along the waterline of a rock or river bank mesh.
+		</member>
+		<member name="wind_enabled" type="bool" setter="set_wind_enabled" getter="is_wind_enabled" default="false">
+			Allow the current weather wind to bend foliage vertices above the root height.
+		</member>
+	</members>
+</class>

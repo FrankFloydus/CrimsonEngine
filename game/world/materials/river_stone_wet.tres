@@ -1,0 +1,24 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://rock_face_03_diff_1k.jpg" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://rock_face_03_nor_gl_1k.png" id="2_normal"]
+
+[resource]
+resource_name = "River Stone Wet"
+albedo_texture = ExtResource("1_albedo")
+albedo_desaturation = 0.58
+normal_enabled = true
+normal_texture = ExtResource("2_normal")
+normal_scale = 0.62
+uv1_scale = Vector3(0.735294118, 0.735294118, 0.735294118)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_enabled = false
+wet_waterline_enabled = true
+wet_reach = 0.46
+wet_darkening = 0.73
+wet_specular_color = Color(0.737255, 0.780392, 0.792157, 1)
+wet_specular_strength = 2.25
+wet_specular_exponent = 142.0
+wet_use_mineral_mask = true
+moss_enabled = false

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://vegetation/crimson/models/coastal-floor-01.res" id="1_mesh"]
+[ext_resource type="ShaderMaterial" path="res://vegetation/crimson/materials/low_groundcover.tres" id="2_material"]
+
+[node name="CoastalFloorCover" type="Node3D"]
+
+[node name="GroundCover" type="MeshInstance3D" parent="."]
+material_override = ExtResource("2_material")
+mesh = ExtResource("1_mesh")

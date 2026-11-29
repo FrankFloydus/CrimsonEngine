@@ -1,0 +1,12 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://montain-massif-2362182791_Snow and rock base color.png" id="1_diffuse"]
+[ext_resource type="Texture2D" path="res://montain-massif-2362182791_Snow and rock normal.png" id="2_normal"]
+
+[resource]
+resource_name = "Snow and rock"
+albedo_texture = ExtResource("1_diffuse")
+normal_enabled = true
+normal_texture = ExtResource("2_normal")
+normal_scale = 1.0
+specular_enabled = false

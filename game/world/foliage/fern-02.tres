@@ -1,0 +1,24 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/normal/plants/fern/fern-02.gltf" id="1_source"]
+
+[resource]
+resource_name = "Fern 02"
+source = ExtResource("1_source")
+density = 22.0
+min_spacing = 1.15
+slope_range = Vector2(0, 33)
+water_placement = 1
+align_to_normal = true
+random_yaw = true
+random_pitch = 3
+scale_mode = 0
+scale_min = Vector3(0.75, 0.75, 0.75)
+scale_max = Vector3(1.25, 1.25, 1.25)
+height_offset = Vector2(-0.035, -0.015)
+support_max_drop = 0.28
+cull_distance = 125.0
+lod_bias = 0.75
+cast_shadows = false
+auto_ground_contact = true
+align_max_angle = 22

@@ -1,0 +1,22 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-grass-01.tscn" id="1_source"]
+
+[resource]
+resource_name = "Coastal Meadow Grass"
+source = ExtResource("1_source")
+density = 235.0
+min_spacing = 0.24
+slope_range = Vector2(0, 44)
+water_placement = 1
+support_max_drop = 0.17
+align_to_normal = true
+align_max_angle = 18.0
+scale_min = Vector3(0.75, 0.75, 0.75)
+scale_max = Vector3(1.2, 1.2, 1.2)
+yaw_range = Vector2(0, 360)
+pitch_range = Vector2(-4, 4)
+roll_range = Vector2(-3, 3)
+height_offset = Vector2(-0.018, -0.003)
+cull_distance = 105.0
+cast_shadows = false

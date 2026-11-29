@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Coastal Driftwood Fallen branch 1726859487 Snowy",
+      "extras": {
+        "preset": "fallen-branch-and-coastal-driftwood",
+        "seed": 1726859487,
+        "height": 0.56,
+        "spread": 1,
+        "density": 0.53,
+        "variant": "branch",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0
+        },
+        "family": "deadwood",
+        "windScale": 0,
+        "index": 711,
+        "label": "Coastal Driftwood",
+        "variantLabel": "Fallen branch",
+        "ordinal": 6,
+        "typeFolder": "coastal-driftwood",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/trees/coastal-driftwood/coastal-driftwood-branch-06.gltf",
+        "binRelativePath": "snowy/trees/coastal-driftwood/coastal-driftwood-branch-06.bin",
+        "category": "trees"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 4404,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 4404,
+      "byteLength": 4404,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8808,
+      "byteLength": 2936,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 11744,
+      "byteLength": 5872,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 17616,
+      "byteLength": 2640,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 20256,
+      "uri": "coastal-driftwood-branch-06.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 367,
+      "max": [
+        0.9090539813041687,
+        0.5600000023841858,
+        0.6903254389762878
+      ],
+      "min": [
+        -1.047839879989624,
+        0,
+        -0.70684415102005
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 367,
+      "max": [
+        1,
+        0.9999344348907471,
+        0.9999818801879883
+      ],
+      "min": [
+        -1,
+        -0.9999344348907471,
+        -0.9999818801879883
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 367,
+      "max": [
+        1,
+        1.8108539581298828
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 367,
+      "max": [
+        1,
+        0.9998114109039307,
+        0.9999918937683105,
+        1
+      ],
+      "min": [
+        -0.999998927116394,
+        -0.9998114109039307,
+        -0.9999985694885254,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 1320,
+      "max": [
+        366
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/c6c931f9c6f21b35b9e5ed628e9b175c3404903684600eeb41f0d7c9ca0370f7.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/eb5fbef4654f0262e5e2591e1590fdf1b866c9704c2ac3de9d889f15e2d8e77e.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

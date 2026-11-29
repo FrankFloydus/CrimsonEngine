@@ -1,0 +1,42 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/camera_blowing_fog.gd" id="1_controller"]
+[ext_resource type="Shader" path="res://world/environment/weather/camera_blowing_fog_motion.gdshader" id="2_motion"]
+[ext_resource type="Shader" path="res://world/environment/weather/camera_blowing_fog.gdshader" id="3_fog"]
+[ext_resource type="Texture3D" path="res://world/environment/weather/cloud_field.res" id="4_field"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_motion"]
+shader = ExtResource("2_motion")
+shader_parameter/box_center = Vector3(0, -0.019984, -4.28098)
+shader_parameter/box_size = Vector3(17.142857, 14.285714, 7.142857)
+shader_parameter/box_minimum = Vector3(-8.571429, -7.148849, -7.853714)
+shader_parameter/acceleration = Vector3(2.306123, 0, -0.194203)
+shader_parameter/radius = 3.928571
+shader_parameter/radius_variation = 0.785714
+shader_parameter/particle_life = 3.3333335
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fog"]
+shader = ExtResource("3_fog")
+shader_parameter/cloud_field = ExtResource("4_field")
+shader_parameter/tint = Color(0.5215687, 0.5215687, 0.5215687, 1)
+shader_parameter/soft_depth = 1.071429
+
+[sub_resource type="QuadMesh" id="QuadMesh_billboard"]
+size = Vector2(1, 1)
+
+[node name="CameraBlowingFog" type="Node3D"]
+process_priority = 100
+script = ExtResource("1_controller")
+
+[node name="BlowingFog" type="GPUParticles3D" parent="."]
+material_override = SubResource("ShaderMaterial_fog")
+cast_shadow = 0
+gi_mode = 0
+emitting = false
+amount = 52
+lifetime = 3.4666667
+fixed_fps = 60
+visibility_aabb = AABB(-14, -12, -13, 28, 24, 18)
+local_coords = true
+process_material = SubResource("ShaderMaterial_motion")
+draw_pass_1 = SubResource("QuadMesh_billboard")

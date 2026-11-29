@@ -1,0 +1,23 @@
+[gd_resource type="SnowProjection" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/packed-snow-color.webp" id="1"]
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/packed-snow-normal.webp" id="2"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/snow-covered-scree/normal.png" id="3"]
+
+[resource]
+resource_name = "Mountain Snow - Light"
+direction = Vector3(0.0, 1.0, 0.0)
+coverage = 0.5454545
+maximum_slope_degrees = 90.0
+edge_softness = 0.1
+noise_repeat_metres = 0.7142857
+noise_strength = 0.46
+albedo_color = Color(0.7183118, 0.7468624, 0.7788682, 1.0)
+albedo_texture = ExtResource("1")
+texture_repeat_metres = 8.0
+normal_texture = ExtResource("2")
+normal_strength = 0.325
+detail_normal_texture = ExtResource("3")
+detail_repeat_metres = 2.0
+detail_normal_strength = 0.12
+specular_strength = 0.06

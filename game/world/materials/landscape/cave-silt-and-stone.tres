@@ -1,0 +1,38 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/caves/cave-silt-and-stone/albedo.png" id="1_2s61g"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/caves/cave-silt-and-stone/specular.png" id="2_sa1nr"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/caves/cave-silt-and-stone/normal.png" id="3_x2lxi"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/caves/cave-silt-and-stone/shininess.png" id="4_6uy81"]
+
+[resource]
+resource_name = "Cave Silt And Stone"
+albedo_texture = ExtResource("1_2s61g")
+normal_enabled = true
+normal_texture = ExtResource("3_x2lxi")
+uv1_scale = Vector3(0.3125, 0.3125, 0.3125)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.3
+gloss_texture = ExtResource("2_sa1nr")
+shininess_texture = ExtResource("4_6uy81")
+shininess_texture_min = 16.5
+shininess_texture_max = 46.5
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.18,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

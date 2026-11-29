@@ -1,0 +1,23 @@
+[gd_resource type="SnowProjection" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/packed-snow-color.webp" id="1"]
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/packed-snow-normal.webp" id="2"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/snow-and-frozen-marsh/snow-covered-scree/normal.png" id="3"]
+
+[resource]
+resource_name = "Heavy Mountain Snow"
+coverage = 0.86
+maximum_slope_degrees = 77.0
+edge_softness = 0.06
+base_fade_metres = 2.9
+noise_repeat_metres = 2.8
+noise_strength = 0.3
+albedo_color = Color(0.91, 0.92, 0.93, 1)
+albedo_texture = ExtResource("1")
+texture_repeat_metres = 8.0
+normal_texture = ExtResource("2")
+normal_strength = 0.65
+detail_normal_texture = ExtResource("3")
+detail_repeat_metres = 1.8
+detail_normal_strength = 0.24
+specular_strength = 0.2

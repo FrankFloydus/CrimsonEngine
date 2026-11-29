@@ -1,0 +1,23 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/snowy/trees/alpine-pine/alpine-pine-02.gltf" id="1_source"]
+
+[resource]
+resource_name = "Snowy Alpine Pine 02"
+source = ExtResource("1_source")
+density = 1.6
+min_spacing = 6.1
+slope_range = Vector2(0, 30)
+water_placement = 1
+align_to_normal = false
+random_yaw = true
+random_pitch = 2
+scale_mode = 0
+scale_min = Vector3(0.8, 0.8, 0.8)
+scale_max = Vector3(1.17, 1.17, 1.17)
+height_offset = Vector2(-0.2, -0.12)
+support_max_drop = 0.6
+cull_distance = 240.0
+lod_bias = 0.75
+cast_shadows = true
+auto_ground_contact = true

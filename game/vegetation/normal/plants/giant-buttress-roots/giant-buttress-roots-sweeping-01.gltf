@@ -1,0 +1,250 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Giant Buttress Roots Sweeping Roots 1834766732",
+      "extras": {
+        "preset": "telvanni-giant-root-props",
+        "seed": 1834766732,
+        "height": 2.15,
+        "spread": 1,
+        "density": 0.7,
+        "variant": "sweeping",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0
+        },
+        "family": "vines",
+        "windScale": 0,
+        "index": 1600,
+        "label": "Giant Buttress Roots",
+        "variantLabel": "Sweeping Roots",
+        "ordinal": 1,
+        "typeFolder": "giant-buttress-roots",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/giant-buttress-roots/giant-buttress-roots-sweeping-01.gltf",
+        "binRelativePath": "normal/plants/giant-buttress-roots/giant-buttress-roots-sweeping-01.bin",
+        "category": "plants"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 34020,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 34020,
+      "byteLength": 34020,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 68040,
+      "byteLength": 22680,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 90720,
+      "byteLength": 45360,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 136080,
+      "byteLength": 27540,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 163620,
+      "uri": "giant-buttress-roots-sweeping-01.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2835,
+      "max": [
+        2.0031538009643555,
+        2.1500000953674316,
+        1.5609464645385742
+      ],
+      "min": [
+        -0.8373724222183228,
+        0,
+        -1.890609622001648
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2835,
+      "max": [
+        0.9998964667320251,
+        0.9972019195556641,
+        0.8660244345664978
+      ],
+      "min": [
+        -0.9998964667320251,
+        -0.9972019195556641,
+        -0.8660244345664978
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2835,
+      "max": [
+        1,
+        2.3465778827667236
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 2835,
+      "max": [
+        0.9999760985374451,
+        0.9611433744430542,
+        0.9999999403953552,
+        1
+      ],
+      "min": [
+        -0.998418390750885,
+        -0.9611433744430542,
+        -0.9999959468841553,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 13770,
+      "max": [
+        2834
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/46259318d5be77f5418ddbd17cf3c6b1d3b19af723c9d7d939bc1fa5f0a03b20.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5ad092df7b1865a711a9fbf1bce794e3d0a62b6f79928fce1ba5d7b863e17919.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

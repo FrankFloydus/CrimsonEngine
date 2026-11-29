@@ -1,0 +1,23 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/normal/trees/woodland-fir/woodland-fir-01.gltf" id="1_source"]
+
+[resource]
+resource_name = "Woodland Fir 01"
+source = ExtResource("1_source")
+density = 1.65
+min_spacing = 6.5
+slope_range = Vector2(0, 28)
+water_placement = 1
+align_to_normal = false
+random_yaw = true
+random_pitch = 2
+scale_mode = 0
+scale_min = Vector3(0.82, 0.82, 0.82)
+scale_max = Vector3(1.18, 1.18, 1.18)
+height_offset = Vector2(-0.16, -0.1)
+support_max_drop = 0.55
+cull_distance = 240.0
+lod_bias = 0.8
+cast_shadows = true
+auto_ground_contact = true

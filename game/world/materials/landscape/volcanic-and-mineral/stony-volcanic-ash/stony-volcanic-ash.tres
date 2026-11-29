@@ -1,0 +1,39 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/stony-volcanic-ash/albedo.png" id="1_hs2qy"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/stony-volcanic-ash/specular.png" id="2_sydxa"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/stony-volcanic-ash/normal.png" id="3_5a305"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/volcanic-and-mineral/stony-volcanic-ash/shininess.png" id="4_k8c5m"]
+
+[resource]
+resource_name = "Stony Volcanic Ash"
+albedo_texture = ExtResource("1_hs2qy")
+normal_enabled = true
+normal_texture = ExtResource("3_5a305")
+uv1_scale = Vector3(0.1923077, 0.1923077, 0.1923077)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.25
+specular_exponent = 33.0
+gloss_texture = ExtResource("2_sydxa")
+shininess_texture = ExtResource("4_k8c5m")
+shininess_texture_min = 18.15
+shininess_texture_max = 51.15
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.12,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

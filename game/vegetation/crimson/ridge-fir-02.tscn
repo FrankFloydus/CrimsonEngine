@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://vegetation/crimson/models/ridge-fir-02-bark.res" id="1_bark"]
+[ext_resource type="ArrayMesh" path="res://vegetation/crimson/models/ridge-fir-02-needles.res" id="2_needles"]
+[ext_resource type="LegacySpecularMaterial3D" path="res://vegetation/crimson/materials/conifer_bark.tres" id="3_bark"]
+[ext_resource type="LegacySpecularMaterial3D" path="res://vegetation/crimson/materials/conifer_needles.tres" id="4_needles"]
+
+[node name="TallRidgeFir" type="Node3D"]
+
+[node name="Bark" type="MeshInstance3D" parent="."]
+extra_cull_margin = 1.86
+material_override = ExtResource("3_bark")
+mesh = ExtResource("1_bark")
+
+[node name="Needles" type="MeshInstance3D" parent="."]
+extra_cull_margin = 1.86
+material_override = ExtResource("4_needles")
+mesh = ExtResource("2_needles")

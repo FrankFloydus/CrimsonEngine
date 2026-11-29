@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://imd6ta80kcjj"]
+
+[ext_resource type="Shader" uid="uid://dwmvjrk5gqjht" path="res://world/materials/cascade_rock.gdshader" id="1"]
+[ext_resource type="Texture2D" uid="uid://cb5krpdtvc618" path="res://rock_face_03_diff_1k.jpg" id="2"]
+[ext_resource type="Texture2D" uid="uid://clav8jtesmayf" path="res://rock_face_03_nor_gl_1k.png" id="3"]
+
+[resource]
+resource_name = "Cascade Rock"
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/rock_albedo = ExtResource("2")
+shader_parameter/rock_normal = ExtResource("3")
+shader_parameter/tile_metres = 4.9970002136075
+shader_parameter/normal_strength = 0.46400002204
+shader_parameter/moss_layer = false

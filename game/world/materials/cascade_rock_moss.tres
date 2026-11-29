@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/materials/cascade_rock.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://rock_face_03_diff_1k.jpg" id="2"]
+[ext_resource type="Texture2D" path="res://rock_face_03_nor_gl_1k.png" id="3"]
+
+[resource]
+resource_name = "Cascade Rock Moss"
+shader = ExtResource("1")
+shader_parameter/rock_albedo = ExtResource("2")
+shader_parameter/rock_normal = ExtResource("3")
+shader_parameter/tile_metres = 0.93
+shader_parameter/normal_strength = 0.48
+shader_parameter/moss_layer = true

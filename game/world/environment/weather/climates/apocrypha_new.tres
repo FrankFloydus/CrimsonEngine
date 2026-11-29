@@ -1,0 +1,26 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/exterior_climate.gd" id="1_climate"]
+
+[resource]
+resource_name = "Apocrypha Climate (Worldspace)"
+script = ExtResource("1_climate")
+sunrise = Vector2(5.5, 10)
+sunset = Vector2(16, 20.5)
+color_extension = 0.5
+sun_alpha_transition = 0.5
+volatility = 0
+sun_disc_enabled = true
+sun_glare_enabled = true
+moon_visibility = Vector2(0, 0)
+moon_phase_days = 3.0
+use_streaming_landmarks = false
+fallback_region = ""
+fallback_record_choices = Array[Vector2i]([Vector2i(67325179, 100)])
+metadata/source_record = "dragonborn.esm:034CFC"
+metadata/source_editor_id = "DLC2ApocryphaClimateNew"
+metadata/source_weather = "dragonborn.esm:034CFB"
+metadata/source_sun_disc = "Sky\\Sun.dds"
+metadata/source_sun_glare = "Sky\\SunGlare.dds"
+metadata/source_stars_model = "Sky\\Stars.nif"
+metadata/source_weather_model = "DLC02\\Effects\\ApocryphaSky.nif"

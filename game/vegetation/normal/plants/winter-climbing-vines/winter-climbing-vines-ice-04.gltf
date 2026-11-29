@@ -1,0 +1,429 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Winter Climbing Vines Iced 3179445217",
+      "extras": {
+        "preset": "dead-ice-and-snow-climbing-vines",
+        "seed": 3179445217,
+        "height": 1.75,
+        "spread": 1,
+        "density": 0.69,
+        "variant": "ice",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.033600000000000005,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.05039999999999999
+        },
+        "family": "vines",
+        "windScale": 0.12,
+        "index": 1546,
+        "label": "Winter Climbing Vines",
+        "variantLabel": "Iced",
+        "ordinal": 4,
+        "typeFolder": "winter-climbing-vines",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/winter-climbing-vines/winter-climbing-vines-ice-04.gltf",
+        "binRelativePath": "normal/plants/winter-climbing-vines/winter-climbing-vines-ice-04.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Petals and accents",
+      "extras": {
+        "role": "accents"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 57984,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 57984,
+      "byteLength": 57984,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 115968,
+      "byteLength": 38656,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 154624,
+      "byteLength": 77312,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 231936,
+      "byteLength": 44928,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 276864,
+      "byteLength": 16380,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 293244,
+      "byteLength": 16380,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 309624,
+      "byteLength": 10920,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 320544,
+      "byteLength": 21840,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 342384,
+      "byteLength": 10292,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 352676,
+      "uri": "winter-climbing-vines-ice-04.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        1.2067922353744507,
+        1.75,
+        0.6127175688743591
+      ],
+      "min": [
+        -1.2388995885849,
+        0,
+        -0.22974401712417603
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        0.999946653842926,
+        0.9999998807907104,
+        0.9509885907173157
+      ],
+      "min": [
+        -0.999946653842926,
+        -0.9999998807907104,
+        -0.9509885907173157
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        1,
+        3.313697576522827
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 4832,
+      "max": [
+        0.9986846446990967,
+        0.9170877933502197,
+        0.9999999403953552,
+        1
+      ],
+      "min": [
+        -0.996778666973114,
+        -0.9170875549316406,
+        -0.9999969005584717,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 22464,
+      "max": [
+        4831
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1365,
+      "max": [
+        1.1600888967514038,
+        1.5862007141113281,
+        0.5990467071533203
+      ],
+      "min": [
+        -1.2008405923843384,
+        0.23019126057624817,
+        -0.12057363241910934
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1365,
+      "max": [
+        1,
+        0.9984330534934998,
+        0.951028048992157
+      ],
+      "min": [
+        -0.80901700258255,
+        -0.9754731059074402,
+        -0.951028048992157
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1365,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1365,
+      "max": [
+        0.9506322741508484,
+        0.4249291718006134,
+        0.9999997615814209,
+        1
+      ],
+      "min": [
+        -0.9509223103523254,
+        -0.44446441531181335,
+        -0.9998811483383179,
+        -1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 5145,
+      "max": [
+        1364
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Petals and accents"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Petals and accents color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Petals and accents normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/46259318d5be77f5418ddbd17cf3c6b1d3b19af723c9d7d939bc1fa5f0a03b20.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/5ad092df7b1865a711a9fbf1bce794e3d0a62b6f79928fce1ba5d7b863e17919.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/3ccd5bd5b68f170292b61634f74a547d314c7bbbff26f17f39c8e2ad39f66200.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/cb5f2523ae0232d58ea14630ea3d06065feee4b71b678984ef372628dbcb9c97.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

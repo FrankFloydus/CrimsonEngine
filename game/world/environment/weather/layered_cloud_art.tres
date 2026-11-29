@@ -1,0 +1,36 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/cloud_art.gd" id="1_art"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_cirrocumulus.png" id="2_cirrocumulus"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cirrus_silk.png" id="3_high_veil"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_upper_mixed.png" id="4_upper_mixed"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/fair_cumulus.png" id="5_fair"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_broken_dense.png" id="6_broken_dense"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_overcast.png" id="7_overcast"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_scud.png" id="8_scud"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_lower_bank_strip.png" id="9_low_bank"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/horizon_cloud_banks.png" id="10_horizon"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/cloud_snow.png" id="11_snow"]
+
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/wet_overcast.png" id="12_wet_overcast"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/wet_scud.png" id="13_wet_scud"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/winter_stratus.png" id="14_wet_snow"]
+[ext_resource type="Texture2D" path="res://world/environment/weather/layered_clouds/wet_overcast.png" id="15_wet_thunder"]
+
+[resource]
+resource_name = "Outdoor cloud artwork"
+script = ExtResource("1_art")
+cirrocumulus = ExtResource("2_cirrocumulus")
+high_veil = ExtResource("3_high_veil")
+upper_mixed = ExtResource("4_upper_mixed")
+fair = ExtResource("5_fair")
+broken_dense = ExtResource("6_broken_dense")
+overcast = ExtResource("7_overcast")
+scud = ExtResource("8_scud")
+lower_bank_strip = ExtResource("9_low_bank")
+horizon = ExtResource("10_horizon")
+snow = ExtResource("11_snow")
+wet_overcast = ExtResource("12_wet_overcast")
+wet_scud = ExtResource("13_wet_scud")
+wet_snow = ExtResource("14_wet_snow")
+wet_thunder = ExtResource("15_wet_thunder")

@@ -1,0 +1,22 @@
+[gd_resource type="CrimsonFoliageType" format=3]
+
+[ext_resource type="PackedScene" path="res://vegetation/crimson/coastal-floor-01.tscn" id="1_source"]
+
+[resource]
+resource_name = "Coastal Floor Cover"
+source = ExtResource("1_source")
+density = 280.0
+min_spacing = 0.44
+slope_range = Vector2(0, 27)
+water_placement = 1
+support_max_drop = 0.17
+align_to_normal = true
+align_max_angle = 22.0
+scale_min = Vector3(0.78, 0.78, 0.78)
+scale_max = Vector3(1.22, 1.22, 1.22)
+yaw_range = Vector2(0, 360)
+pitch_range = Vector2(-2, 2)
+roll_range = Vector2(-2, 2)
+height_offset = Vector2(-0.025, -0.007)
+cull_distance = 78.0
+cast_shadows = false

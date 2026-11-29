@@ -1,0 +1,10 @@
+[configuration]
+
+entry_symbol = "cave_native_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+
+windows.x86_64 = "./bin/cave_native.dll"
+linux.x86_64 = "./bin/cave_native.so"
+macos = "./bin/cave_native.dylib"

@@ -1,0 +1,230 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/caves/modules/rock_hugging_stair_mesh.res" id="1_stonework"]
+
+[sub_resource type="ConcavePolygonShape3D" id="RampAndLanding"]
+data = PackedVector3Array(-2.7, 0, 2.75, -0.46, -1.5, -1.75, -0.46, 0, 2.75, -2.7, 0, 2.75, -2.7, -1.5, -1.75, -0.46, -1.5, -1.75, -2.7, 0, 3.4, -0.46, 0, 2.75, -0.46, 0, 3.4, -2.7, 0, 3.4, -2.7, 0, 2.75, -0.46, 0, 2.75, 0.46, -3, 2.75, 2.7, -1.5, -1.75, 2.7, -3, 2.75, 0.46, -3, 2.75, 0.46, -1.5, -1.75, 2.7, -1.5, -1.75, 0.46, -3, 3.4, 2.7, -3, 2.75, 2.7, -3, 3.4, 0.46, -3, 3.4, 0.46, -3, 2.75, 2.7, -3, 2.75, -2.7, -1.5, -1.75, 2.7, -1.5, -3.35, 2.7, -1.5, -1.75, -2.7, -1.5, -1.75, -2.7, -1.5, -3.35, 2.7, -1.5, -3.35)
+
+[sub_resource type="BoxShape3D" id="Box_UpperFlight"]
+size = Vector3(2.34, 2.83, 4.943416)
+
+[sub_resource type="BoxShape3D" id="Box_UpperThroat"]
+size = Vector3(2.36, 2.85, 1.7)
+
+[sub_resource type="BoxShape3D" id="Box_UpperOutsideRail"]
+size = Vector3(0.26, 0.88, 4.943416)
+
+[sub_resource type="BoxShape3D" id="Box_UpperArchLeft"]
+size = Vector3(0.29, 1.82, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box_UpperArchRight"]
+size = Vector3(0.29, 1.82, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box_LowerFlight"]
+size = Vector3(2.34, 2.83, 4.943416)
+
+[sub_resource type="BoxShape3D" id="Box_LowerThroat"]
+size = Vector3(2.36, 2.85, 1.7)
+
+[sub_resource type="BoxShape3D" id="Box_LowerOutsideRail"]
+size = Vector3(0.26, 0.88, 4.943416)
+
+[sub_resource type="BoxShape3D" id="Box_LowerArchLeft"]
+size = Vector3(0.29, 1.82, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box_LowerArchRight"]
+size = Vector3(0.29, 1.82, 0.34)
+
+[sub_resource type="BoxShape3D" id="Box_LandingAir"]
+size = Vector3(5.53, 2.81, 2.47)
+
+[sub_resource type="BoxShape3D" id="Box_DividerContact"]
+size = Vector3(0.62, 3.37, 4.24)
+
+[sub_resource type="BoxShape3D" id="Box_BackContact"]
+size = Vector3(5.82, 2.42, 0.68)
+
+[sub_resource type="BoxShape3D" id="Box_UpperDivider"]
+size = Vector3(0.79, 1.08, 4.803416)
+
+[sub_resource type="BoxShape3D" id="Box_LowerDivider"]
+size = Vector3(0.79, 1.08, 4.803416)
+
+[sub_resource type="BoxShape3D" id="Box_BackRail"]
+size = Vector3(5.41, 0.84, 0.24)
+
+[sub_resource type="BoxShape3D" id="Box_LeftLandingRail"]
+size = Vector3(0.23, 0.84, 1.64)
+
+[sub_resource type="BoxShape3D" id="Box_RightLandingRail"]
+size = Vector3(0.23, 0.84, 1.64)
+
+[node name="RockHuggingStair" type="Node3D"]
+
+[node name="DressedStone" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_stonework")
+
+[node name="Connections" type="Node3D" parent="."]
+
+[node name="Upper" type="Marker3D" parent="Connections"]
+position = Vector3(-1.58, 0, 3.4)
+rotation = Vector3(0, 3.141593, 0)
+metadata/width = 2.24
+metadata/height = 2.52
+
+[node name="Lower" type="Marker3D" parent="Connections"]
+position = Vector3(1.58, -3, 3.4)
+rotation = Vector3(0, 3.141593, 0)
+metadata/width = 2.24
+metadata/height = 2.52
+
+[node name="WalkRoute" type="Node3D" parent="."]
+
+[node name="UpperSocket" type="Marker3D" parent="WalkRoute"]
+position = Vector3(-1.58, 0, 3.4)
+
+[node name="UpperThroat" type="Marker3D" parent="WalkRoute"]
+position = Vector3(-1.58, 0, 2.75)
+
+[node name="UpperMid" type="Marker3D" parent="WalkRoute"]
+position = Vector3(-1.58, -0.75, 0.5)
+
+[node name="UpperFoot" type="Marker3D" parent="WalkRoute"]
+position = Vector3(-1.58, -1.5, -1.75)
+
+[node name="LandingWest" type="Marker3D" parent="WalkRoute"]
+position = Vector3(-1.58, -1.5, -2.64)
+
+[node name="LandingEast" type="Marker3D" parent="WalkRoute"]
+position = Vector3(1.58, -1.5, -2.64)
+
+[node name="LowerHead" type="Marker3D" parent="WalkRoute"]
+position = Vector3(1.58, -1.5, -1.75)
+
+[node name="LowerMid" type="Marker3D" parent="WalkRoute"]
+position = Vector3(1.58, -2.25, 0.5)
+
+[node name="LowerThroat" type="Marker3D" parent="WalkRoute"]
+position = Vector3(1.58, -3, 2.75)
+
+[node name="LowerSocket" type="Marker3D" parent="WalkRoute"]
+position = Vector3(1.58, -3, 3.4)
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="ContinuousWalkSurface" type="CollisionShape3D" parent="Collision"]
+shape = SubResource("RampAndLanding")
+
+[node name="Clearances" type="StaticBody3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="RockContacts" type="StaticBody3D" parent="."]
+collision_layer = 0
+collision_mask = 0
+
+[node name="UpperFlight" type="CollisionShape3D" parent="Clearances"]
+position = Vector3(-1.58, 0.4785449, 0.09048504)
+rotation = Vector3(-0.3217506, 0, 0)
+shape = SubResource("Box_UpperFlight")
+disabled = true
+
+[node name="UpperThroat" type="CollisionShape3D" parent="Clearances"]
+position = Vector3(-1.58, 1.3, 2.88)
+shape = SubResource("Box_UpperThroat")
+disabled = true
+
+[node name="UpperOutsideRail" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-2.83, -0.47, 0.5)
+rotation = Vector3(-0.3217506, 0, 0)
+shape = SubResource("Box_UpperOutsideRail")
+
+[node name="UpperArchLeft" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-2.9, 0.89, 3.14)
+shape = SubResource("Box_UpperArchLeft")
+
+[node name="UpperArchRight" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-0.26, 0.89, 3.14)
+shape = SubResource("Box_UpperArchRight")
+
+[node name="LowerFlight" type="CollisionShape3D" parent="Clearances"]
+position = Vector3(1.58, -1.021455, 0.909515)
+rotation = Vector3(0.3217506, 0, 0)
+shape = SubResource("Box_LowerFlight")
+disabled = true
+
+[node name="LowerThroat" type="CollisionShape3D" parent="Clearances"]
+position = Vector3(1.58, -1.7, 2.88)
+shape = SubResource("Box_LowerThroat")
+disabled = true
+
+[node name="LowerOutsideRail" type="CollisionShape3D" parent="Collision"]
+position = Vector3(2.83, -1.97, 0.5)
+rotation = Vector3(0.3217506, 0, 0)
+shape = SubResource("Box_LowerOutsideRail")
+
+[node name="LowerArchLeft" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0.26, -2.11, 3.14)
+shape = SubResource("Box_LowerArchLeft")
+
+[node name="LowerArchRight" type="CollisionShape3D" parent="Collision"]
+position = Vector3(2.9, -2.11, 3.14)
+shape = SubResource("Box_LowerArchRight")
+
+[node name="LandingAir" type="CollisionShape3D" parent="Clearances"]
+position = Vector3(0, -0.23, -2.34)
+shape = SubResource("Box_LandingAir")
+disabled = true
+
+[node name="DividerContact" type="CollisionShape3D" parent="RockContacts"]
+position = Vector3(0, -1.23, 0.59)
+shape = SubResource("Box_DividerContact")
+disabled = true
+
+[node name="BackContact" type="CollisionShape3D" parent="RockContacts"]
+position = Vector3(0, -0.93, -3.54)
+shape = SubResource("Box_BackContact")
+disabled = true
+
+[node name="UpperDivider" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, -0.44, 0.63)
+rotation = Vector3(-0.3217506, 0, 0)
+shape = SubResource("Box_UpperDivider")
+
+[node name="LowerDivider" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, -1.94, 0.63)
+rotation = Vector3(0.3217506, 0, 0)
+shape = SubResource("Box_LowerDivider")
+
+[node name="BackRail" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, -1.25, -3.42)
+shape = SubResource("Box_BackRail")
+
+[node name="LeftLandingRail" type="CollisionShape3D" parent="Collision"]
+position = Vector3(-2.79, -1.28, -2.55)
+shape = SubResource("Box_LeftLandingRail")
+
+[node name="RightLandingRail" type="CollisionShape3D" parent="Collision"]
+position = Vector3(2.79, -1.28, -2.55)
+shape = SubResource("Box_RightLandingRail")
+
+[node name="LandingBounce" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.76, -2.42)
+light_color = Color(0.87, 0.89, 1, 1)
+light_energy = 1.12
+omni_range = 5
+omni_attenuation = 1.35
+
+[node name="UpperBounce" type="OmniLight3D" parent="."]
+position = Vector3(-1.56, 1.58, 1.52)
+light_color = Color(1, 0.89, 0.74, 1)
+light_energy = 0.8
+omni_range = 4.8
+omni_attenuation = 1.35
+
+[node name="LowerBounce" type="OmniLight3D" parent="."]
+position = Vector3(1.52, -0.97, 1.86)
+light_color = Color(0.78, 0.87, 1, 1)
+light_energy = 0.74
+omni_range = 4.5
+omni_attenuation = 1.35

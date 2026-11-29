@@ -1,0 +1,609 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Saguaro Stand 1482411024 Snowy",
+      "extras": {
+        "preset": "saguaro-and-branched-columnar-cactus",
+        "seed": 1482411024,
+        "height": 5.3,
+        "spread": 1,
+        "density": 0.68,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.005600000000000001,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.0084
+        },
+        "family": "dryland",
+        "windScale": 0.02,
+        "index": 1481,
+        "label": "Saguaro Stand",
+        "variantLabel": "",
+        "ordinal": 1,
+        "typeFolder": "saguaro-stand",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/plants/saguaro-stand/saguaro-stand-01.gltf",
+        "binRelativePath": "snowy/plants/saguaro-stand/saguaro-stand-01.bin",
+        "category": "plants"
+      },
+      "children": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Petals and accents",
+      "extras": {
+        "role": "accents"
+      },
+      "mesh": 1
+    },
+    {
+      "name": "Seed heads",
+      "extras": {
+        "role": "seeds"
+      },
+      "mesh": 2
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 60768,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 60768,
+      "byteLength": 60768,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 121536,
+      "byteLength": 40512,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 162048,
+      "byteLength": 81024,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 243072,
+      "byteLength": 59616,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 302688,
+      "byteLength": 1176,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 303864,
+      "byteLength": 1176,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 305040,
+      "byteLength": 784,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 305824,
+      "byteLength": 1568,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 307392,
+      "byteLength": 672,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 308064,
+      "byteLength": 43332,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 351396,
+      "byteLength": 43332,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 394728,
+      "byteLength": 28888,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 423616,
+      "byteLength": 57776,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 481392,
+      "byteLength": 7392,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 488784,
+      "uri": "saguaro-stand-01.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 5064,
+      "max": [
+        1.633003830909729,
+        5.296005725860596,
+        1.848819375038147
+      ],
+      "min": [
+        -1.469360113143921,
+        0,
+        -1.8116023540496826
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 5064,
+      "max": [
+        0.9997051358222961,
+        0.9999989867210388,
+        0.9994843006134033
+      ],
+      "min": [
+        -0.9999878406524658,
+        -0.9999904632568359,
+        -0.9996750354766846
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 5064,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 5064,
+      "max": [
+        0.9998795390129089,
+        0.9801320433616638,
+        0.9999997019767761,
+        1
+      ],
+      "min": [
+        -0.9999452233314514,
+        -0.9794995188713074,
+        -0.999992311000824,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 29808,
+      "max": [
+        5063
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 98,
+      "max": [
+        -0.7378940582275391,
+        3.886537551879883,
+        -1.349127173423767
+      ],
+      "min": [
+        -1.1042802333831787,
+        3.750653028488159,
+        -1.713971495628357
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 98,
+      "max": [
+        0.7950000166893005,
+        0.9600090384483337,
+        0.7517758011817932
+      ],
+      "min": [
+        -0.7616860866546631,
+        0.5975103378295898,
+        -0.7983595728874207
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 98,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 98,
+      "max": [
+        0.9612088203430176,
+        0.12267041206359863,
+        0.9711133241653442,
+        1
+      ],
+      "min": [
+        -0.9969436526298523,
+        -0.1261361837387085,
+        -0.9941360354423523,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 336,
+      "max": [
+        97
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 3611,
+      "max": [
+        1.708235263824463,
+        5.300000190734863,
+        1.8817963600158691
+      ],
+      "min": [
+        -1.5313125848770142,
+        0.7034887075424194,
+        -1.8469096422195435
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 3611,
+      "max": [
+        1,
+        1,
+        0.9367417693138123
+      ],
+      "min": [
+        -1,
+        -1,
+        -0.9963693022727966
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 3611,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 3611,
+      "max": [
+        0.9984053373336792,
+        0.9044415354728699,
+        1,
+        1
+      ],
+      "min": [
+        -0.9996635317802429,
+        -0.9241489171981812,
+        -1,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 3696,
+      "max": [
+        3610
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Foliage"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Petals and accents"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 4,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 5,
+        "texCoord": 0
+      },
+      "doubleSided": true,
+      "name": "Seed heads"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Foliage normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Petals and accents color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Petals and accents normal"
+    },
+    {
+      "sampler": 4,
+      "source": 4,
+      "name": "Seed heads color"
+    },
+    {
+      "sampler": 5,
+      "source": 5,
+      "name": "Seed heads normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/d8e4ba31258ff0424d922ba4328127a83fa6f956f9785520915c65d27c4836ce.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/fed913c9de0221315f091ef03f5b88dc37c36688e9d370b0f2dd9bcd78cd1791.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/b6e5472973c648f59fd4f606f28703f036ea0d84f9d71b7867d79155719dd26f.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/004c149f7c6ee3e81ed7d30fe97df6d7574a109c7d86cea886f17f5a94ba0ef1.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/0c66503e28d1d551fb4edcb3c78696cf89b225913d4869c7c3812c4547bbaaf7.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/cd677d72724f8387757e3f0ae653721024259a3f0d08629a0bc545ab88b05b5a.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "TANGENT": 13
+          },
+          "indices": 14,
+          "material": 2
+        }
+      ]
+    }
+  ]
+}

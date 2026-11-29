@@ -1,0 +1,22 @@
+[gd_resource type="CrimsonWaterProfile" format=3]
+
+[resource]
+resource_name = "Coast Water"
+shallow_color = Color(0.21, 0.23, 0.19, 1)
+deep_color = Color(0.060, 0.106, 0.124, 1)
+reflection_tint = Color(0.48, 0.57, 0.64, 1)
+optical_fog_near = 0.0
+optical_fog_far = 2.25
+optical_fog_exponent = 0.70
+reflectivity = 0.80
+fresnel_f0 = 0.10
+reflection_normal_strength = 0.42
+refraction_displacement = 0.50
+reflection_depth_weight = 0.30
+refraction_depth_weight = 0.95
+normal_depth_weight = 0.10
+specular_depth_weight = 0.90
+sun_specular_power = 1050.0
+sun_specular_magnitude = 2.40
+sparkle_power = 3025.0
+sparkle_magnitude = 0.90

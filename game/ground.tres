@@ -1,0 +1,17 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3 uid="uid://c67hngbteb1yq"]
+
+[ext_resource type="Texture2D" uid="uid://draoi3locgd3m" path="res://mud_forest_diff_1k.jpg" id="1_pdue5"]
+[ext_resource type="Texture2D" uid="uid://d3jw7y30va2gn" path="res://mud_forest_nor_gl_1k.png" id="2_u0xyw"]
+[ext_resource type="Texture2D" uid="uid://djygog56kmu3u" path="res://world/terrain/mud_forest_specular.png" id="3_specular"]
+
+[resource]
+resource_name = "Forest Ground"
+albedo_texture = ExtResource("1_pdue5")
+normal_enabled = true
+normal_texture = ExtResource("2_u0xyw")
+normal_scale = 1.33
+uv1_scale = Vector3(0.156, 0.156, 0.156)
+specular_enabled = true
+gloss_texture = ExtResource("3_specular")
+specular_strength = 0.07
+specular_exponent = 30.0

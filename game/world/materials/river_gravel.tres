@@ -1,0 +1,13 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/river_gravel_albedo.png" id="gravel"]
+[ext_resource type="Texture2D" path="res://world/materials/river_gravel_normal.png" id="normal"]
+
+[resource]
+resource_name = "River Gravel"
+albedo_texture = ExtResource("gravel")
+normal_enabled = true
+normal_texture = ExtResource("normal")
+normal_scale = 0.65
+uv1_scale = Vector3(0.29, 0.29, 0.29)
+specular_enabled = false

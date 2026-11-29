@@ -1,0 +1,38 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/landscape/forest-floor/frosted-woodland-litter/albedo.png" id="1_febv7"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/forest-floor/frosted-woodland-litter/specular.png" id="2_65esb"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/forest-floor/frosted-woodland-litter/normal.png" id="3_885gc"]
+[ext_resource type="Texture2D" path="res://world/materials/landscape/forest-floor/frosted-woodland-litter/shininess.png" id="4_uueky"]
+
+[resource]
+resource_name = "Frosted Woodland Litter"
+albedo_texture = ExtResource("1_febv7")
+normal_enabled = true
+normal_texture = ExtResource("3_885gc")
+uv1_scale = Vector3(0.29411763, 0.29411763, 0.29411763)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+specular_strength = 0.21
+gloss_texture = ExtResource("2_65esb")
+shininess_texture = ExtResource("4_uueky")
+shininess_texture_min = 16.5
+shininess_texture_max = 46.5
+wet_reach = 0.42
+wet_darkening = 0.4
+wet_specular_strength = 1.0
+wet_shininess_texture_min = 8.0
+wet_shininess_texture_max = 192.0
+metadata/_surface_map_settings = {
+"options": {
+&"feature_scale": 0.85,
+&"invert_relief": false,
+&"normal_strength": 1.08,
+&"shininess_detail": 0.3,
+&"shininess_level": 0.45,
+&"specular_detail": 0.34,
+&"specular_level": 0.31,
+&"wrap": true
+},
+"source_override": ""
+}

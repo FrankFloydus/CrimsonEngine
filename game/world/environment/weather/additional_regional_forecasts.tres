@@ -1,0 +1,447 @@
+[gd_resource type="Resource" format=3 uid="uid://cc5o0k2uiftkd"]
+
+[ext_resource type="Script" uid="uid://b0gm3gfq233pt" path="res://world/environment/weather/regional_forecast_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://cbe0l3cc42330" path="res://world/environment/weather/regional_weather_forecast.gd" id="2_forecast"]
+
+[sub_resource type="Resource" id="apocrypha"]
+resource_name = "DLC2ApocryphaRegion"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(67325179, 100)])
+metadata/source_record = "dragonborn.esm:071E66"
+
+[sub_resource type="Resource" id="blackreach"]
+resource_name = "BlackreachRegion"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(298004, 100)])
+metadata/source_record = "skyrim.esm:048C2E"
+
+[sub_resource type="Resource" id="blue_palace"]
+resource_name = "WeatherBluePalaceWing"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1071429, 100)])
+metadata/source_record = "skyrim.esm:0A9783"
+
+[sub_resource type="Resource" id="blue_palace_arena"]
+resource_name = "WeatherBluePalaceWingARENA"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1071426, 100)])
+metadata/source_record = "skyrim.esm:105940"
+
+[sub_resource type="Resource" id="blue_palace_fear"]
+resource_name = "WeatherBluePalaceWingFEAR"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1071427, 100)])
+metadata/source_record = "skyrim.esm:10593E"
+
+[sub_resource type="Resource" id="blue_palace_nightmare"]
+resource_name = "WeatherBluePalaceWingNMARE"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1071428, 100)])
+metadata/source_record = "skyrim.esm:10593F"
+
+[sub_resource type="Resource" id="coast_fog"]
+resource_name = "WeatherCoastFog"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090101, 100)])
+metadata/source_record = "skyrim.esm:10FE79"
+
+[sub_resource type="Resource" id="da02"]
+resource_name = "WeatherDA02"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1072960, 100)])
+metadata/source_record = "skyrim.esm:105F3F"
+
+[sub_resource type="Resource" id="darklight_tower"]
+resource_name = "WeatherDarklightTower"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090109, 30), Vector2i(1090110, 25), Vector2i(1090108, 25), Vector2i(317435, 20)])
+metadata/source_record = "skyrim.esm:10474E"
+
+[sub_resource type="Resource" id="deepwood_redoubt"]
+resource_name = "WeatherDeepwoodRedoubt"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 35), Vector2i(1090117, 30), Vector2i(1090116, 20), Vector2i(819745, 5), Vector2i(1106416, 5), Vector2i(1106415, 5)])
+metadata/source_record = "skyrim.esm:106634"
+
+[sub_resource type="Resource" id="dragonsreach"]
+resource_name = "WhiterunDragonsreachWeather"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090115, 50), Vector2i(1090112, 40), Vector2i(1106413, 5), Vector2i(1106414, 5)])
+metadata/source_record = "skyrim.esm:10AFC5"
+
+[sub_resource type="Resource" id="fall_forest_no_precip"]
+resource_name = "WeatherFallForestNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090111, 40), Vector2i(1090107, 40), Vector2i(1090110, 10), Vector2i(1106411, 5), Vector2i(1106412, 5)])
+metadata/source_record = "skyrim.esm:1046CC"
+
+[sub_resource type="Resource" id="fallowstone"]
+resource_name = "WeatherFallowstone"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 35), Vector2i(1090117, 30), Vector2i(1090116, 20), Vector2i(819745, 5), Vector2i(1106416, 5), Vector2i(1106415, 5)])
+metadata/source_record = "skyrim.esm:106632"
+
+[sub_resource type="Resource" id="forgotten_vale_boss"]
+resource_name = "DLC01WeatherFVBoss"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090115, 43), Vector2i(1090112, 43), Vector2i(1106413, 7), Vector2i(1106414, 7)])
+metadata/source_record = "dawnguard.esm:0029E5"
+
+[sub_resource type="Resource" id="forgotten_vale_canyon"]
+resource_name = "DLC01WeatherCanyon"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 25), Vector2i(1090103, 20), Vector2i(1090106, 20), Vector2i(819742, 10), Vector2i(1106410, 10), Vector2i(819745, 10), Vector2i(1106409, 5)])
+metadata/source_record = "dawnguard.esm:01A880"
+
+[sub_resource type="Resource" id="forgotten_vale_grove"]
+resource_name = "DLC01WeatherGrove"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(819742, 90), Vector2i(317435, 10)])
+metadata/source_record = "dawnguard.esm:005099"
+
+[sub_resource type="Resource" id="forgotten_vale_ice"]
+resource_name = "DLC01WeatherIce"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(33623568, 25), Vector2i(33623567, 20), Vector2i(33623563, 20), Vector2i(317435, 15), Vector2i(33623566, 15), Vector2i(819745, 5)])
+metadata/source_record = "dawnguard.esm:0191D3"
+
+[sub_resource type="Resource" id="forgotten_vale_playground"]
+resource_name = "DLC01WeatherPlayground"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(33623567, 30), Vector2i(33623566, 25), Vector2i(33623568, 20), Vector2i(317435, 15), Vector2i(819745, 10)])
+metadata/source_record = "dawnguard.esm:0191D2"
+
+[sub_resource type="Resource" id="fx_light_blue_cave"]
+resource_name = "FXLightRegionCaveBlueSkylight"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(453979, 100)])
+metadata/source_record = "skyrim.esm:06ED5C"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="fx_light_day_night_inversion"]
+resource_name = "FXLightRegionInvertDayNight"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(453978, 100)])
+metadata/source_record = "skyrim.esm:06ED59"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="fx_light_pale_cave"]
+resource_name = "FXLightRegionCaveBluePale"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(482789, 100)])
+metadata/source_record = "skyrim.esm:075DE6"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_solitude_windows"]
+resource_name = "FXLightRegionInvertWindowSolitude"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(388474, 100)])
+metadata/source_record = "skyrim.esm:05ED99"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="fx_light_sunlight"]
+resource_name = "FXLightRegionSunlight"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(480399, 100)])
+metadata/source_record = "skyrim.esm:07548E"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_sunlight_white"]
+resource_name = "FXLightRegionSunlightWhite"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(480401, 100)])
+metadata/source_record = "skyrim.esm:075492"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_warm_inversion"]
+resource_name = "FXlightRegioninvertWarm"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(489423, 100)])
+metadata/source_record = "skyrim.esm:0777D0"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_whiterun_lights"]
+resource_name = "FXLightRegionInvertLightsWhiterun"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(534570, 100)])
+metadata/source_record = "skyrim.esm:08282B"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="fx_light_whiterun_windows"]
+resource_name = "FXLightRegionInvertWindowWhiterun"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(534394, 100)])
+metadata/source_record = "skyrim.esm:08277B"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="fx_light_windhelm_windows"]
+resource_name = "FXLightRegionInvertWindowWindhelm"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(716420, 100)])
+metadata/source_record = "skyrim.esm:0AEE85"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_windhelm_windows_2"]
+resource_name = "FXLightRegionInvertWindowWindhelm2"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(969878, 100)])
+metadata/source_record = "skyrim.esm:0ECC97"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 50
+
+[sub_resource type="Resource" id="fx_light_winterhold_invert"]
+resource_name = "FXLightRegionWinterholdInvert"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1104403, 100)])
+metadata/source_record = "skyrim.esm:10DA12"
+metadata/source_worldspace = "skyrim.esm:06ED38"
+metadata/source_priority = 100
+
+[sub_resource type="Resource" id="japhets_folly"]
+resource_name = "WeatherJaphetsFolly"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090101, 50), Vector2i(317435, 35), Vector2i(819745, 15)])
+metadata/source_record = "skyrim.esm:069E2B"
+
+[sub_resource type="Resource" id="karthspire_redoubt"]
+resource_name = "WeatherKarthspireRedoubt"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1074741, 100)])
+metadata/source_record = "skyrim.esm:106631"
+
+[sub_resource type="Resource" id="labyrinthian"]
+resource_name = "WeatherLabyrinthian"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 70), Vector2i(1090101, 15), Vector2i(819745, 10), Vector2i(1106407, 5)])
+metadata/source_record = "skyrim.esm:106667"
+
+[sub_resource type="Resource" id="labyrinthian_maze"]
+resource_name = "WeatherLabyrinthianMaze"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 70), Vector2i(1090101, 15), Vector2i(819745, 10), Vector2i(1106407, 5)])
+metadata/source_record = "skyrim.esm:106668"
+
+[sub_resource type="Resource" id="markarth"]
+resource_name = "WeatherMarkarth"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090106, 45), Vector2i(1090103, 25), Vector2i(1090105, 15), Vector2i(1090104, 5), Vector2i(1106410, 5), Vector2i(1106409, 5)])
+metadata/source_record = "skyrim.esm:07042F"
+
+[sub_resource type="Resource" id="marsh_no_precip"]
+resource_name = "WeatherTundraMarshNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090099, 44), Vector2i(1090098, 28), Vector2i(1090096, 18), Vector2i(1106406, 5), Vector2i(1106405, 5)])
+metadata/source_record = "skyrim.esm:1046C8"
+
+[sub_resource type="Resource" id="mountains_no_precip"]
+resource_name = "WeatherMountainsNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090117, 50), Vector2i(1090116, 40), Vector2i(1106415, 5), Vector2i(1106416, 5)])
+metadata/source_record = "skyrim.esm:1046CB"
+
+[sub_resource type="Resource" id="rain_lighting"]
+resource_name = "FXRainyRegion"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(819743, 100)])
+metadata/source_record = "skyrim.esm:10C1B5"
+
+[sub_resource type="Resource" id="raven_rock"]
+resource_name = "WeatherRavenRock01"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(67335353, 35), Vector2i(67335352, 35), Vector2i(67312320, 15), Vector2i(67208305, 15)])
+metadata/source_record = "dragonborn.esm:0374BC"
+
+[sub_resource type="Resource" id="riften"]
+resource_name = "WeatherRiften"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1113726, 90), Vector2i(1090111, 5), Vector2i(1090107, 5)])
+metadata/source_record = "skyrim.esm:07042E"
+
+[sub_resource type="Resource" id="riften_exterior"]
+resource_name = "WeatherFFRiften"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1113726, 90), Vector2i(1090107, 5), Vector2i(1090111, 5)])
+metadata/source_record = "skyrim.esm:10FDC5"
+
+[sub_resource type="Resource" id="skaal_village"]
+resource_name = "WeatherSkaalVillage01"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(819745, 35), Vector2i(1090117, 25), Vector2i(317435, 25), Vector2i(1106415, 15)])
+metadata/source_record = "dragonborn.esm:037562"
+
+[sub_resource type="Resource" id="skuldafn"]
+resource_name = "WeatherSkuldafn"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1067700, 100)])
+metadata/source_record = "skyrim.esm:104AB3"
+
+[sub_resource type="Resource" id="snow_country_no_precip"]
+resource_name = "WeatherSnowNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090117, 50), Vector2i(1090116, 40), Vector2i(1106416, 5), Vector2i(1106415, 5)])
+metadata/source_record = "skyrim.esm:1046CA"
+
+[sub_resource type="Resource" id="solitude"]
+resource_name = "WeatherSolitude"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(77705, 40), Vector2i(2074, 35), Vector2i(1090101, 5), Vector2i(819744, 5), Vector2i(1106418, 5), Vector2i(1106417, 5), Vector2i(819743, 5)])
+metadata/source_record = "skyrim.esm:07042A"
+
+[sub_resource type="Resource" id="solstheim_ash"]
+resource_name = "WeatherVolcanicAsh01"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(67208305, 30), Vector2i(67314486, 25), Vector2i(67312320, 25), Vector2i(67335353, 10), Vector2i(67335352, 10)])
+metadata/source_record = "dragonborn.esm:018681"
+
+[sub_resource type="Resource" id="solstheim_ash_tundra"]
+resource_name = "WeatherVolcanicAsh02"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(67229536, 65), Vector2i(67335354, 35)])
+metadata/source_record = "dragonborn.esm:01EF70"
+
+[sub_resource type="Resource" id="solstheim_heavy_snow"]
+resource_name = "WeatherDLC2SolstheimSnowHeavy"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 55), Vector2i(819745, 15), Vector2i(1090117, 15), Vector2i(1090116, 10), Vector2i(1106415, 5)])
+metadata/source_record = "dragonborn.esm:02ADC6"
+
+[sub_resource type="Resource" id="solstheim_mountains"]
+resource_name = "WeatherDLC2SolstheimMtns"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090102, 35), Vector2i(1090100, 25), Vector2i(317435, 10), Vector2i(819745, 5), Vector2i(1106408, 5), Vector2i(1106407, 5)])
+metadata/source_record = "dragonborn.esm:02A201"
+
+[sub_resource type="Resource" id="solstheim_snow"]
+resource_name = "WeatherDLC2SolstheimSnow"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090117, 35), Vector2i(1090116, 25), Vector2i(317435, 20), Vector2i(819745, 10), Vector2i(1106415, 5), Vector2i(1106416, 5)])
+metadata/source_record = "dragonborn.esm:029F3B"
+
+[sub_resource type="Resource" id="soul_cairn_02"]
+resource_name = "DLC01Weather02"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(33656251, 100)])
+metadata/source_record = "dawnguard.esm:019218"
+
+[sub_resource type="Resource" id="soul_cairn_03"]
+resource_name = "DLC01Weather03"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(33656252, 99), Vector2i(33637713, 1)])
+metadata/source_record = "dawnguard.esm:019219"
+
+[sub_resource type="Resource" id="sovngarde_interior"]
+resource_name = "SovngardeIntWeather"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1113848, 100)])
+metadata/source_record = "skyrim.esm:10FF20"
+
+[sub_resource type="Resource" id="tundra_no_precip"]
+resource_name = "WeatherTundraNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090115, 45), Vector2i(1090112, 35), Vector2i(1106414, 10), Vector2i(1106413, 10)])
+metadata/source_record = "skyrim.esm:1046C9"
+
+[sub_resource type="Resource" id="vampire_castle_storm"]
+resource_name = "DLC01VampCastleStorm"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(317435, 99), Vector2i(77705, 1)])
+metadata/source_record = "dawnguard.esm:012DAD"
+
+[sub_resource type="Resource" id="volcanic_tundra_no_precip"]
+resource_name = "WeatherVolcanicTundraNoPrecip"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1091493, 35), Vector2i(1091496, 35), Vector2i(1091495, 20), Vector2i(1106404, 5), Vector2i(1106403, 5)])
+metadata/source_record = "skyrim.esm:1046C7"
+
+[sub_resource type="Resource" id="whiterun"]
+resource_name = "WeatherWhiterun"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090115, 45), Vector2i(1090112, 35), Vector2i(1090114, 5), Vector2i(1090113, 5), Vector2i(1106413, 5), Vector2i(1106414, 5)])
+metadata/source_record = "skyrim.esm:070408"
+
+[sub_resource type="Resource" id="windhelm"]
+resource_name = "WeatherWindhelm"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(1090117, 30), Vector2i(317435, 30), Vector2i(1090116, 20), Vector2i(819745, 10), Vector2i(1106415, 5), Vector2i(1106416, 5)])
+metadata/source_record = "skyrim.esm:0703C2"
+
+[sub_resource type="Resource" id="winterhold"]
+resource_name = "WeatherWinterhold"
+script = ExtResource("2_forecast")
+choices = Array[Vector2i]([Vector2i(819745, 100)])
+metadata/source_record = "skyrim.esm:10FDC6"
+
+[resource]
+resource_name = "Additional Regional Forecasts"
+script = ExtResource("1_catalog")
+forecasts = Dictionary[StringName, ExtResource("2_forecast")]({
+&"apocrypha": SubResource("apocrypha"),
+&"blackreach": SubResource("blackreach"),
+&"blue_palace": SubResource("blue_palace"),
+&"blue_palace_arena": SubResource("blue_palace_arena"),
+&"blue_palace_fear": SubResource("blue_palace_fear"),
+&"blue_palace_nightmare": SubResource("blue_palace_nightmare"),
+&"coast_fog": SubResource("coast_fog"),
+&"da02": SubResource("da02"),
+&"darklight_tower": SubResource("darklight_tower"),
+&"deepwood_redoubt": SubResource("deepwood_redoubt"),
+&"dragonsreach": SubResource("dragonsreach"),
+&"fall_forest_no_precip": SubResource("fall_forest_no_precip"),
+&"fallowstone": SubResource("fallowstone"),
+&"forgotten_vale_boss": SubResource("forgotten_vale_boss"),
+&"forgotten_vale_canyon": SubResource("forgotten_vale_canyon"),
+&"forgotten_vale_grove": SubResource("forgotten_vale_grove"),
+&"forgotten_vale_ice": SubResource("forgotten_vale_ice"),
+&"forgotten_vale_playground": SubResource("forgotten_vale_playground"),
+&"fx_light_blue_cave": SubResource("fx_light_blue_cave"),
+&"fx_light_day_night_inversion": SubResource("fx_light_day_night_inversion"),
+&"fx_light_pale_cave": SubResource("fx_light_pale_cave"),
+&"fx_light_solitude_windows": SubResource("fx_light_solitude_windows"),
+&"fx_light_sunlight": SubResource("fx_light_sunlight"),
+&"fx_light_sunlight_white": SubResource("fx_light_sunlight_white"),
+&"fx_light_warm_inversion": SubResource("fx_light_warm_inversion"),
+&"fx_light_whiterun_lights": SubResource("fx_light_whiterun_lights"),
+&"fx_light_whiterun_windows": SubResource("fx_light_whiterun_windows"),
+&"fx_light_windhelm_windows": SubResource("fx_light_windhelm_windows"),
+&"fx_light_windhelm_windows_2": SubResource("fx_light_windhelm_windows_2"),
+&"fx_light_winterhold_invert": SubResource("fx_light_winterhold_invert"),
+&"japhets_folly": SubResource("japhets_folly"),
+&"karthspire_redoubt": SubResource("karthspire_redoubt"),
+&"labyrinthian": SubResource("labyrinthian"),
+&"labyrinthian_maze": SubResource("labyrinthian_maze"),
+&"markarth": SubResource("markarth"),
+&"marsh_no_precip": SubResource("marsh_no_precip"),
+&"mountains_no_precip": SubResource("mountains_no_precip"),
+&"rain_lighting": SubResource("rain_lighting"),
+&"raven_rock": SubResource("raven_rock"),
+&"riften": SubResource("riften"),
+&"riften_exterior": SubResource("riften_exterior"),
+&"skaal_village": SubResource("skaal_village"),
+&"skuldafn": SubResource("skuldafn"),
+&"snow_country_no_precip": SubResource("snow_country_no_precip"),
+&"solitude": SubResource("solitude"),
+&"solstheim_ash": SubResource("solstheim_ash"),
+&"solstheim_ash_tundra": SubResource("solstheim_ash_tundra"),
+&"solstheim_heavy_snow": SubResource("solstheim_heavy_snow"),
+&"solstheim_mountains": SubResource("solstheim_mountains"),
+&"solstheim_snow": SubResource("solstheim_snow"),
+&"soul_cairn_02": SubResource("soul_cairn_02"),
+&"soul_cairn_03": SubResource("soul_cairn_03"),
+&"sovngarde_interior": SubResource("sovngarde_interior"),
+&"tundra_no_precip": SubResource("tundra_no_precip"),
+&"vampire_castle_storm": SubResource("vampire_castle_storm"),
+&"volcanic_tundra_no_precip": SubResource("volcanic_tundra_no_precip"),
+&"whiterun": SubResource("whiterun"),
+&"windhelm": SubResource("windhelm"),
+&"winterhold": SubResource("winterhold")
+})

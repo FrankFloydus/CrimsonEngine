@@ -1,0 +1,12 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3 uid="uid://i8jri3gb353u"]
+
+[ext_resource type="Texture2D" uid="uid://ckyaut2ecmhrj" path="res://montain-ridge-14027_Snow and rock base color.png" id="1_kdis0"]
+[ext_resource type="Texture2D" uid="uid://v3rh1cho255h" path="res://montain-ridge-14027_Snow and rock normal.png" id="2_ijfim"]
+
+[resource]
+resource_name = "Snow and rock"
+albedo_texture = ExtResource("1_kdis0")
+normal_enabled = true
+normal_texture = ExtResource("2_ijfim")
+normal_scale = 0.29
+specular_enabled = false

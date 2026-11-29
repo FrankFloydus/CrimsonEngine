@@ -1,0 +1,18 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://meshes/peak-snow_diffuse.png" id="1"]
+[ext_resource type="Texture2D" path="res://meshes/peak-snow_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://meshes/peak-snow_gloss.png" id="3"]
+[ext_resource type="Texture2D" path="res://meshes/peak-snow_roughness.png" id="4"]
+
+[resource]
+resource_name = "Original Peak Snow"
+albedo_texture = ExtResource("1")
+normal_enabled = true
+normal_texture = ExtResource("2")
+gloss_texture = ExtResource("3")
+specular_enabled = true
+specular_strength = 0.08
+mountain_enabled = true
+mountain_rock_roughness_texture = ExtResource("4")
+mountain_snow_amount = 0.0

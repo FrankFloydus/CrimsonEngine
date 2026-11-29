@@ -1,0 +1,20 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://vegetation/crimson/materials/foliage_cutout.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://vegetation/crimson/textures/low_groundcover.png" id="2_texture"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/foliage_texture = ExtResource("2_texture")
+shader_parameter/blade_tint = Color(0.9, 0.96, 0.81, 1)
+shader_parameter/base_tint = Color(0.74, 0.75, 0.67, 1)
+shader_parameter/desaturation = 0.08
+shader_parameter/pigment_variation = 0.18
+shader_parameter/alpha_cutoff = 0.34
+shader_parameter/roughness = 0.95
+shader_parameter/root_occlusion = 0.77
+shader_parameter/up_normal_weight = 0.13
+shader_parameter/plant_height = 0.18
+shader_parameter/light_through = 0.02
+shader_parameter/wind_meters = 0.013
+shader_parameter/wind_speed = 0.88

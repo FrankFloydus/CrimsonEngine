@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Offline Crimson Engine manual for sky, weather, mountains, materials and terrain authoring.">
+  <title>World Authoring Manual · Crimson Engine</title>
+  <link rel="stylesheet" href="manual.css">
+  <script src="manual.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to documentation</a>
+  <header class="masthead">
+    <a class="brand" href="#home"><span class="mark" aria-hidden="true">◆</span> Crimson <span class="brand-sub">Engine manual</span></a>
+    <button type="button" class="menu" id="topics-toggle" aria-controls="topics" aria-expanded="false">Topics</button>
+    <form class="search" role="search" aria-label="Search the manual">
+      <div class="search-row">
+        <label class="search-label" for="manual-search" aria-label="Search topics">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"></circle><path d="m15 15 6 6"></path></svg>
+        </label>
+        <input type="search" id="manual-search" aria-label="Search topics" aria-controls="search-results" autocomplete="off" placeholder="Search the manual">
+        <kbd class="search-key" aria-hidden="true">/</kbd>
+        <button type="button" id="search-clear" aria-label="Clear search" hidden>×</button>
+      </div>
+      <div id="search-results" class="results" aria-live="polite" hidden></div>
+    </form>
+  </header>
+  <noscript><style>.search,.menu{display:none!important}</style></noscript>
+  <div class="frame">
+    <nav class="nav" id="topics" aria-label="Manual topics">
+      <h2>Start here</h2>
+      <a href="#home">World authoring</a>
+      <a href="#scenes">Scene setup</a>
+      <h2>Sky &amp; weather</h2>
+      <a href="#weather-preview">Weather preview</a>
+      <a href="#clock">Time &amp; celestial bodies</a>
+      <a href="#forecast">Climate &amp; forecasts</a>
+      <a href="#wind">Wind &amp; foliage</a>
+      <a href="#clouds">Clouds &amp; auroras</a>
+      <a href="#atmosphere">Lighting, fog &amp; precipitation</a>
+      <a href="#runtime">Runtime testing</a>
+      <h2>Mountains &amp; materials</h2>
+      <a href="#mountain-start">Generate a mountain</a>
+      <a href="#mountain-shape">Shape controls</a>
+      <a href="#materials">Base material &amp; maps</a>
+      <a href="#mountain-snow">Mountain snow</a>
+      <a href="#export">Undo, export &amp; placement</a>
+      <h2>Landscape</h2>
+      <a href="#terrain-paint">Paint target layers</a>
+      <a href="#ground-snow">Ground snow</a>
+      <a href="#landscape-tools">Other terrain tools</a>
+      <h2>Reference</h2>
+      <a href="#diagnostics">Troubleshooting</a>
+      <a href="#sources">Project references</a>
+    </nav>
+    <main id="main">
+      <div class="hero" id="home" data-topic="overview world exterior local documentation">
+        <img src="assets/crimson-night.png" width="1440" height="810" alt="">
+        <h1>World Authoring Manual</h1>
+        <p>Set up an exterior, direct its weather, and build mountains and terrain surfaces in Crimson Engine.</p>
+      </div>
+      <div class="routes" aria-label="Popular workflows">
+        <a href="#weather-preview"><strong>Preview weather</strong><span>Scrub daylight, choose a profile, and inspect clouds.</span></a>
+        <a href="#mountain-start"><strong>Make a mountain</strong><span>Choose a landform, edit its surface, and save a scene.</span></a>
+        <a href="#terrain-paint"><strong>Paint the ground</strong><span>Add, replace, and remove terrain materials.</span></a>
+      </div>
+
+      <section class="chapter" aria-labelledby="setup-title">
+        <h2 class="chapter-title" id="setup-title">Project setup</h2>
+        <article id="scenes" data-topic="starting scene bind node environment sun player inspect plugin empty">
+          <h3>Open an exterior scene</h3>
+          <p>Open <code>res://world/streaming_world.tscn</code> to work on the mountain test area. The project’s default Play scene is <code>res://world/landscape_world.tscn</code>. Use <strong>Run Current Scene</strong> to test the scene you are editing.</p>
+          <ol>
+            <li>Select the <strong>Weather</strong> node in the scene tree. Under <strong>Scene Bindings</strong>, assign your scene’s Streaming World, Crimson Terrain, World Environment, Directional Light and Player.</li>
+            <li>Assign an <strong>Environment</strong> resource on the World Environment node. The weather controller uses it as the base for sky, fog and lighting.</li>
+            <li>Open the 3D workspace and find the <strong>Weather</strong> dock at the bottom of the editor. If it is missing, check that <strong>Weather Preview</strong> is enabled in <strong>Project Settings → Plugins</strong>.</li>
+          </ol>
+          <p>For a new scene, copy the scene structure from a working exterior and reassign every reference to nodes in the new scene. Weather preview uses the active 3D editor camera for position. In play, the bound player controls position-dependent weather.</p>
+        </article>
+      </section>
+
+      <section class="chapter" aria-labelledby="weather-title">
+        <h2 class="chapter-title" id="weather-title">Sky &amp; weather</h2>
+        <article id="weather-preview" data-topic="dock live preview scene settings preset profile region exact record form id scrub transition blend map sound">
+          <h3>Preview weather in the editor</h3>
+          <p>Turn on <strong>Live preview</strong> in the <strong>Weather</strong> dock. Choose a preset and move <strong>Time</strong> to evaluate the scene from the active 3D camera.</p>
+          <div class="grid-table">
+            <table>
+              <thead><tr><th scope="col">Control</th><th scope="col">Use</th></tr></thead>
+              <tbody>
+                <tr><td>Weather</td><td>Choose a family such as Clear or Blizzard. <strong>Scene weather</strong> follows <strong>Starting Weather</strong> on the node. <strong>Exact weather records</strong> lets you select an individual weather record by its hex ID.</td></tr>
+                <tr><td>Region</td><td>Choose the region used to interpret the preview. <strong>Scene region</strong> follows the authored Climate Region and Region Areas.</td></tr>
+                <tr><td>Blend (s)</td><td>Set how long the next profile change takes in real seconds. Set a positive duration <em>before</em> changing profiles to audition a transition. Set zero for an immediate cut.</td></tr>
+                <tr><td>Transition</td><td>Scrub a running blend between its start and finish. Moving the slider holds the blend at that point. Select <strong>Resume blend</strong> to continue.</td></tr>
+                <tr><td>Advance clock</td><td>Advance preview time at the scene’s <strong>Time Scale</strong>. Disable it to inspect a fixed hour.</td></tr>
+                <tr><td>Audition sound</td><td>Listen to weather ambience and precipitation from the preview.</td></tr>
+                <tr><td>All cloud layers</td><td>Show all 29 weather slots together, or isolate one slot for inspection. A slot may be empty in the selected profile. <strong>Terrain cloud banks</strong> independently toggles placed clouds.</td></tr>
+                <tr><td>World map view</td><td>Open the dock’s elevated map-camera preview with the map cloud system. Toggle it off to return to the normal view.</td></tr>
+                <tr><td>Use scene settings</td><td>Return the weather, region and hour to their authored values and clear the inspection overrides.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="tip"><p><strong>Save authored values on the Weather node.</strong> The preview weather, region, time and layer isolation are inspection controls. The dock’s <strong>Wind Override</strong> edits the actual node and can be undone in the editor.</p></div>
+        </article>
+
+        <article id="clock" data-topic="time day night sunrise sunset clock phase two moons masser secunda dusk dawn time scale night sky stars sun glare">
+          <h3>Time &amp; celestial bodies</h3>
+          <p><strong>Starting Hour</strong> is the time at scene load on a 24-hour clock. Use <code>12.5</code> for 12:30. <strong>Starting Day</strong> offsets the scene calendar. <strong>Time Scale</strong> is game seconds per real second. Set it to zero for a fixed lighting setup.</p>
+          <p>Open the <strong>Exterior Climate</strong> resource to set sunrise and sunset windows. Each pair marks the start and end of its color transition. <strong>Color Extension</strong> adds dawn and dusk tint outside those windows, and <strong>Sun Alpha Transition</strong> sets the duration of the sun disc fade around rise and set.</p>
+          <ul>
+            <li><strong>Sun Disc Enabled</strong> and <strong>Sun Glare Enabled</strong> toggle the visible disc and glow. The directional light still illuminates the world.</li>
+            <li><strong>Moon Visibility</strong> has two channels, one per moon. Set Y to zero for a one-moon sky. <strong>Moon Phase Days</strong> controls how many game days each phase lasts.</li>
+            <li><strong>Sky Style</strong> selects the exterior’s art family. Options are Temperate, Ethereal, Rift, Red Moon and Ash.</li>
+          </ul>
+          <p>Check clear conditions at midday, then repeat at dawn and dusk. Use the same camera if you are comparing materials or grades.</p>
+          <figure><img src="assets/crimson-clear.png" alt="Crimson exterior with cirrus above a forested river under a clear morning sky" width="1440" height="810" loading="lazy"><figcaption>Crimson exterior under Clear weather in the morning.</figcaption></figure>
+        </article>
+
+        <article id="forecast" data-topic="exterior climate region areas weatherregion altitude override_weather boundary forecast choices weight volatility deterministic rng automatic seed">
+          <h3>Climate, regions &amp; forecasts</h3>
+          <p><strong>Exterior Climate</strong> supplies shared daylight, sky and fallback forecast settings. <strong>Climate Region</strong> selects the current forecast table. Set it to <strong>Automatic</strong> to resolve the table from where the player is.</p>
+          <ol>
+            <li>Add a <strong>Weather Region</strong> resource under <strong>Region Areas</strong>. Set its <strong>Region</strong> to one of the available forecast tables.</li>
+            <li>Enter a closed area using at least three <strong>Boundary</strong> points in authored world X/Z metres. Use the second coordinate for Z. Set the <strong>Altitude</strong> pair for its world Y range.</li>
+            <li>Set <strong>Priority</strong> where polygons overlap. An area with <strong>Override Weather</strong> wins over ordinary areas. Within the same tier the highest priority wins.</li>
+            <li>Keep <strong>Use Streaming Landmarks</strong> on to use the scene’s terrain and elevation rules outside those polygons. Turn it off to use the exterior fallback forecast outside your authored areas.</li>
+          </ol>
+          <div class="grid-table">
+            <table>
+              <thead><tr><th scope="col">Setting</th><th scope="col">Effect</th></tr></thead>
+              <tbody>
+                <tr><td>Automatic Weather</td><td>Continues drawing weather from the regional forecast as the game clock advances. Disable it when you want to hold an authored starting state.</td></tr>
+                <tr><td>Starting Weather</td><td>Sets the scene’s initial family. <strong>Regional</strong> draws the first weather from the resolved table. Later changes follow the forecast when automatic weather is enabled.</td></tr>
+                <tr><td>Forecast Seed</td><td>Use a fixed nonzero seed for repeatable starts when position and inputs match. Zero gives a fresh forecast and wind pattern on each game start.</td></tr>
+                <tr><td>Volatility</td><td>Changes the time between forecast draws. Low values lengthen the interval toward 23 game hours. High values shorten it toward 1 game hour.</td></tr>
+                <tr><td>Fallback Record Choices</td><td>Optional exact weather IDs paired with relative positive weights. The resolved regional table takes precedence. If the fallback list is empty, the family weights and fallback region supply a representative record.</td></tr>
+                <tr><td>Fallback Weights</td><td>Ordered Clear, Cloudy, Fog, Rain, Thunderstorm, Snow, Blizzard. Weights are relative. A weight of zero removes that family from the draw.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>To test an area, move across its boundary in the 3D preview with <strong>Scene region</strong> selected, then repeat in play. An eligible existing weather can continue when the region changes, and any blend already in progress completes first.</p>
+        </article>
+
+        <article id="wind" data-topic="wind override speed bearing north south east airflow breeze automatic range clear vegetation sway particles wind strength root height">
+          <h3>Wind &amp; foliage</h3>
+          <p>Under <strong>Weather → Wind</strong>, set <strong>Automatic Speed Ranges</strong> for each family. X is minimum and Y is maximum in m/s. Automatic wind has a 1.5 m/s breeze floor and varies speed and direction over time. Weather blending also blends the wind range.</p>
+          <p>For an authored fixed wind, enable <strong>Override</strong> in the dock or <strong>Wind Override Enabled</strong> on the node. Set speed and travel bearing. 0° travels toward world north (−Z), 90° toward +X, and zero speed gives calm foliage.</p>
+          <details>
+            <summary>Default automatic ranges</summary>
+            <div class="grid-table"><table>
+              <thead><tr><th scope="col">Weather family</th><th scope="col">Wind (m/s)</th></tr></thead>
+              <tbody>
+                <tr><td>Clear / Clear Aurora</td><td>1.5–12</td></tr>
+                <tr><td>Cloudy / Cloudy Aurora</td><td>2–13</td></tr>
+                <tr><td>Fog</td><td>1.5–5.5</td></tr>
+                <tr><td>Rain</td><td>2–12</td></tr>
+                <tr><td>Thunderstorm</td><td>4–17.5</td></tr>
+                <tr><td>Snow</td><td>5–16</td></tr>
+                <tr><td>Blizzard</td><td>11–24</td></tr>
+              </tbody></table></div>
+          </details>
+          <p>Live wind drives precipitation and vegetation materials with <strong>Wind Enabled</strong>. Check the dock’s speed readout first if foliage stays still. Then check the mesh’s Legacy material and its Wind Strength, Plant Height and Root Height. The sky’s cloud drift has separate controls.</p>
+        </article>
+
+        <article id="clouds" data-topic="cloud 29 layer cloud_art cloud dome geometry scene UV rgba vertex alpha atlas bank marker aurora ribbon rebuild direction map">
+          <h3>Cloud layers, terrain banks &amp; auroras</h3>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Type</th><th scope="col">Where to edit it</th></tr></thead>
+            <tbody>
+              <tr><td>Sky cloud layers</td><td><strong>Cloud Art</strong> supplies painted texture families. <strong>Cloud Dome Geometry</strong> supplies mesh mapping and silhouette per weather slot. The selected weather controls layer coverage, tint and motion.</td></tr>
+              <tr><td>Terrain cloud banks</td><td><strong>Terrain Cloud Layout</strong> points to editable cloud bank markers. Each marker supports a Bank Model scene, Weather Coverage condition and Opacity. Terrain Cloud Strength scales their combined opacity.</td></tr>
+              <tr><td>Aurora ribbons</td><td><strong>Aurora Ribbon Geometry</strong> supplies curved mesh profiles and artwork for aurora weather at night. Preview with <strong>Clear Aurora</strong> or <strong>Cloudy Aurora</strong> and a night hour.</td></tr>
+              <tr><td>Map cloud shelves</td><td>The dock’s <strong>World map view</strong> uses the dedicated map cloud system. Its reusable shelf scenes are under <code>res://world/environment/weather/</code>.</td></tr>
+            </tbody>
+          </table></div>
+          <p>On <strong>Weather → Clouds</strong>, use <strong>Cloud Feature Size</strong> to change apparent scale, <strong>Cloud Cover Bias</strong> to shift coverage, and <strong>Cloud Drift Speed</strong> to scale movement while retaining each layer’s bearing.</p>
+          <details>
+            <summary>Edit sky cloud art and geometry</summary>
+            <ol>
+              <li>Duplicate the shared Cloud Art or Cloud Dome Geometry resource for a scene-specific look. The default art groups include cirrocumulus, high veil, fair, overcast, scud, horizon and snow. RGB holds baked light and alpha holds coverage.</li>
+              <li>Open the geometry resource’s <strong>Mesh Scene</strong>. Keep the mesh positions relative to scene origin, the triangle UVs, the vertex alpha, and each MeshInstance3D’s <code>weather_slot</code> metadata. The local up axis is +Y and north is −Z.</li>
+              <li>Save the source scene and use <strong>Rebuild Direction Map</strong> on the geometry resource when you want to force a refresh. Save the resource to retain its cache, then isolate a slot in the Weather dock to inspect it.</li>
+            </ol>
+          </details>
+          <details>
+            <summary>Place or hide landscape cloud banks</summary>
+            <p>Work with the markers under <strong>CloudBankAnchors</strong> in the terrain scene. Assign a layout to Weather and move the markers in 3D. For a scene using coordinate arrays, supply <strong>Terrain Cloud Anchors</strong> in unre-based XYZ metres and optional model overrides in matching order. Terrain Cloud Strength zero hides them in play. The dock’s bank toggle is for inspection.</p>
+          </details>
+        </article>
+
+        <article id="atmosphere" data-topic="sun lighting fog volume near far filter visibility rain snow particles audio density glare depth of field cinematic lightning">
+          <h3>Lighting, fog &amp; precipitation</h3>
+          <p>Author broad visual changes on the Weather node. Tune them at the same hour and camera position so a profile change stays distinguishable from exposure or time-of-day changes.</p>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Control</th><th scope="col">What it changes</th></tr></thead>
+            <tbody>
+              <tr><td>Fog Distance Scale / Fog Opacity Scale</td><td>Scale the sampled outdoor distance fog reach and opacity. Near Fog Distances on Exterior Climate sets its day/night starting distances.</td></tr>
+              <tr><td>Volumetric Weather Scale / Foreground Clarity</td><td>Scale volumetric weather haze, or clear nearby ground in dry daylight while keeping the distant fog profile.</td></tr>
+              <tr><td>Near / Far Fog Filter</td><td>Tint the sampled fog color. White preserves the incoming color.</td></tr>
+              <tr><td>Authored Color Strength / Daylight Grade Balance</td><td>Adjust the weight of authored weather colors, or soften weather contrast, saturation and tint during dry daylight.</td></tr>
+              <tr><td>Atmospheric Depth</td><td>Changes the strength of mountain air, cloud relief and distant precipitation shafts.</td></tr>
+              <tr><td>Terrain Occludes Sun Glare</td><td>Allows terrain and other occluders to hide glare when the sun is blocked.</td></tr>
+              <tr><td>Cinematic Lightning Strikes</td><td>Enables visible lightning forks and thunder travel time alongside the standard sky flashes.</td></tr>
+              <tr><td>Wet Weather Depth of Field</td><td>Adds optical blur in rain or snow. Zero keeps the terrain detail sharp through the fog.</td></tr>
+              <tr><td>Rain / Snow Particle Density</td><td>Scales visible drops or flakes within the selected profile. Rain density leaves weather audio and wetness driven by the profile. Snow density leaves the painted surface coverage where it was authored.</td></tr>
+            </tbody></table></div>
+        </article>
+
+        <article id="runtime" data-topic="play f6 f7 f8 shortcuts preview keys set_weather set_weather_record advance_world_time programming">
+          <h3>Test weather in play</h3>
+          <p>Save the scene, then run it and compare the initial sky, lighting and wind to the dock preview with <strong>Use scene settings</strong> enabled. If you edited the mountain test scene, run that scene directly.</p>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Key</th><th scope="col">Runtime action when Preview Keys is on</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>F6</kbd></td><td>Cycle to the next weather family with a four-second blend.</td></tr>
+              <tr><td><kbd>F7</kbd></td><td>Advance the game clock by three hours.</td></tr>
+              <tr><td><kbd>F8</kbd></td><td>Resume automatic climate after a manual override.</td></tr>
+            </tbody></table></div>
+          <p>For gameplay scripting, use the Weather node’s <code>set_weather(kind, transition_seconds)</code>, <code>set_weather_record(record_id, transition_seconds)</code>, <code>set_calendar_time(day, hour)</code> and <code>resume_climate()</code>. Read <code>get_weather_state()</code> to inspect the current region, blended weather and clock.</p>
+        </article>
+      </section>
+      <section class="chapter" aria-labelledby="mountain-title">
+        <h2 class="chapter-title" id="mountain-title">Mountains &amp; materials</h2>
+        <article id="mountain-start" data-topic="generator tool menu create mountain project tools preset seed reroll navigate orbit pan zoom background">
+          <h3>Generate a mountain</h3>
+          <ol>
+            <li>Open <strong>Project → Tools → Mountain Generator</strong>.</li>
+            <li>On <strong>Shape</strong>, pick a <strong>Preset</strong>, then set Width (X), Height (Y) and Depth (Z) in metres. Use <strong>Seed</strong> to reproduce the same variation, or choose <strong>Reroll Seed</strong> to try another.</li>
+            <li>Check the silhouette in the preview. Use your 3D editor navigation settings for orbit, pan, zoom and mouse freelook. The <strong>Background</strong> picker stores a preview color for this project.</li>
+            <li>Switch to <strong>Base Material</strong> and decide on the rock texture and snow coverage. Check the preview in the generator and again after placement under the scene’s Weather lighting.</li>
+            <li>Choose <strong>Save Mountain...</strong> and save a Mountain Scene (<code>.tscn</code>) if you want to place it directly.</li>
+          </ol>
+          <p>Start with <strong>Spire</strong> for a tall single mass, <strong>Twin Peaks</strong> for two summits, <strong>Ridgeline</strong> or <strong>Alpine Range</strong> for a long skyline, and <strong>Massif</strong> for a broader body. <strong>Alpine Horn</strong>, <strong>Glacial Cirque</strong>, <strong>Glacial Valley</strong> and <strong>Mesa</strong> offer other distinctive profiles.</p>
+        </article>
+
+        <article id="mountain-shape" data-topic="mountain resolution geometry triangle vertices ruggedness sharpness ridges peak spread lean cliffs ledges terraces softness erosion deposit">
+          <h3>Shape control reference</h3>
+          <p>Set the landform and proportions first. Tune small rock features after the silhouette works at placement distance. Resolution controls geometry sampling and the preview reports vertex and triangle counts.</p>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Control</th><th scope="col">Use</th></tr></thead>
+            <tbody>
+              <tr><td>Resolution</td><td>Set mesh sampling density from 16 to 384. Increase it when smaller shape features need more triangles, and check the preview triangle count before placing many instances.</td></tr>
+              <tr><td>Ruggedness / Peak Sharpness / Ridges</td><td>Adjust rock breakup, summit shape and the prominence of drawn-out ridges.</td></tr>
+              <tr><td>Detail Scale</td><td>Scale the smaller shape features separately from overall dimensions.</td></tr>
+              <tr><td>Peak Count / Peak Spread / Peak Lean</td><td>Choose the number, spacing and directional tilt of peaks within the landform.</td></tr>
+              <tr><td>Base Level / Terraces</td><td>Change the lower profile and introduce shelf-like elevation changes.</td></tr>
+              <tr><td>Rock Softness / Cliff Faces / Rock Ledges</td><td>Adjust the rounded appearance and prevalence of steep faces and ledges.</td></tr>
+              <tr><td>Erosion Strength / Scale / Duration</td><td>Control how much erosion modifies the initial shape, where it acts and how long it runs.</td></tr>
+              <tr><td>Deposition / Deposit Angle</td><td>Adjust accumulation and the slope of deposited material around the eroded rock.</td></tr>
+            </tbody></table></div>
+        </article>
+
+        <article id="materials" data-topic="material drop drag picker base color texture albedo legacy standard orm concrete diffuse normal maps texture generator specular shininess">
+          <h3>Base materials &amp; texture maps</h3>
+          <p>The <strong>Base Material</strong> tab has two inputs. Use <strong>Material</strong> for an entire material resource. Use <strong>Base Color Texture</strong> for a texture that replaces the current working material’s albedo alone.</p>
+          <ul>
+            <li><strong>Material</strong> accepts a Legacy material. Legacy is the generated mountain’s saved material type. Older StandardMaterial3D and ORMMaterial3D resources can be imported into a working Legacy copy using supported channels.</li>
+            <li><strong>Base Color Texture</strong> accepts a Texture2D, such as a project image already imported by the editor. Drop an entire material into the Material field above it.</li>
+            <li>Changes in the mountain window modify the working material. Save the mountain to keep them on the exported asset. For a shared reusable look, edit a named Legacy material resource in the main Inspector and assign it to new mountains.</li>
+          </ul>
+          <h4>Generate normal, specular and shininess maps</h4>
+          <ol>
+            <li>Open <strong>Generate Surface Maps</strong> on a Legacy material. Choose a readable <strong>Diffuse source</strong> and use <strong>Preview map</strong> to inspect Diffuse, Normal, Specular or Shininess.</li>
+            <li>Use <strong>Normal strength</strong> and <strong>Detail scale</strong> to set relief. Adjust the levels and variation of specular intensity and shininess separately. Enable <strong>Tile edges</strong> for a repeating texture. Use <strong>Invert relief</strong> when recesses and raised marks read backwards.</li>
+            <li>Choose the output size and click <strong>Generate All Maps</strong>. One command generates and assigns all three maps while keeping the material’s diffuse texture. The preview dropdown only changes the map displayed.</li>
+          </ol>
+          <div class="tip"><p>Use Normal for directional surface detail, Specular for highlight intensity, and Shininess for highlight width. Generated maps estimate those quantities from diffuse contrast, so review the result under a moving light.</p></div>
+        </article>
+
+        <article id="mountain-snow" data-topic="mountain slope coverage snow projection snowprojection tint overbright patches highlights texture rock normals map alpine matte light heavy rollout">
+          <h3>Project snow onto mountains and rocks</h3>
+          <ol>
+            <li>On the Legacy material’s snow settings, open <strong>Snow Projection</strong>. Load <code>res://world/materials/mountains/light-snow-projection.tres</code> or <code>heavy-snow-projection.tres</code> as a starting point. Duplicate a shared resource before making asset-specific changes.</li>
+            <li>Adjust <strong>Coverage</strong> with a restrained starting value. Direction and Maximum Slope Degrees select exposed faces. Use <strong>Edge Softness</strong>, <strong>Noise Strength</strong> and <strong>Noise Repeat Metres</strong> to tune the transition. Coverage controls the overall reach.</li>
+            <li>Use a snow albedo and fine normal for texture breakup. For an intense white patch, first check <strong>Albedo Color</strong>, the snow texture assignment, and then <strong>Specular Strength</strong>. Compare at noon and under Blizzard with the same camera.</li>
+          </ol>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Control group</th><th scope="col">What to change</th></tr></thead>
+            <tbody>
+              <tr><td>Direction, Coverage, Maximum Slope</td><td>Higher coverage lets snow occupy more of the eligible faces. Coverage zero disables it. Direction uses world axes, with +Y up. Downward-facing geometry is kept clear.</td></tr>
+              <tr><td>Edge Softness, Base Fade Metres</td><td>Control the edge blend and how far snow fades near the mesh pivot. Base fade is measured along the local Y axis.</td></tr>
+              <tr><td>Noise</td><td>Choose an optional linear noise texture or use the built-in noise. Strength and repeat distance determine how the edges break up.</td></tr>
+              <tr><td>Albedo, Normal, Detail Normal</td><td>Choose the snow tone, larger surface relief and fine relief. Each texture’s repeat distance is measured in metres.</td></tr>
+              <tr><td>Specular Color, Strength, Exponent, Gloss Texture</td><td>Control the snow’s highlight color and intensity, highlight width under local lights, and optional intensity variation from a texture. Sunlight uses grazing snow highlights.</td></tr>
+            </tbody></table></div>
+          <p>Projection uses the mapped rock normal and mesh vertex alpha for breakup. The material keeps the rock relief in direct lighting. Projection coordinates follow the mesh pivot as the streaming origin shifts. Surface coverage belongs to the asset and persists through weather changes.</p>
+          <details>
+            <summary>Choose a stock-referenced projection preset</summary>
+            <p>Browse <code>res://world/materials/mountains/snow-profiles/</code> in the Snow Projection picker. These eleven presets translate single-pass snow record settings onto Crimson snow art. Save a local copy before tuning a shared preset.</p>
+            <div class="grid-table"><table>
+              <thead><tr><th scope="col">Preset family</th><th scope="col">Use</th></tr></thead>
+              <tbody>
+                <tr><td>Mountain Snow — Light / Heavy</td><td>Change the amount of snow on exposed mountain faces.</td></tr>
+                <tr><td>Mountain Trim Snow — Light / Heavy</td><td>Use the stock cliff-trim settings for exposed features and ledges.</td></tr>
+                <tr><td>Rock Snow, Rock Snow — Light / Broken</td><td>Use the rock presets for general cover, a narrower coat, or fractured coverage.</td></tr>
+                <tr><td>Rock Snow — Direction 1 / 2 / 3</td><td>Check the three authored directions when a rock requires coverage on a particular face.</td></tr>
+                <tr><td>Glacier Interior Snow</td><td>Use the cooler-tinted single-pass interior profile.</td></tr>
+              </tbody></table></div>
+            <p>The stock Glacier, Glacier Slab and Ice Shader records belong to the separate mesh-overlay workflow and serve as references for that branch.</p>
+          </details>
+          <figure><img src="assets/crimson-massif.png" alt="A Crimson Massif with texture detail and snow along rocky ledges" width="1440" height="900" loading="lazy"><figcaption>Projected snow on a Massif in Crimson’s mountain test scene.</figcaption></figure>
+        </article>
+
+        <article id="export" data-topic="mountain undo redo ctrl z ctrl y save res mesh tscn drag placement drop material embedded move reusable">
+          <h3>Undo, export &amp; place mountains</h3>
+          <ul>
+            <li>Use the window’s <strong>Undo</strong> and <strong>Redo</strong> buttons or your configured editor shortcuts with that window focused. This history covers shape, preset, seed and material edits, including changes inside Snow Projection.</li>
+            <li><strong>Mountain Scene (.tscn)</strong> saves an instantiable scene with its mesh and working Legacy material. Drag it from FileSystem into the 3D scene, or use <strong>Instantiate Child Scene</strong> under an intended parent. Then place and orient the resulting node with the regular transform tools.</li>
+            <li><strong>Mountain Mesh Geometry (.res)</strong> saves an ArrayMesh so you can assign it to a MeshInstance3D yourself. The mesh retains the surface material and generator settings.</li>
+          </ul>
+          <p>The exported mountain is a separate scene asset. If it needs collision, add an appropriate collider to the scene. To snow the surrounding heightfield up to the rock base, use Landscape Paint.</p>
+        </article>
+      </section>
+
+      <section class="chapter" aria-labelledby="landscape-title">
+        <h2 class="chapter-title" id="landscape-title">Landscape</h2>
+        <article id="terrain-paint" data-topic="terrain paint target layers add layer remove layer replace inspect delete delete target clear fill selected active edit layers layer settings auto material automatic undo">
+          <h3>Paint, replace or remove a target layer</h3>
+          <ol>
+            <li>Select the <strong>CrimsonTerrain</strong> node, open the Landscape panel and choose <strong>Paint</strong>.</li>
+            <li>In <strong>Target Layers</strong>, choose <strong>Add Layer</strong> and assign a Legacy terrain material. Select the target row to paint.</li>
+            <li>Turn on <strong>Edit in Viewport</strong> if needed. Adjust Tool Strength, Brush Size and Brush Falloff, then paint on the terrain. Hold <kbd>Shift</kbd> to erase the selected layer while using the Paint tool.</li>
+            <li>Use <strong>Save</strong> in the Landscape panel to save the scene and terrain data.</li>
+          </ol>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Action</th><th scope="col">What it does</th></tr></thead>
+            <tbody>
+              <tr><td>Replace</td><td>Assign a different material to the current target while keeping its paint weights.</td></tr>
+              <tr><td>Inspect</td><td>Open the target’s material resource in the Inspector.</td></tr>
+              <tr><td>Remove Layer</td><td>Select the row, click Remove Layer and confirm. This unregisters the target from this terrain and clears the selected edit layer’s paint in loaded components. The stored paint on other edit layers and unloaded components is preserved. Undo restores the target and affected paint.</td></tr>
+              <tr><td>Actions</td><td>Open Fill Layer, Clear Paint, Remove Layer, and Import / Export Maps. Choose Clear Paint when you want to keep the target available.</td></tr>
+              <tr><td>Layer Settings</td><td>Open the foldout to access display order, blending, blend group, subtractive blending and layer hardness. Use custom order and drag a target row onto another to reorder it.</td></tr>
+              <tr><td>Paint Automatic Surface</td><td>Select the terrain’s automatic surface brush where auto rules are assigned. Paint it over a region to bring the automatic result back.</td></tr>
+            </tbody></table></div>
+          <p><strong>Edit Layers</strong> are the stack of changes to the terrain. <strong>Target Layers</strong> are the material slots you paint into. Select the edit layer you intend to change before painting or managing a target. Open <strong>Auto Terrain Material</strong> below the main Paint workflow to assign the default ground and slope, mud or cover rules.</p>
+        </article>
+
+        <article id="ground-snow" data-topic="ground terrain snow coverage alpha mask snowfall snow no accumulation mato ltex powder wind packed snow frost ice catalogue drift landscape">
+          <h3>Author ground snow</h3>
+          <p>Add a snow material as a Paint target from <code>res://world/materials/landscape/snow-and-frozen-marsh/</code>. The terrain shader combines the final paint weights with the material’s snow mask. A snowy weather preset supplies falling flakes. Paint determines where snow remains on the ground.</p>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Crimson material</th><th scope="col">Surface treatment</th><th scope="col">Stock terrain reference</th></tr></thead>
+            <tbody>
+              <tr><td>Powder Snow</td><td>Full snow coverage at full layer weight.</td><td><code>LSnow01</code></td></tr>
+              <tr><td>Wind Packed Snow</td><td>Full snow coverage with a packed surface.</td><td><code>LSnow02</code></td></tr>
+              <tr><td>Frost On Stone</td><td>Stone appearance with snow lighting across the layer.</td><td><code>LSnowCobble01</code></td></tr>
+              <tr><td>Patchy Snow Over Grass</td><td>Mask isolates snow on the grass texture.</td><td><code>LGrassSnow01</code>, <code>LGrassSnow01NoGrass</code></td></tr>
+              <tr><td>Snow Covered Scree</td><td>Mask preserves exposed stone.</td><td><code>LSnowRocks01</code>, <code>LSnowRocks01wGrass</code></td></tr>
+              <tr><td>Thawed Snow Path</td><td>Mask preserves the bare dirt along melt zones.</td><td><code>LDirtSnowPath01</code></td></tr>
+              <tr><td>Marsh Surface Ice</td><td>Partial mask applies snow lighting where the ice has frost.</td><td><code>LFrozenMarshIce01</code></td></tr>
+            </tbody></table></div>
+          <p>The stock terrain reference has nine paint records across these seven surface types. The extra grass and scree records change foliage placement and share the same surface art. Use the <strong>Foliage</strong> mode separately to place vegetation on the Crimson equivalents.</p>
+          <p>On a custom Legacy material, enable <strong>Snow Surface</strong> to participate in snow lighting. Enable <strong>Snow Mask From Albedo Alpha</strong> if alpha stores per-pixel snow coverage. White alpha gives full coverage, while black keeps the original surface lighting. To make raised patches, use the Snow Patch, Snow Bank or Deep Snow Drift scenes under the catalogue’s <code>drifts/</code> folder.</p>
+        </article>
+
+        <article id="landscape-tools" data-topic="manage create import sculpt rivers caves draw bank channel foliage plant variations cave widgets tool contours collision">
+          <h3>Choose the right terrain tool</h3>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Tool</th><th scope="col">Use it for</th></tr></thead>
+            <tbody>
+              <tr><td>Manage</td><td>Create or configure the heightfield, terrain components and standing water. Set the terrain size and sampling density while planning the terrain.</td></tr>
+              <tr><td>Sculpt</td><td>Raise, lower, flatten and smooth the terrain’s heightfield, including slopes at mountain bases.</td></tr>
+              <tr><td>Paint</td><td>Place material coverage on the heightfield. Use the target row to switch between ground, rock, snow and other registered layers.</td></tr>
+              <tr><td>Foliage</td><td>Place vegetation and props. To author variants, open <strong>Project → Tools → Plant Variations</strong>.</td></tr>
+              <tr><td>Rivers</td><td>Draw or edit river points, widths, banks and channels. Set the river’s water profile in the panel.</td></tr>
+              <tr><td>Caves</td><td>Build and edit cave networks and chambers in the terrain workflow.</td></tr>
+            </tbody></table></div>
+          <details>
+            <summary>Start with vegetation, a river or a cave</summary>
+            <ul>
+              <li><strong>Plant Variations</strong> starts with Category, Family and Form. Choose Appearance and Season, then set Seed, Card Budget, Height and Spread. Save the generated plant scene and use it as a source in Landscape Foliage. Check its Legacy material for wind when you place it outdoors.</li>
+              <li><strong>Rivers</strong> offers Draw New to place points in downstream flow order. Use Extend at the downstream end of an existing river, and Finish Drawing when done. Set Flow Speed and Water Profile, then adjust the selected points in the 3D viewport.</li>
+              <li><strong>Caves</strong> opens controls for cave networks in the terrain workflow. Pick an existing cave or add a new one, then work with the individual cave points and dimensions.</li>
+            </ul>
+          </details>
+        </article>
+      </section>
+
+      <section class="chapter" aria-labelledby="reference-title">
+        <h2 class="chapter-title" id="reference-title">Reference</h2>
+        <article id="diagnostics" data-topic="troubleshoot missing weather preview disabled attachment stuck import editor bright rejected material add remove painting empty snow advance clock wind wind animation">
+          <h3>Troubleshooting</h3>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Symptom</th><th scope="col">Check</th></tr></thead>
+            <tbody>
+              <tr><td>Weather dock is empty</td><td>Open an exterior scene with the Weather node and its Scene Bindings assigned. Check its World Environment resource and switch to the 3D workspace.</td></tr>
+              <tr><td>Editor looks different from play</td><td>Choose Use scene settings, save Weather, and run the current scene. The preview camera and player may resolve to different region areas. Check time, region and wind overrides.</td></tr>
+              <tr><td>Evening or night art looks wrong</td><td>Review Exterior Climate sunrise and sunset windows, the active Sky Style, the hour and moon visibility.</td></tr>
+              <tr><td>Sky layer isolation looks empty</td><td>Return to All cloud layers to establish a baseline. Test the slot under another weather family or inspect its dome mesh metadata.</td></tr>
+              <tr><td>Mountain texture drop is rejected</td><td>Drop a Texture2D at Base Color Texture and a supported Material resource at Material. Use a Legacy material for a custom shader look.</td></tr>
+              <tr><td>Snow on mountains is too bright</td><td>Use authored snow textures and check the Snow Projection albedo tint, coverage and specular strength. Compare the exact same camera in Clear and Blizzard.</td></tr>
+              <tr><td>Flakes fall but terrain stays brown</td><td>Add a snow target in Landscape Paint, select a writable edit layer, then paint the desired coverage. Pick a fully covered snow material to test first.</td></tr>
+              <tr><td>A paint target should go away</td><td>Select it in Target Layers and choose Remove Layer. Use Clear Paint in Actions if you intend to keep the target registered.</td></tr>
+            </tbody></table></div>
+        </article>
+
+        <article id="sources" data-topic="resources file project lookup directory addon engine source help path main manual">
+          <h3>Project references</h3>
+          <div class="grid-table"><table>
+            <thead><tr><th scope="col">Resource</th><th scope="col">Path</th></tr></thead>
+            <tbody>
+              <tr><td>Weather controller</td><td><code>res://world/environment/weather/weather.gd</code></td></tr>
+              <tr><td>Weather Preview</td><td><code>res://addons/weather_preview/</code></td></tr>
+              <tr><td>Default exterior climate</td><td><code>res://world/environment/weather/exterior_climate.tres</code></td></tr>
+              <tr><td>Cloud assets and layouts</td><td><code>res://world/environment/weather/clouds/</code> and <code>cloud_banks/</code></td></tr>
+              <tr><td>Mountain scenes and presets</td><td><code>res://world/mountains/</code> and <code>res://world/materials/mountains/</code></td></tr>
+              <tr><td>Surface map generator</td><td><code>res://addons/legacy_material_tools/</code></td></tr>
+              <tr><td>Landscape snow materials</td><td><code>res://world/materials/landscape/snow-and-frozen-marsh/</code></td></tr>
+            </tbody></table></div>
+        </article>
+      </section>
+      <footer><a href="#home">Back to top</a> · Open <code>index.html</code> directly to use this manual offline.</footer>
+    </main>
+  </div>
+</body>
+</html>

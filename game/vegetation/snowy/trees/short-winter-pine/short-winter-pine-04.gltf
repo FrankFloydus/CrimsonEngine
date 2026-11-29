@@ -1,0 +1,431 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "THREE.GLTFExporter r180"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Short Winter Pine 1909707221 Snowy",
+      "extras": {
+        "preset": "short-heavy-snow-pine",
+        "seed": 1909707221,
+        "height": 5.8,
+        "spread": 1,
+        "density": 0.83,
+        "variant": "",
+        "season": "summer",
+        "appearance": "snowy",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "trees",
+        "windScale": 1,
+        "index": 627,
+        "label": "Short Winter Pine",
+        "variantLabel": "",
+        "ordinal": 4,
+        "typeFolder": "short-winter-pine",
+        "seasonFolder": "snowy",
+        "relativePath": "snowy/trees/short-winter-pine/short-winter-pine-04.gltf",
+        "binRelativePath": "snowy/trees/short-winter-pine/short-winter-pine-04.bin",
+        "category": "trees"
+      },
+      "children": [
+        1,
+        2
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 25248,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 25248,
+      "byteLength": 25248,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 50496,
+      "byteLength": 16832,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 67328,
+      "byteLength": 33664,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 100992,
+      "byteLength": 16896,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 117888,
+      "byteLength": 39024,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 156912,
+      "byteLength": 39024,
+      "target": 34962,
+      "byteStride": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 195936,
+      "byteLength": 26016,
+      "target": 34962,
+      "byteStride": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 221952,
+      "byteLength": 52032,
+      "target": 34962,
+      "byteStride": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 273984,
+      "byteLength": 9756,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 283740,
+      "uri": "short-winter-pine-04.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 2104,
+      "max": [
+        1.8607548475265503,
+        5.800000190734863,
+        1.7305415868759155
+      ],
+      "min": [
+        -2.298743486404419,
+        0,
+        -2.5154716968536377
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 2104,
+      "max": [
+        0.9999151825904846,
+        0.9999992847442627,
+        0.999943196773529
+      ],
+      "min": [
+        -0.9999151825904846,
+        -1,
+        -0.999943196773529
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 2104,
+      "max": [
+        1,
+        4.685212135314941
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 2104,
+      "max": [
+        0.9999938607215881,
+        0.9832811951637268,
+        0.9999901652336121,
+        1
+      ],
+      "min": [
+        -0.9999880194664001,
+        -0.9885514974594116,
+        -0.9999407529830933,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 8448,
+      "max": [
+        2103
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 3252,
+      "max": [
+        2.9916462898254395,
+        5.790655612945557,
+        2.800119400024414
+      ],
+      "min": [
+        -3.354694128036499,
+        0,
+        -3.766247510910034
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 3252,
+      "max": [
+        0.957216739654541,
+        0.9987400770187378,
+        0.8726977705955505
+      ],
+      "min": [
+        -0.8964706063270569,
+        0.26199764013290405,
+        -0.9033018946647644
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 3252,
+      "max": [
+        1,
+        1
+      ],
+      "min": [
+        0,
+        0
+      ],
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 3252,
+      "max": [
+        0.9977308511734009,
+        0.903878390789032,
+        0.9995900988578796,
+        1
+      ],
+      "min": [
+        -0.9969017505645752,
+        -0.8806287050247192,
+        -0.9994112849235535,
+        1
+      ],
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 4878,
+      "max": [
+        3251
+      ],
+      "min": [
+        0
+      ],
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.91,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0
+      },
+      "name": "Wood and stems"
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 0.87,
+        "baseColorTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 3,
+        "texCoord": 0
+      },
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.4,
+      "doubleSided": true,
+      "name": "Foliage"
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Wood and stems color"
+    },
+    {
+      "sampler": 1,
+      "source": 1,
+      "name": "Wood and stems normal"
+    },
+    {
+      "sampler": 2,
+      "source": 2,
+      "name": "Foliage color"
+    },
+    {
+      "sampler": 3,
+      "source": 3,
+      "name": "Foliage normal"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    },
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/f206eafe8a1ddc7eb9bd3e8f770b46dba531e62cca7fc187a34e1f82fb73e228.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/3a8d0d03010957de9fbecf14b0188546c16cd17f175c60fbc91e8c8f72c90676.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/655bfc59caf9f93dd65d37dc7081cda6b874022f390c88e7caa9495eb147c61a.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../textures/2026a85ee1ad9e7f3055b484ff138e4f6e3402d42c865570cd78815c54319aac.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+[gd_resource type="LegacySpecularMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/jointed-bedrock-color.webp" id="1"]
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/jointed-bedrock-normal.webp" id="2"]
+[ext_resource type="Texture2D" path="res://world/materials/mountains/textures/jointed-bedrock-roughness.jpg" id="3"]
+[ext_resource type="SnowProjection" path="res://world/materials/mountains/light-snow-projection.tres" id="4"]
+
+[resource]
+resource_name = "Jointed Bedrock and Packed Snow"
+pale_in_blizzard = true
+albedo_texture = ExtResource("1")
+normal_enabled = true
+normal_texture = ExtResource("2")
+uv1_triplanar = true
+uv1_scale = Vector3(0.096153846, 0.096153846, 0.096153846)
+mountain_enabled = true
+mountain_rock_roughness_texture = ExtResource("3")
+mountain_snow_amount = 0.0
+snow_projection = ExtResource("4")

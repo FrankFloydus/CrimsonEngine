@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://world/environment/water-fx/rock-contact-surface.gdshader" id="1_foam"]
+[ext_resource type="Texture2D" path="res://world/materials/cascade_flow_fields.png" id="2_fields"]
+[ext_resource type="Script" path="res://world/environment/water-fx/river/rock-contact.gd" id="3_controls"]
+[ext_resource type="PackedScene" path="res://world/environment/water-fx/rock-splash.tscn" id="4_drops"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_SurfaceFoam"]
+resource_local_to_scene = true
+resource_name = "Rock contact foam and wake"
+render_priority = 8
+shader = ExtResource("1_foam")
+shader_parameter/rock_radii = Vector2(0.51592886, 0.4739794)
+shader_parameter/flow_speed = 1.45
+shader_parameter/flow_energy = 0.60339916
+shader_parameter/phase = 78.351
+shader_parameter/wake_length = 2.1791458
+shader_parameter/water_foam_fields = ExtResource("2_fields")
+
+[node name="RockContact" type="Marker3D"]
+script = ExtResource("3_controls")
+
+[node name="SurfaceFoamAndWake" type="MeshInstance3D" parent="."]
+material_override = SubResource("ShaderMaterial_SurfaceFoam")
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+
+[node name="AirborneSplashDrops" parent="." instance=ExtResource("4_drops")]
+position = Vector3(0, 0.025, -0.45028043)
+scale = Vector3(0.9105751, 0.9105751, 0.9105751)
+
+[editable path="AirborneSplashDrops"]

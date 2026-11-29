@@ -1,0 +1,200 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://world/environment/water-fx/rock-contact-surface.gdshader" id="rock_contact_surface"]
+[ext_resource type="Texture2D" path="res://world/materials/cascade_flow_fields.png" id="rock_contact_texture"]
+[ext_resource type="PackedScene" path="res://world/environment/water-fx/rock-splash.tscn" id="rock_emitter"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/RiverStoneApproach-foam-mesh.res" id="contact_mesh_1"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/RiverStoneMiddle-foam-mesh.res" id="contact_mesh_2"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/RiverStoneRunout-foam-mesh.res" id="contact_mesh_3"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/RiverStonePool-foam-mesh.res" id="contact_mesh_4"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/Outcrop06-foam-mesh.res" id="contact_mesh_5"]
+[ext_resource type="ArrayMesh" path="res://world/environment/water-fx/inland-contacts/Outcrop10-foam-mesh.res" id="contact_mesh_6"]
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial1"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(0.51592886, 0.4739794)
+shader_parameter/flow_speed = 1.45
+shader_parameter/flow_energy = 0.60339916
+shader_parameter/phase = 78.351
+shader_parameter/wake_length = 2.1791458
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial2"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(0.3003415, 0.4661406)
+shader_parameter/flow_speed = 1.8458658
+shader_parameter/flow_energy = 0.8535188
+shader_parameter/phase = 29.210999
+shader_parameter/wake_length = 1.8787596
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial3"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(0.37349194, 0.42279804)
+shader_parameter/flow_speed = 2.1466317
+shader_parameter/flow_energy = 0.9734376
+shader_parameter/phase = 66.885
+shader_parameter/wake_length = 2.1582427
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial4"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(0.49958605, 0.57290775)
+shader_parameter/flow_speed = 1.5498998
+shader_parameter/flow_energy = 0.67254764
+shader_parameter/phase = 55.782997
+shader_parameter/wake_length = 2.257598
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial5"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(2.3935597, 3)
+shader_parameter/flow_speed = 2.2755876
+shader_parameter/flow_energy = 0.99628735
+shader_parameter/phase = 36.855
+shader_parameter/wake_length = 5.7
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[sub_resource type="ShaderMaterial" id="ContactMaterial6"]
+render_priority = 8
+shader = ExtResource("rock_contact_surface")
+shader_parameter/rock_radii = Vector2(0.57199633, 0.7230062)
+shader_parameter/flow_speed = 1.7499695
+shader_parameter/flow_energy = 0.800055
+shader_parameter/phase = 39.312
+shader_parameter/wake_length = 2.6186213
+shader_parameter/water_foam_fields = ExtResource("rock_contact_texture")
+
+[node name="RockSplashes" type="Node3D"]
+
+[node name="RiverStoneApproach" type="Node3D" parent="."]
+transform = Transform3D(0.52356815, -0.0027311682, -0.8519795, 0, 0.9999949, -0.0032056575, 0.8519838, 0.0016783802, 0.5235655, -62.17895, 3.7464056, 25.096573)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="RiverStoneApproach"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial1")
+mesh = ExtResource("contact_mesh_1")
+
+[node name="ImpactSpray" parent="RiverStoneApproach" instance=ExtResource("rock_emitter")]
+position = Vector3(0, 0.025, -0.45028043)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(0.9105751, 0.9105751, 0.9105751)
+
+[node name="RiverStoneMiddle" type="Node3D" parent="."]
+transform = Transform3D(0.6782559, -0.03570208, -0.733958, 0, 0.9988191, -0.04858578, 0.73482573, 0.032953594, 0.67745495, -95.562294, 0.53658265, 53.056442)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="RiverStoneMiddle"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial2")
+mesh = ExtResource("contact_mesh_2")
+
+[node name="ImpactSpray" parent="RiverStoneMiddle" instance=ExtResource("rock_emitter")]
+position = Vector3(0, 0.025, -0.44283357)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(0.83511952, 0.83511952, 0.83511952)
+
+[node name="RiverStoneRunout" type="Node3D" parent="."]
+transform = Transform3D(0.6685291, -0.05192199, -0.74187124, 0, 0.9975598, -0.06981709, 0.74368596, 0.046674754, 0.6668978, -124.39418, -1.7467729, 72.66122)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="RiverStoneRunout"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial3")
+mesh = ExtResource("contact_mesh_3")
+
+[node name="ImpactSpray" parent="RiverStoneRunout" instance=ExtResource("rock_emitter")]
+position = Vector3(0, 0.025, -0.40165814)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(0.86072218, 0.86072218, 0.86072218)
+
+[node name="RiverStonePool" type="Node3D" parent="."]
+transform = Transform3D(0.5368744, -0.02888591, -0.8431675, 0, 0.9994136, -0.034238715, 0.8436622, 0.01838189, 0.5365596, -143.16272, -3.4153237, 89.01297)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="RiverStonePool"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial4")
+mesh = ExtResource("contact_mesh_4")
+
+[node name="ImpactSpray" parent="RiverStonePool" instance=ExtResource("rock_emitter")]
+position = Vector3(0, 0.025, -0.54426236)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(0.90485512, 0.90485512, 0.90485512)
+
+[node name="Outcrop06" type="Node3D" parent="."]
+transform = Transform3D(0.6848386, -0.0025529251, -0.7286903, 0, 0.99999386, -0.0035034216, 0.7286948, 0.0023992783, 0.68483436, -77.21663, 3.6862147, 35.673447)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="Outcrop06"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial5")
+mesh = ExtResource("contact_mesh_5")
+
+[node name="WestImpactSpray" parent="Outcrop06" instance=ExtResource("rock_emitter")]
+position = Vector3(-1.244651, 0.025, -2.52)
+rotation = Vector3(0, -0.16, 0)
+scale = Vector3(1.32, 1.32, 1.32)
+
+[node name="EastImpactSpray" parent="Outcrop06" instance=ExtResource("rock_emitter")]
+position = Vector3(1.0771019, 0.025, -2.52)
+rotation = Vector3(0, 0.14, 0)
+scale = Vector3(1.32, 1.32, 1.32)
+
+[node name="Outcrop10" type="Node3D" parent="."]
+transform = Transform3D(0.6050423, -0.019635066, -0.7959512, 0, 0.99969584, -0.02466118, 0.7961933, 0.014921056, 0.6048583, -103.960464, 0.21130611, 56.19023)
+
+[node name="SurfaceFoam" type="MeshInstance3D" parent="Outcrop10"]
+cast_shadow = 0
+extra_cull_margin = 0.32
+gi_mode = 0
+visibility_range_end = 68.0
+visibility_range_end_margin = 11.0
+visibility_range_fade_mode = 1
+material_override = SubResource("ContactMaterial6")
+mesh = ExtResource("contact_mesh_6")
+
+[node name="ImpactSpray" parent="Outcrop10" instance=ExtResource("rock_emitter")]
+position = Vector3(0, 0.025, -0.68685589)
+rotation = Vector3(0, 0.0, 0)
+scale = Vector3(0.93019872, 0.93019872, 0.93019872)
+
+[editable path="RiverStoneApproach/ImpactSpray"]
+
+[editable path="RiverStoneMiddle/ImpactSpray"]
+
+[editable path="RiverStoneRunout/ImpactSpray"]
+
+[editable path="RiverStonePool/ImpactSpray"]
+
+[editable path="Outcrop06/WestImpactSpray"]
+
+[editable path="Outcrop06/EastImpactSpray"]
+
+[editable path="Outcrop10/ImpactSpray"]

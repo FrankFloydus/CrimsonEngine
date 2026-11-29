@@ -1,0 +1,64 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://world/environment/weather/camera_embers_snow.gd" id="1_controller"]
+[ext_resource type="Shader" path="res://world/environment/weather/camera_embers_snow_motion.gdshader" id="2_motion"]
+[ext_resource type="Shader" path="res://world/environment/weather/camera_embers_snow_surface.gdshader" id="3_surface"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ember_motion"]
+resource_local_to_scene = true
+shader = ExtResource("2_motion")
+shader_parameter/velocity_damping = 0.02
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_snow_motion"]
+resource_local_to_scene = true
+shader = ExtResource("2_motion")
+shader_parameter/recycle_minimum = Vector3(-5.5864284, -4.757, -8.01814)
+shader_parameter/recycle_extent = Vector3(11.1728568, 9.936, 7.142857)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ember_surface"]
+resource_local_to_scene = true
+shader = ExtResource("3_surface")
+shader_parameter/embers = true
+shader_parameter/soft_depth = 0.07142857
+shader_parameter/tint = 1.0
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_snow_surface"]
+resource_local_to_scene = true
+shader = ExtResource("3_surface")
+shader_parameter/embers = false
+shader_parameter/soft_depth = 1.4285714
+shader_parameter/tint = 0.9019699
+
+[sub_resource type="QuadMesh" id="QuadMesh_billboard"]
+size = Vector2(1, 1)
+
+[node name="CameraEmbersSnow" type="Node3D"]
+top_level = true
+process_priority = 100
+script = ExtResource("1_controller")
+
+[node name="Embers" type="GPUParticles3D" parent="."]
+material_override = SubResource("ShaderMaterial_ember_surface")
+cast_shadow = 0
+gi_mode = 0
+emitting = false
+amount = 102
+lifetime = 3.3333335
+fixed_fps = 60
+visibility_aabb = AABB(-19, -18, -18, 37, 35, 28)
+local_coords = false
+process_material = SubResource("ShaderMaterial_ember_motion")
+draw_pass_1 = SubResource("QuadMesh_billboard")
+
+[node name="Snow" type="GPUParticles3D" parent="."]
+material_override = SubResource("ShaderMaterial_snow_surface")
+cast_shadow = 0
+gi_mode = 0
+emitting = false
+amount = 52
+lifetime = 4.166667
+fixed_fps = 60
+visibility_aabb = AABB(-17, -13, -16, 34, 30, 22)
+local_coords = false
+process_material = SubResource("ShaderMaterial_snow_motion")
+draw_pass_1 = SubResource("QuadMesh_billboard")
