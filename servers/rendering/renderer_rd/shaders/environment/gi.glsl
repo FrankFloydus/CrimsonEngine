@@ -192,46 +192,15 @@ vec3 reconstruct_position(ivec2 screen_pos) {
 	}
 }
 
-float sdfgi_probe_visibility(uint cascade, vec3 origin, vec3 target, vec3 normal) {
-	// Test the connection in the receiver's finest available field. A coarse
-	// probe can be in free space while a wall separates it from the receiver.
-	float to_cell = sdfgi.cascades[cascade].to_cell;
-	vec3 start = (origin - sdfgi.cascades[cascade].position) * to_cell + normal;
-	vec3 end = (target - sdfgi.cascades[cascade].position) * to_cell;
-	vec3 ray = end - start;
-	float ray_length = length(ray);
-	if (ray_length < 0.5) {
-		return 1.0;
-	}
-	if (dot(normal, end - (start - normal)) <= 0.0) {
-		return 0.0;
-	}
+void sdfvoxel_gi_process(uint cascade, vec3 cascade_pos, vec3 cam_pos, vec3 cam_normal, vec3 cam_specular_normal, float roughness, out vec3 diffuse_light, out vec3 specular_light) {
+	cascade_pos += cam_normal * sdfgi.normal_bias;
 
-	vec3 direction = ray / ray_length;
-	vec3 inv_grid = 1.0 / sdfgi.grid_size;
-	float visibility = 1.0;
-	float advance = 0.35;
-	for (int step = 0; step < 32; step++) {
-		vec3 pos = start + direction * advance;
-		if (advance >= ray_length || any(lessThan(pos, vec3(0.0))) || any(greaterThanEqual(pos, sdfgi.grid_size))) {
-			return visibility;
-		}
-		float distance = textureLod(sampler3D(sdf_cascades[cascade], linear_sampler), pos * inv_grid, 0.0).r * 255.0 - 1.0;
-		visibility = min(visibility, smoothstep(0.05, 0.80, distance));
-		if (visibility <= 0.0) {
-			return 0.0;
-		}
-		advance += max(distance - 0.5, 0.3);
-	}
-	return 0.0;
-}
-
-float sdfvoxel_gi_process(uint cascade, vec3 cascade_pos, vec3 cam_pos, uint visibility_cascade, vec3 cam_normal, vec3 cam_specular_normal, float roughness, out vec3 diffuse_light, out vec3 specular_light) {
-	cascade_pos = clamp(cascade_pos + cam_normal * sdfgi.normal_bias, vec3(0.0), sdfgi.cascade_probe_size);
-	ivec3 probe_base_pos = ivec3(min(floor(cascade_pos), sdfgi.cascade_probe_size - 1.0));
+	vec3 base_pos = floor(cascade_pos);
+	//cascade_pos += mix(vec3(0.0),vec3(0.01),lessThan(abs(cascade_pos-base_pos),vec3(0.01))) * cam_normal;
+	ivec3 probe_base_pos = ivec3(base_pos);
 
 	vec4 diffuse_accum = vec4(0.0);
-	vec3 specular_accum = vec3(0.0);
+	vec3 specular_accum;
 
 	ivec3 tex_pos = ivec3(probe_base_pos.xy, int(cascade));
 	tex_pos.x += probe_base_pos.z * sdfgi.probe_axis_size;
@@ -241,41 +210,24 @@ float sdfvoxel_gi_process(uint cascade, vec3 cascade_pos, vec3 cam_pos, uint vis
 
 	vec3 specular_posf = (vec3(tex_pos) + vec3(octahedron_encode(cam_specular_normal) * float(SDFGI_OCT_SIZE), 0.0)) * sdfgi.lightprobe_tex_pixel_size;
 
-	float total_weight = 0.0;
-	float valid_weight = 0.0;
+	specular_accum = vec3(0.0);
+
+	vec4 light_accum = vec4(0.0);
+	float weight_accum = 0.0;
 
 	for (uint j = 0; j < 8; j++) {
 		ivec3 offset = (ivec3(j) >> ivec3(0, 1, 2)) & ivec3(1, 1, 1);
-		ivec3 probe_posi = probe_base_pos + offset;
+		ivec3 probe_posi = probe_base_pos;
+		probe_posi += offset;
 
 		// Compute weight
 
 		vec3 probe_pos = vec3(probe_posi);
 		vec3 probe_to_pos = cascade_pos - probe_pos;
-		vec3 probe_dir = -probe_to_pos * inversesqrt(max(dot(probe_to_pos, probe_to_pos), 0.000001));
+		vec3 probe_dir = normalize(-probe_to_pos);
 
 		vec3 trilinear = vec3(1.0) - abs(probe_to_pos);
 		float weight = trilinear.x * trilinear.y * trilinear.z * max(0.005, dot(cam_normal, probe_dir));
-
-		if (weight <= 0.0) {
-			continue;
-		}
-
-		// Probes sit on voxel corners. Sample the neighboring distances together to
-		// deweight probes intersecting voxelized geometry as the lattice scrolls.
-		float clearance = textureLod(sampler3D(sdf_cascades[cascade], linear_sampler), probe_pos * sdfgi.probe_to_uvw, 0.0).r * 255.0 - 1.0;
-		float validity = smoothstep(0.5, 1.5, clearance);
-		total_weight += weight;
-		if (visibility_cascade < cascade) {
-			vec3 probe_world = sdfgi.cascades[cascade].position + probe_pos / sdfgi.cascades[cascade].to_probe;
-			validity *= sdfgi_probe_visibility(visibility_cascade, cam_pos, probe_world, cam_normal);
-			if (validity <= 0.0) {
-				continue;
-			}
-		}
-		valid_weight += weight * validity;
-		// Keep a local estimate for receivers with no usable probe in any cascade.
-		weight *= max(validity, 0.001);
 
 		// Compute lightprobe occlusion
 
@@ -321,9 +273,17 @@ float sdfvoxel_gi_process(uint cascade, vec3 cascade_pos, vec3 cam_pos, uint vis
 		}
 	}
 
-	diffuse_light = diffuse_accum.rgb / max(diffuse_accum.a, 0.00000001);
-	specular_light = specular_accum / max(diffuse_accum.a, 0.00000001);
-	return valid_weight / total_weight;
+	if (diffuse_accum.a > 0.0) {
+		diffuse_accum.rgb /= diffuse_accum.a;
+	}
+
+	diffuse_light = diffuse_accum.rgb;
+
+	if (diffuse_accum.a > 0.0) {
+		specular_accum /= diffuse_accum.a;
+	}
+
+	specular_light = specular_accum;
 }
 
 vec3 sdfgi_contact_probe_radiance(uint cascade, vec3 probe_position, vec3 normal, vec3 direction) {
@@ -510,12 +470,12 @@ vec3 sdfgi_refine_contact_diffuse(uint cascade, vec3 position, vec3 normal, vec3
 		vec3 biased_relocated = relocated + normal * sdfgi.normal_bias;
 		if (all(greaterThanEqual(biased_relocated, vec3(0.0))) && all(lessThan(biased_relocated, sdfgi.cascade_probe_size))) {
 			vec3 relocated_diffuse, unused_specular;
-			float support = sdfvoxel_gi_process(cascade, relocated, position, cascade, normal, normal, 1.0, relocated_diffuse, unused_specular);
+			sdfvoxel_gi_process(cascade, relocated, position, normal, normal, 1.0, relocated_diffuse, unused_specular);
 			// Add the estimated missing support irradiance using the relocated probe's tint.
 			const vec3 luma_weights = vec3(0.2126, 0.7152, 0.0722);
 			float relocated_luma = dot(relocated_diffuse, luma_weights);
 			float supported_luma = max(relocated_luma - dot(base_diffuse, luma_weights), 0.0);
-			correction += relocated_diffuse * (supported_luma / max(relocated_luma, 0.00001) * ground_support_confidence * ground_receiver * support);
+			correction += relocated_diffuse * (supported_luma / max(relocated_luma, 0.00001) * ground_support_confidence * ground_receiver);
 		}
 	}
 
@@ -552,52 +512,77 @@ void sdfgi_process(vec3 vertex, vec3 normal, vec3 reflection, float roughness, o
 	vec3 cam_pos = vertex;
 	vec3 cam_normal = normal;
 
-	vec3 diffuse = vec3(0.0);
-	vec3 specular = vec3(0.0);
-	vec3 fallback_diffuse;
-	vec3 fallback_specular;
-	float weight_sum = 0.0;
-	float edge_weight = 0.0;
-	uint first_cascade = sdfgi.max_cascades;
+	vec4 light_accum = vec4(0.0);
+	float weight_accum = 0.0;
+
+	vec4 light_blend_accum = vec4(0.0);
+	float weight_blend_accum = 0.0;
+
+	float blend = -1.0;
+
+	// helper constants, compute once
+
+	uint cascade = 0xFFFFFFFF;
+	vec3 cascade_pos;
+	vec3 cascade_normal;
+
 	for (uint i = 0; i < sdfgi.max_cascades; i++) {
-		vec3 cascade_pos = (cam_pos - sdfgi.cascades[i].position) * sdfgi.cascades[i].to_probe;
+		cascade_pos = (cam_pos - sdfgi.cascades[i].position) * sdfgi.cascades[i].to_probe;
+
 		if (any(lessThan(cascade_pos, vec3(0.0))) || any(greaterThanEqual(cascade_pos, sdfgi.cascade_probe_size))) {
-			continue;
+			continue; //skip cascade
 		}
 
-		vec3 cascade_diffuse, cascade_specular;
-		float support = sdfvoxel_gi_process(i, cascade_pos, cam_pos, first_cascade, cam_normal, reflection, roughness, cascade_diffuse, cascade_specular);
-		if (sc_contact_refinement) {
-			cascade_diffuse = max(cascade_diffuse + sdfgi_refine_contact_diffuse(i, cam_pos, cam_normal, cascade_pos, cascade_diffuse), vec3(0.0));
-		}
-		if (first_cascade == sdfgi.max_cascades) {
-			fallback_diffuse = cascade_diffuse;
-			fallback_specular = cascade_specular;
-			first_cascade = i;
-		}
-
-		// Measure the transition from the same snapped bounds used to select the cascade.
-		vec3 edge = min(cascade_pos, sdfgi.cascade_probe_size - cascade_pos);
-		float interior = smoothstep(0.5, 2.5, min(edge.x, min(edge.y, edge.z)));
-		float remaining = 1.0 - weight_sum;
-		float weight = remaining * interior * smoothstep(0.0, 0.5, support);
-		diffuse += cascade_diffuse * weight;
-		specular += cascade_specular * weight;
-		weight_sum += weight;
-		if (i == sdfgi.max_cascades - 1u) {
-			edge_weight = remaining * (1.0 - interior);
-		}
-		if (weight_sum >= 1.0) {
-			break;
-		}
+		cascade = i;
+		break;
 	}
 
-	if (first_cascade < sdfgi.max_cascades) {
-		float local_weight = 1.0 - edge_weight;
-		float fallback_weight = local_weight - weight_sum;
-		ambient_light = vec4((diffuse + fallback_diffuse * fallback_weight) / max(local_weight, 0.000001), local_weight);
-		reflection_light = vec4(0.0, 0.0, 0.0, local_weight);
-		specular = (specular + fallback_specular * fallback_weight) / max(local_weight, 0.000001);
+	if (cascade < SDFGI_MAX_CASCADES) {
+		ambient_light = vec4(0, 0, 0, 1);
+		reflection_light = vec4(0, 0, 0, 1);
+
+		float blend;
+		vec3 diffuse, specular;
+		sdfvoxel_gi_process(cascade, cascade_pos, cam_pos, cam_normal, reflection, roughness, diffuse, specular);
+		if (sc_contact_refinement) {
+			diffuse = max(diffuse + sdfgi_refine_contact_diffuse(cascade, cam_pos, cam_normal, cascade_pos, diffuse), vec3(0.0));
+		}
+
+		{
+			//process blend
+			float blend_from = (float(sdfgi.probe_axis_size - 1) / 2.0) - 2.5;
+			float blend_to = blend_from + 2.0;
+
+			vec3 inner_pos = cam_pos * sdfgi.cascades[cascade].to_probe;
+
+			float len = length(inner_pos);
+
+			inner_pos = abs(normalize(inner_pos));
+			len *= max(inner_pos.x, max(inner_pos.y, inner_pos.z));
+
+			if (len >= blend_from) {
+				blend = smoothstep(blend_from, blend_to, len);
+			} else {
+				blend = 0.0;
+			}
+		}
+
+		if (blend > 0.0) {
+			//blend
+			if (cascade == sdfgi.max_cascades - 1) {
+				ambient_light.a = 1.0 - blend;
+				reflection_light.a = 1.0 - blend;
+
+			} else {
+				vec3 diffuse2, specular2;
+				cascade_pos = (cam_pos - sdfgi.cascades[cascade + 1].position) * sdfgi.cascades[cascade + 1].to_probe;
+				sdfvoxel_gi_process(cascade + 1, cascade_pos, cam_pos, cam_normal, reflection, roughness, diffuse2, specular2);
+				diffuse = mix(diffuse, diffuse2, blend);
+				specular = mix(specular, specular2, blend);
+			}
+		}
+
+		ambient_light.rgb = diffuse;
 
 		if (roughness < 0.2) {
 			vec3 pos_to_uvw = 1.0 / sdfgi.grid_size;
@@ -606,7 +591,7 @@ void sdfgi_process(vec3 vertex, vec3 normal, vec3 reflection, float roughness, o
 			float blend_size = (sdfgi.grid_size.x / float(sdfgi.probe_axis_size - 1)) * 0.5;
 
 			float radius_sizes[SDFGI_MAX_CASCADES];
-			uint cascade = 0xFFFF;
+			cascade = 0xFFFF;
 
 			float base_distance = length(cam_pos);
 			for (uint i = 0; i < sdfgi.max_cascades; i++) {
