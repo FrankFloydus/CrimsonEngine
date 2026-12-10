@@ -31,6 +31,13 @@
 				Returns the [Texture2D] associated with the specified texture [param param].
 			</description>
 		</method>
+		<method name="get_texture_by_name" qualifiers="const">
+			<return type="Texture2D" />
+			<param index="0" name="name" type="StringName" />
+			<description>
+				Returns the texture assigned to the generated shader uniform named [param name], such as [code]texture_albedo[/code]. Returns [code]null[/code] if the name does not match a texture uniform or if the texture slot is empty.
+			</description>
+		</method>
 		<method name="set_feature">
 			<return type="void" />
 			<param index="0" name="feature" type="int" enum="BaseMaterial3D.Feature" />

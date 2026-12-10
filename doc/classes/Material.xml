@@ -42,6 +42,13 @@
 				Creates a placeholder version of this resource ([PlaceholderMaterial]).
 			</description>
 		</method>
+		<method name="get_shader_rid" qualifiers="const">
+			<return type="RID" />
+			<description>
+				Returns the [RID] of the shader currently used by this material, or an invalid RID if it has no shader. For [BaseMaterial3D], this returns the generated shader for the current material properties.
+				Use this RID with [method RenderingServer.shader_get_code] or [method RenderingServer.get_shader_parameter_list].
+			</description>
+		</method>
 		<method name="inspect_native_shader_code">
 			<return type="void" />
 			<description>

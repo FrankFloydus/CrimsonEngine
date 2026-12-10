@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WeatherMaterial3D" inherits="StandardMaterial3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
+	<brief_description>
+		A standard 3D material that can receive weather deposits.
+	</brief_description>
+	<description>
+		[WeatherMaterial3D] exposes settings for weather systems while retaining the lighting and material controls of [StandardMaterial3D]. A weather system can use [method make_weather_shader] to apply its effects to the generated material shader.
+	</description>
+	<methods>
+		<method name="make_weather_shader" qualifiers="const">
+			<return type="Shader" />
+			<param index="0" name="library_code" type="String" />
+			<param index="1" name="fragment_code" type="String" />
+			<description>
+				Returns a [Shader] built from this material's generated shader, with global declarations and helpers from [param library_code] before the fragment function, and statements from [param fragment_code] at the end of the function.
+				Use the returned shader on a [ShaderMaterial]. Copy material parameter values and texture resources from this material to that shader material as needed. Returns [code]null[/code] when the renderer cannot provide the base shader code.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="dust_override" type="Resource" setter="set_dust_override" getter="get_dust_override">
+			Per-material dust settings. Leave this empty to use the active weather system's dust settings.
+		</member>
+		<member name="puddles_override" type="Resource" setter="set_puddles_override" getter="get_puddles_override">
+			Per-material puddle settings. Leave this empty to use the active weather system's puddle settings.
+		</member>
+		<member name="snow_override" type="Resource" setter="set_snow_override" getter="get_snow_override">
+			Per-material snow settings. Leave this empty to use the active weather system's snow settings.
+		</member>
+		<member name="time_of_day_style" type="Resource" setter="set_time_of_day_style" getter="get_time_of_day_style">
+			Optional material styling controlled by the active weather system's time of day.
+		</member>
+		<member name="weather_enabled" type="bool" setter="set_weather_enabled" getter="is_weather_enabled" default="true">
+			Whether the material receives surface effects from the active weather system.
+		</member>
+		<member name="wet_surface_override" type="Resource" setter="set_wet_surface_override" getter="get_wet_surface_override">
+			Per-material wet surface settings. Leave this empty to use the active weather system's wet surface settings.
+		</member>
+	</members>
+</class>
