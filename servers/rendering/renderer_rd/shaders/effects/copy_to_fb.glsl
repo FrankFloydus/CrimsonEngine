@@ -176,8 +176,13 @@ void main() {
 		color.rgb *= color.a;
 	}
 	if (bool(params.flags & FLAG_SRGB)) {
+#ifdef MODE_COMPOSITE_PREMULTIPLIED_ALPHA
+		// Encode straight color before applying coverage again for premultiplied blending.
+		color.rgb = color.a > 0.0 ? linear_to_srgb(clamp(color.rgb / color.a, vec3(0.0), vec3(1.0))) * color.a : vec3(0.0);
+#else
 		color.rgb = linear_to_srgb(color.rgb);
 		color.rgb = clamp(color.rgb, vec3(0.0), vec3(1.0));
+#endif
 	}
 	if (bool(params.flags & FLAG_ALPHA_TO_ONE)) {
 		color.a = 1.0;

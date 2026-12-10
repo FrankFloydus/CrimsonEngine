@@ -566,6 +566,114 @@ Color PhysicalSkyMaterial::get_mie_color() const {
 	return mie_color;
 }
 
+void PhysicalSkyMaterial::set_absorption_coefficients(const Vector3 &p_coefficients) {
+	ERR_FAIL_COND_MSG(!p_coefficients.is_finite() || p_coefficients.x < 0 || p_coefficients.y < 0 || p_coefficients.z < 0,
+			"Absorption coefficients must be finite and nonnegative.");
+	if (absorption_coefficients == p_coefficients) {
+		return;
+	}
+	absorption_coefficients = p_coefficients;
+	RS::get_singleton()->material_set_param(_get_material(), "absorption_coefficients", absorption_coefficients);
+	emit_changed();
+}
+
+Vector3 PhysicalSkyMaterial::get_absorption_coefficients() const {
+	return absorption_coefficients;
+}
+
+void PhysicalSkyMaterial::set_absorption_layer_altitudes(const Vector3 &p_altitudes) {
+	ERR_FAIL_COND_MSG(!p_altitudes.is_finite() || p_altitudes.x < 0 || p_altitudes.x >= p_altitudes.y || p_altitudes.y >= p_altitudes.z || p_altitudes.z > 10000,
+			"Absorption layer altitudes must be finite, increasing, and between 0 and 10000 kilometers.");
+	if (absorption_layer_altitudes == p_altitudes) {
+		return;
+	}
+	absorption_layer_altitudes = p_altitudes;
+	RS::get_singleton()->material_set_param(_get_material(), "absorption_layer_altitudes", absorption_layer_altitudes);
+	emit_changed();
+}
+
+Vector3 PhysicalSkyMaterial::get_absorption_layer_altitudes() const {
+	return absorption_layer_altitudes;
+}
+
+void PhysicalSkyMaterial::set_absorption_observer_altitude(float p_altitude) {
+	ERR_FAIL_COND_MSG(!Math::is_finite(p_altitude) || p_altitude < 0 || p_altitude > 10000,
+			"Absorption observer altitude must be finite and between 0 and 10000 kilometers.");
+	if (absorption_observer_altitude == p_altitude) {
+		return;
+	}
+	absorption_observer_altitude = p_altitude;
+	RS::get_singleton()->material_set_param(_get_material(), "absorption_observer_altitude", absorption_observer_altitude);
+	emit_changed();
+}
+
+float PhysicalSkyMaterial::get_absorption_observer_altitude() const {
+	return absorption_observer_altitude;
+}
+
+Vector3 PhysicalSkyMaterial::get_absorption_transmittance(float p_elevation_cosine, float p_altitude_km) const {
+	ERR_FAIL_COND_V(!Math::is_finite(p_elevation_cosine), Vector3(1, 1, 1));
+	ERR_FAIL_COND_V_MSG(p_altitude_km != -1.0f && (!Math::is_finite(p_altitude_km) || p_altitude_km < 0.0f || p_altitude_km > 10000.0f),
+			Vector3(1, 1, 1), "Absorption sample altitude must be -1 to use the material altitude or between 0 and 10000 kilometers.");
+	if (absorption_coefficients == Vector3()) {
+		return Vector3(1, 1, 1);
+	}
+
+	// Keep this optical-column calculation in sync with absorption_column() below.
+	static constexpr float planet_radius = 6371.0f;
+	const float altitude = p_altitude_km == -1.0f ? absorption_observer_altitude : p_altitude_km;
+	const float b = (planet_radius + altitude) * CLAMP(p_elevation_cosine, -1.0f, 1.0f);
+	const auto sphere_interval = [altitude, b](float p_layer_altitude) {
+		const float c = (altitude - p_layer_altitude) * (2.0f * planet_radius + altitude + p_layer_altitude);
+		const float discriminant = b * b - c;
+		if (discriminant < 0.0f) {
+			return Vector2(1, -1);
+		}
+		const float root = Math::sqrt(discriminant);
+		const float q = -b - (b >= 0.0f ? root : -root);
+		const float other = q == 0.0f ? 0.0f : c / q;
+		return Vector2(MIN(q, other), MAX(q, other));
+	};
+	const Vector2 top = sphere_interval(absorption_layer_altitudes.z);
+	const Vector2 surface = sphere_interval(0.0f);
+	float end = top.y;
+	if (b < 0.0f && surface.x >= 0.0 && surface.x <= surface.y) {
+		end = MIN(end, float(surface.x));
+	}
+	if (end <= 0.0f) {
+		return Vector3(1, 1, 1);
+	}
+	const auto density_at = [this, altitude, b](float p_distance) {
+		// Compute altitude without subtracting two nearly equal planetary radii.
+		const float radial_difference = altitude * (2.0f * planet_radius + altitude) + p_distance * (p_distance + 2.0f * b);
+		const float height = radial_difference / (Math::sqrt(planet_radius * planet_radius + radial_difference) + planet_radius);
+		const float rise = (height - absorption_layer_altitudes.x) / (absorption_layer_altitudes.y - absorption_layer_altitudes.x);
+		const float fall = (absorption_layer_altitudes.z - height) / (absorption_layer_altitudes.z - absorption_layer_altitudes.y);
+		return CLAMP(MIN(rise, fall), 0.0f, 1.0f);
+	};
+	const auto integrate = [&density_at, end](float p_from, float p_to) {
+		const float from = MAX(p_from, 0.0f);
+		const float to = MIN(p_to, end);
+		if (to <= from) {
+			return 0.0f;
+		}
+		// Two-point Gaussian quadrature, with interval boundaries at the layer profile knees.
+		const float center = (from + to) * 0.5f;
+		const float offset = (to - from) * 0.2886751346f;
+		return (to - from) * 0.5f * (density_at(center - offset) + density_at(center + offset));
+	};
+	const Vector2 base = sphere_interval(absorption_layer_altitudes.x);
+	const Vector2 peak = sphere_interval(absorption_layer_altitudes.y);
+	float column = 0.0f;
+	if (peak.x <= peak.y) {
+		column = integrate(top.x, peak.x) + integrate(peak.y, top.y);
+		column += base.x <= base.y ? integrate(peak.x, base.x) + integrate(base.y, peak.y) : integrate(peak.x, peak.y);
+	} else {
+		column = integrate(top.x, top.y);
+	}
+	return Vector3(Math::exp(-absorption_coefficients.x * column), Math::exp(-absorption_coefficients.y * column), Math::exp(-absorption_coefficients.z * column));
+}
+
 void PhysicalSkyMaterial::set_turbidity(float p_turbidity) {
 	turbidity = p_turbidity;
 	RS::get_singleton()->material_set_param(_get_material(), "turbidity", turbidity);
@@ -686,6 +794,14 @@ void PhysicalSkyMaterial::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_mie_color", "color"), &PhysicalSkyMaterial::set_mie_color);
 	ClassDB::bind_method(D_METHOD("get_mie_color"), &PhysicalSkyMaterial::get_mie_color);
 
+	ClassDB::bind_method(D_METHOD("set_absorption_coefficients", "coefficients"), &PhysicalSkyMaterial::set_absorption_coefficients);
+	ClassDB::bind_method(D_METHOD("get_absorption_coefficients"), &PhysicalSkyMaterial::get_absorption_coefficients);
+	ClassDB::bind_method(D_METHOD("set_absorption_layer_altitudes", "altitudes"), &PhysicalSkyMaterial::set_absorption_layer_altitudes);
+	ClassDB::bind_method(D_METHOD("get_absorption_layer_altitudes"), &PhysicalSkyMaterial::get_absorption_layer_altitudes);
+	ClassDB::bind_method(D_METHOD("set_absorption_observer_altitude", "altitude"), &PhysicalSkyMaterial::set_absorption_observer_altitude);
+	ClassDB::bind_method(D_METHOD("get_absorption_observer_altitude"), &PhysicalSkyMaterial::get_absorption_observer_altitude);
+	ClassDB::bind_method(D_METHOD("get_absorption_transmittance", "elevation_cosine", "altitude_km"), &PhysicalSkyMaterial::get_absorption_transmittance, DEFVAL(-1.0f));
+
 	ClassDB::bind_method(D_METHOD("set_turbidity", "turbidity"), &PhysicalSkyMaterial::set_turbidity);
 	ClassDB::bind_method(D_METHOD("get_turbidity"), &PhysicalSkyMaterial::get_turbidity);
 
@@ -712,6 +828,11 @@ void PhysicalSkyMaterial::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "mie_coefficient", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_mie_coefficient", "get_mie_coefficient");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "mie_eccentricity", PROPERTY_HINT_RANGE, "-1,1,0.01"), "set_mie_eccentricity", "get_mie_eccentricity");
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "mie_color", PROPERTY_HINT_COLOR_NO_ALPHA), "set_mie_color", "get_mie_color");
+
+	ADD_GROUP("Absorption", "absorption_");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "absorption_coefficients", PROPERTY_HINT_RANGE, U"0,1,0.0001,or_greater,suffix:km\u207B\u00B9"), "set_absorption_coefficients", "get_absorption_coefficients");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "absorption_layer_altitudes", PROPERTY_HINT_RANGE, "0,10000,0.01,suffix:km"), "set_absorption_layer_altitudes", "get_absorption_layer_altitudes");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "absorption_observer_altitude", PROPERTY_HINT_RANGE, "0,10000,0.01,suffix:km"), "set_absorption_observer_altitude", "get_absorption_observer_altitude");
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "turbidity", PROPERTY_HINT_RANGE, "0,1000,0.01"), "set_turbidity", "get_turbidity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "sun_disk_scale", PROPERTY_HINT_RANGE, "0,360,0.01"), "set_sun_disk_scale", "get_sun_disk_scale");
@@ -748,6 +869,10 @@ uniform float mie : hint_range(0, 1) = 0.005;
 uniform float mie_eccentricity : hint_range(-1, 1) = 0.8;
 uniform vec4 mie_color : source_color = vec4(0.69, 0.729, 0.812, 1.0);
 
+uniform vec3 absorption_coefficients = vec3(0.0);
+uniform vec3 absorption_layer_altitudes = vec3(10.0, 25.0, 40.0);
+uniform float absorption_observer_altitude = 0.0;
+
 uniform float turbidity : hint_range(0, 1000) = 10.0;
 uniform float sun_disk_scale : hint_range(0, 360) = 1.0;
 uniform vec4 ground_color : source_color = vec4(0.1, 0.07, 0.034, 1.0);
@@ -766,7 +891,75 @@ float henyey_greenstein(float cos_theta, float g) {
 	return k * (1.0 - g * g) / (pow(1.0 + g * g - 2.0 * g * cos_theta, 1.5));
 }
 
+const float absorption_planet_radius = 6371.0;
+
+vec2 absorption_sphere_interval(float altitude, float b, float layer_altitude) {
+	float c = (altitude - layer_altitude) * (2.0 * absorption_planet_radius + altitude + layer_altitude);
+	float discriminant = b * b - c;
+	if (discriminant < 0.0) {
+		return vec2(1.0, -1.0);
+	}
+	float root = sqrt(discriminant);
+	float q = -b - (b >= 0.0 ? root : -root);
+	float other = q == 0.0 ? 0.0 : c / q;
+	return vec2(min(q, other), max(q, other));
+}
+
+float absorption_density_at(float altitude, float b, float distance, vec3 layers) {
+	float radial_difference = altitude * (2.0 * absorption_planet_radius + altitude) + distance * (distance + 2.0 * b);
+	float height = radial_difference / (sqrt(absorption_planet_radius * absorption_planet_radius + radial_difference) + absorption_planet_radius);
+	float rise = (height - layers.x) / (layers.y - layers.x);
+	float fall = (layers.z - height) / (layers.z - layers.y);
+	return clamp(min(rise, fall), 0.0, 1.0);
+}
+
+float integrate_absorption_band(float altitude, float b, vec3 layers, float from, float to, float end) {
+	from = max(from, 0.0);
+	to = min(to, end);
+	if (to <= from) {
+		return 0.0;
+	}
+	float center = (from + to) * 0.5;
+	float offset = (to - from) * 0.2886751346;
+	return (to - from) * 0.5 * (absorption_density_at(altitude, b, center - offset, layers) + absorption_density_at(altitude, b, center + offset, layers));
+}
+
+// Optical column in kilometers. Match PhysicalSkyMaterial::get_absorption_transmittance().
+float absorption_column(float elevation_cosine) {
+	float altitude = absorption_observer_altitude;
+	vec3 layers = absorption_layer_altitudes;
+	float b = (absorption_planet_radius + altitude) * clamp(elevation_cosine, -1.0, 1.0);
+	vec2 top = absorption_sphere_interval(altitude, b, layers.z);
+	vec2 surface = absorption_sphere_interval(altitude, b, 0.0);
+	float end = top.y;
+	if (b < 0.0 && surface.x >= 0.0 && surface.x <= surface.y) {
+		end = min(end, surface.x);
+	}
+	if (end <= 0.0) {
+		return 0.0;
+	}
+	vec2 base = absorption_sphere_interval(altitude, b, layers.x);
+	vec2 peak = absorption_sphere_interval(altitude, b, layers.y);
+	if (peak.x > peak.y) {
+		return integrate_absorption_band(altitude, b, layers, top.x, top.y, end);
+	}
+	float column = integrate_absorption_band(altitude, b, layers, top.x, peak.x, end)
+		+ integrate_absorption_band(altitude, b, layers, peak.y, top.y, end);
+	if (base.x <= base.y) {
+		column += integrate_absorption_band(altitude, b, layers, peak.x, base.x, end)
+			+ integrate_absorption_band(altitude, b, layers, base.y, peak.y, end);
+	} else {
+		column += integrate_absorption_band(altitude, b, layers, peak.x, peak.y, end);
+	}
+	return column;
+}
+
 void sky() {
+	bool absorb = any(greaterThan(absorption_coefficients, vec3(0.0)));
+	vec3 absorption_depth = vec3(0.0);
+	if (absorb) {
+		absorption_depth = absorption_coefficients * absorption_column(EYEDIR.y);
+	}
 	if (LIGHT0_ENABLED) {
 		float zenith_angle = clamp( dot(UP, normalize(LIGHT0_DIRECTION)), -1.0, 1.0 );
 		float sun_energy = max(0.0, 0.757 * zenith_angle) * LIGHT0_ENERGY;
@@ -810,12 +1003,22 @@ void sky() {
 		vec3 L0 = (sun_energy * extinction) * sundisk * LIGHT0_COLOR;
 		%s
 
+		if (absorb) {
+			L0 *= exp(-absorption_depth);
+			// Preetham supplies sky radiance without a scatter position. Use an intermediate
+			// optical path for the light entering and leaving the scattering medium.
+			vec3 incoming_depth = absorption_coefficients * absorption_column(zenith_angle);
+			Lin *= exp(-0.5 * absorption_depth - 0.5 * incoming_depth);
+		}
 		vec3 color = Lin + L0;
 		COLOR = pow(color, vec3(1.0 / (1.2 + (1.2 * sun_fade))));
 		COLOR *= exposure;
 	} else {
 		// There is no sun, so display night_sky and nothing else.
 		%s
+		if (absorb) {
+			COLOR *= exp(-absorption_depth);
+		}
 		COLOR *= exposure;
 	}
 }

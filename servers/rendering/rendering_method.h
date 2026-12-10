@@ -204,6 +204,7 @@ public:
 
 	// Fog
 	virtual void environment_set_fog(RID p_env, bool p_enable, const Color &p_light_color, float p_light_energy, float p_sun_scatter, float p_density, float p_height, float p_height_density, float p_aerial_perspective, float p_sky_affect, RSE::EnvironmentFogMode p_mode = RSE::EnvironmentFogMode::ENV_FOG_MODE_EXPONENTIAL) = 0;
+	virtual void environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy) = 0;
 
 	virtual bool environment_get_fog_enabled(RID p_env) const = 0;
 	virtual RSE::EnvironmentFogMode environment_get_fog_mode(RID p_env) const = 0;

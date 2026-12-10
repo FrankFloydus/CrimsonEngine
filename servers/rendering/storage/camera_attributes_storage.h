@@ -42,6 +42,10 @@ private:
 		float exposure_normalization = 1.0;
 		float exposure_sensitivity = 100.0; // In ISO.
 
+		bool local_exposure_enabled = false;
+		float local_exposure_highlights = 0.8f;
+		float local_exposure_shadows = 0.8f;
+		float local_exposure_bias = 0.0f;
 		bool use_auto_exposure = false;
 		float auto_exposure_min_sensitivity = 50.0;
 		float auto_exposure_max_sensitivity = 800.0;
@@ -49,6 +53,11 @@ private:
 		float auto_exposure_scale = 1.0;
 		uint64_t auto_exposure_version = 0;
 		bool auto_exposure_use_ev_adaptation = false;
+		bool auto_exposure_use_histogram_metering = false;
+		float auto_exposure_histogram_min_ev = -10.0f;
+		float auto_exposure_histogram_max_ev = 20.0f;
+		float auto_exposure_histogram_bias_ev = 0.0f;
+		RID auto_exposure_histogram_curve;
 		float auto_exposure_bright_scene_speed = 1.0f;
 		float auto_exposure_dark_scene_speed = 2.0f;
 
@@ -102,12 +111,17 @@ public:
 	void camera_attributes_set_exposure(RID p_camera_attributes, float p_multiplier, float p_exposure_normalization);
 	float camera_attributes_get_exposure_normalization_factor(RID p_camera_attributes);
 
+	void camera_attributes_set_local_exposure(RID p_camera_attributes, bool p_enabled, float p_highlights, float p_shadows, float p_bias);
+	bool camera_attributes_get_local_exposure(RID p_camera_attributes, float &r_highlights, float &r_shadows, float &r_bias);
 	void camera_attributes_set_auto_exposure(RID p_camera_attributes, bool p_enable, float p_min_sensitivity, float p_max_sensitivity, float p_speed, float p_scale);
 	float camera_attributes_get_auto_exposure_min_sensitivity(RID p_camera_attributes);
 	float camera_attributes_get_auto_exposure_max_sensitivity(RID p_camera_attributes);
 	float camera_attributes_get_auto_exposure_adjust_speed(RID p_camera_attributes);
 	float camera_attributes_get_auto_exposure_scale(RID p_camera_attributes);
 	uint64_t camera_attributes_get_auto_exposure_version(RID p_camera_attributes);
+	void camera_attributes_set_auto_exposure_histogram_metering(RID p_camera_attributes, bool p_enable);
+	bool camera_attributes_get_auto_exposure_histogram_profile(RID p_camera_attributes, float &r_min_ev, float &r_max_ev, float &r_bias_ev, RID &r_curve);
+	void camera_attributes_set_auto_exposure_histogram_profile(RID p_camera_attributes, float p_min_ev, float p_max_ev, float p_bias_ev, RID p_curve);
 	void camera_attributes_set_auto_exposure_ev_adaptation(RID p_camera_attributes, bool p_enable, float p_bright_scene_speed, float p_dark_scene_speed);
 	bool camera_attributes_get_auto_exposure_ev_adaptation(RID p_camera_attributes, float &r_bright_scene_speed, float &r_dark_scene_speed);
 

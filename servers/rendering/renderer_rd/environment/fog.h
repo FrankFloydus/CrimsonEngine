@@ -183,7 +183,8 @@ private:
 			float temporal_blend;
 
 			float sky_border_size[2];
-			float pad[2];
+			float sky_radiance_multiplier;
+			float pad;
 
 			float cam_rotation[12];
 			float to_prev_view[16];
@@ -309,6 +310,8 @@ public:
 
 		float length;
 		float spread;
+		bool temporal_history_valid = false;
+		Projection temporal_history_projection;
 
 		RID light_density_map;
 		RID prev_light_density_map;
@@ -349,6 +352,7 @@ public:
 	struct VolumetricFogSettings {
 		Vector2i rb_size;
 		double time;
+		float camera_exposure_normalization;
 		bool is_using_radiance_octmap_array;
 		uint32_t max_cluster_elements;
 		bool volumetric_fog_filter_active;

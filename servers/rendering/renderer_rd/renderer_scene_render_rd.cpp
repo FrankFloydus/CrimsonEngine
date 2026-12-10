@@ -137,7 +137,8 @@ Ref<Image> RendererSceneRenderRD::environment_bake_panorama(RID p_env, bool p_ba
 	}
 
 	if (use_octmap) {
-		Ref<Image> panorama = sky_bake_panorama(environment_get_sky(p_env), environment_get_bg_energy_multiplier(p_env), p_bake_irradiance, p_size);
+		const float sky_energy = environment_get_bg_energy_multiplier(p_env) * environment_get_bg_intensity(p_env);
+		Ref<Image> panorama = sky_bake_panorama(environment_get_sky(p_env), sky_energy, p_bake_irradiance, p_size);
 		if (use_ambient_light && panorama.is_valid()) {
 			for (int x = 0; x < p_size.width; x++) {
 				for (int y = 0; y < p_size.height; y++) {
@@ -252,6 +253,18 @@ Ref<RenderSceneBuffers> RendererSceneRenderRD::render_buffers_create() {
 	setup_render_buffer_data(rb);
 
 	return rb;
+}
+
+void RendererSceneRenderRD::composite_editor_overlay(RID p_overlay_color, RID p_render_target) {
+	RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
+	// The viewport has already resolved 2D MSAA. Write to the resolved color attachment.
+	const RID target_color = texture_storage->render_target_get_rd_texture(p_render_target);
+	if (target_color.is_null()) {
+		return;
+	}
+	const RID framebuffer = FramebufferCacheRD::get_singleton()->get_cache(target_color);
+	const bool convert_to_srgb = !texture_storage->render_target_is_using_hdr(p_render_target);
+	copy_effects->composite_premultiplied_alpha(p_overlay_color, framebuffer, convert_to_srgb);
 }
 
 bool RendererSceneRenderRD::_compositor_effects_has_flag(const RenderDataRD *p_render_data, RSE::CompositorEffectFlags p_flag, RSE::CompositorEffectCallbackType p_callback_type) {
@@ -551,6 +564,10 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 		RD::get_singleton()->draw_command_end_label();
 	}
 
+	RendererRD::LocalExposureData local_data;
+	const bool use_local_exposure = can_use_effects && local_exposure && rb->get_view_count() == 1 &&
+			RSG::camera_attributes->camera_attributes_get_local_exposure(p_render_data->camera_attributes, local_data.highlight_contrast,
+					local_data.shadow_contrast, local_data.middle_gray_bias);
 	float auto_exposure_scale = 1.0;
 
 	if (can_use_effects && RSG::camera_attributes->camera_attributes_uses_auto_exposure(p_render_data->camera_attributes)) {
@@ -571,13 +588,29 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 		float dark_scene_speed = 0.0f;
 		bool use_ev_adaptation = can_use_storage && RSG::camera_attributes->camera_attributes_get_auto_exposure_ev_adaptation(p_render_data->camera_attributes, bright_scene_speed, dark_scene_speed);
 		float exposure_delta = MAX(time_step, 0.0);
-		luminance->luminance_reduction(rb->get_internal_texture(0), rb->get_internal_size(), luminance_buffers,
-				auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, set_immediate, use_ev_adaptation,
-				bright_scene_speed * exposure_delta, dark_scene_speed * exposure_delta);
+		float minimum_ev = -10.0f;
+		float maximum_ev = 20.0f;
+		float bias_ev = 0.0f;
+		RID curve;
+		const bool use_histogram = can_use_storage && RSG::camera_attributes->camera_attributes_get_auto_exposure_histogram_profile(p_render_data->camera_attributes,
+				minimum_ev, maximum_ev, bias_ev, curve);
+		const RID local_compensation = use_histogram && use_local_exposure ? rb->create_texture(SNAME("local_exposure_meter"), SNAME("compensation"),
+				RD::DATA_FORMAT_R32_SFLOAT, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT,
+				RD::TEXTURE_SAMPLES_1, Size2i(1, 1), 1) : RID();
+		const bool histogram_ready = use_histogram && luminance->luminance_histogram(rb->get_internal_texture(0), rb->get_internal_size(), luminance_buffers,
+				minimum_ev, maximum_ev, bias_ev, curve, exposure_delta, bright_scene_speed, dark_scene_speed,
+				rb->consume_histogram_camera_cut() || set_immediate, local_compensation);
+		if (histogram_ready) {
+			local_data.global_compensation = local_compensation;
+		} else {
+			luminance->luminance_reduction(rb->get_internal_texture(0), rb->get_internal_size(), luminance_buffers,
+					auto_exposure_min_sensitivity, auto_exposure_max_sensitivity, step, set_immediate, use_ev_adaptation,
+					bright_scene_speed * exposure_delta, dark_scene_speed * exposure_delta);
+		}
 
 		// Swap final reduce with prev luminance.
 
-		auto_exposure_scale = RSG::camera_attributes->camera_attributes_get_auto_exposure_scale(p_render_data->camera_attributes);
+		auto_exposure_scale = histogram_ready ? 0.18f : RSG::camera_attributes->camera_attributes_get_auto_exposure_scale(p_render_data->camera_attributes);
 
 		RenderingServerDefault::redraw_request(); // Redraw all the time if auto exposure rendering is on.
 		RD::get_singleton()->draw_command_end_label();
@@ -585,6 +618,13 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 
 	if (p_before_glow) {
 		p_before_glow(color_texture);
+	}
+
+	if (use_local_exposure) {
+		RENDER_TIMESTAMP("Local Exposure");
+		RD::get_singleton()->draw_command_begin_label("Local Exposure");
+		local_exposure->prepare(rb, color_texture, color_size, local_data);
+		RD::get_singleton()->draw_command_end_label();
 	}
 
 	if (can_use_effects && p_render_data->environment.is_valid() && environment_get_glow_enabled(p_render_data->environment)) {
@@ -618,7 +658,7 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 				Size2i vp_size = rb->get_texture_slice_size(RB_SCOPE_BUFFERS, RB_TEX_BLUR_1, 0);
 				RID source = rb->get_internal_texture(l);
 				RID dest = rb->get_texture_slice(RB_SCOPE_BUFFERS, RB_TEX_BLUR_1, l, 0);
-				copy_effects->gaussian_glow(source, dest, vp_size, environment_get_glow_strength(p_render_data->environment), true, environment_get_glow_hdr_luminance_cap(p_render_data->environment), environment_get_exposure(p_render_data->environment), environment_get_glow_bloom(p_render_data->environment), environment_get_glow_hdr_bleed_threshold(p_render_data->environment), environment_get_glow_hdr_bleed_scale(p_render_data->environment), luminance_texture, auto_exposure_scale);
+				copy_effects->gaussian_glow(source, dest, vp_size, environment_get_glow_strength(p_render_data->environment), true, environment_get_glow_hdr_luminance_cap(p_render_data->environment), environment_get_exposure(p_render_data->environment), environment_get_glow_bloom(p_render_data->environment), environment_get_glow_hdr_bleed_threshold(p_render_data->environment), environment_get_glow_hdr_bleed_scale(p_render_data->environment), luminance_texture, auto_exposure_scale, local_data);
 
 				for (int i = 1; i < (max_glow_index + 1); i++) {
 					source = dest;
@@ -690,6 +730,7 @@ void RendererSceneRenderRD::_render_buffers_post_process_and_tonemap(const Rende
 
 		bool using_hdr = texture_storage->render_target_is_using_hdr(render_target);
 
+		tonemap.local_exposure = local_data;
 		tonemap.exposure_texture = luminance->get_current_luminance_buffer(rb);
 		if (can_use_effects && RSG::camera_attributes->camera_attributes_uses_auto_exposure(p_render_data->camera_attributes) && tonemap.exposure_texture.is_valid()) {
 			tonemap.use_auto_exposure = true;
@@ -1888,6 +1929,7 @@ void RendererSceneRenderRD::init() {
 	copy_effects = memnew(RendererRD::CopyEffects(raster_effects));
 	debug_effects = memnew(RendererRD::DebugEffects);
 	luminance = memnew(RendererRD::Luminance(!can_use_storage));
+	local_exposure = can_use_storage ? memnew(RendererRD::LocalExposure) : nullptr;
 	smaa = memnew(RendererRD::SMAA);
 	tone_mapper = memnew(RendererRD::ToneMapper(!can_use_storage));
 	if (can_use_vrs) {
@@ -1908,6 +1950,9 @@ RendererSceneRenderRD::~RendererSceneRenderRD() {
 	memdelete(bokeh_dof);
 	memdelete(copy_effects);
 	memdelete(debug_effects);
+	if (local_exposure) {
+		memdelete(local_exposure);
+	}
 	memdelete(luminance);
 	memdelete(smaa);
 	memdelete(tone_mapper);

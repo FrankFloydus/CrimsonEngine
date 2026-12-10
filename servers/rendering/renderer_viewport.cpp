@@ -40,6 +40,7 @@
 #include "servers/rendering/renderer_canvas_cull.h"
 #include "servers/rendering/renderer_compositor.h"
 #include "servers/rendering/renderer_scene_occlusion_cull.h"
+#include "servers/rendering/renderer_scene_render.h"
 #include "servers/rendering/rendering_device.h"
 #include "servers/rendering/rendering_method.h"
 #include "servers/rendering/rendering_server_globals.h"
@@ -339,6 +340,10 @@ void RendererViewport::_draw_3d(Viewport *p_viewport) {
 }
 
 void RendererViewport::_draw_viewport(Viewport *p_viewport) {
+	if (p_viewport->render_buffers.is_valid()) {
+		p_viewport->render_buffers->set_editor_overlay_color(RID());
+	}
+
 	if (p_viewport->measure_render_time) {
 		String rt_id = "vp_begin_" + itos(p_viewport->self.get_id());
 		RSG::utilities->capture_timestamp(rt_id);
@@ -768,6 +773,13 @@ void RendererViewport::_draw_viewport(Viewport *p_viewport) {
 	if (RSG::texture_storage->render_target_get_msaa_needs_resolve(p_viewport->render_target)) {
 		WARN_PRINT_ONCE("2D MSAA is enabled while there is no 2D content. Disable 2D MSAA for better performance.");
 		RSG::texture_storage->render_target_do_msaa_resolve(p_viewport->render_target);
+	}
+
+	if (p_viewport->render_buffers.is_valid()) {
+		const RID overlay_color = p_viewport->render_buffers->consume_editor_overlay_color();
+		if (overlay_color.is_valid()) {
+			RSG::rasterizer->get_scene()->composite_editor_overlay(overlay_color, p_viewport->render_target);
+		}
 	}
 
 	if (p_viewport->measure_render_time) {
@@ -1319,6 +1331,9 @@ void RendererViewport::viewport_attach_camera(RID p_viewport, RID p_camera) {
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL(viewport);
 
+	if (viewport->camera != p_camera && viewport->render_buffers.is_valid()) {
+		viewport->render_buffers->notify_camera_cut();
+	}
 	viewport->camera = p_camera;
 }
 

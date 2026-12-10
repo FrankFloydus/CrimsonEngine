@@ -1355,6 +1355,7 @@ void GI::SDFGI::update_probes(RID p_env, SkyRD::Sky *p_sky) {
 
 		} else if (RendererSceneRenderRD::get_singleton()->environment_get_background(p_env) == RSE::ENV_BG_SKY) {
 			if (p_sky && p_sky->radiance.is_valid()) {
+				push_constant.sky_energy *= RendererSceneRenderRD::get_singleton()->environment_get_bg_intensity(p_env) / MAX(0.001f, p_sky->baked_exposure);
 				if (integrate_sky_uniform_set.is_null() || !RD::get_singleton()->uniform_set_is_valid(integrate_sky_uniform_set)) {
 					Vector<RD::Uniform> uniforms;
 

@@ -33,6 +33,7 @@
 #include "core/config/project_settings.h"
 #include "servers/rendering/renderer_rd/renderer_compositor_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/material_storage.h"
+#include "servers/rendering/renderer_rd/storage_rd/texture_storage.h"
 #include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
 
 #include <thirdparty/misc/cubemap_coeffs.h>
@@ -91,6 +92,8 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 		copy_modes.push_back("\n#define MODE_GAUSSIAN_BLUR\n#define DST_IMAGE_8BIT\n");
 		copy_modes.push_back("\n#define MODE_GAUSSIAN_BLUR\n#define MODE_GLOW\n");
 		copy_modes.push_back("\n#define MODE_GAUSSIAN_BLUR\n#define MODE_GLOW\n#define GLOW_USE_AUTO_EXPOSURE\n");
+		copy_modes.push_back("\n#define MODE_GAUSSIAN_BLUR\n#define MODE_GLOW\n#define GLOW_USE_LOCAL_EXPOSURE\n");
+		copy_modes.push_back("\n#define MODE_GAUSSIAN_BLUR\n#define MODE_GLOW\n#define GLOW_USE_AUTO_EXPOSURE\n#define GLOW_USE_LOCAL_EXPOSURE\n");
 		copy_modes.push_back("\n#define MODE_SIMPLE_COPY\n");
 		copy_modes.push_back("\n#define MODE_SIMPLE_COPY\n#define DST_IMAGE_8BIT\n");
 		copy_modes.push_back("\n#define MODE_SIMPLE_COPY_DEPTH\n");
@@ -119,6 +122,7 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 		copy_modes.push_back("\n#define MODE_PANORAMA_TO_DP\n"); // COPY_TO_FB_COPY_PANORAMA_TO_DP
 		copy_modes.push_back("\n#define MODE_TWO_SOURCES\n"); // COPY_TO_FB_COPY2
 		copy_modes.push_back("\n#define MODE_SET_COLOR\n"); // COPY_TO_FB_SET_COLOR
+		copy_modes.push_back("\n#define MODE_COMPOSITE_PREMULTIPLIED_ALPHA\n"); // COPY_TO_FB_COMPOSITE_PREMULTIPLIED_ALPHA
 		copy_modes.push_back("\n#define USE_MULTIVIEW\n"); // COPY_TO_FB_MULTIVIEW
 		copy_modes.push_back("\n#define USE_MULTIVIEW\n#define MODE_TWO_SOURCES\n"); // COPY_TO_FB_MULTIVIEW_WITH_DEPTH
 
@@ -131,11 +135,14 @@ CopyEffects::CopyEffects(BitField<RasterEffects> p_raster_effects) {
 
 		copy_to_fb.shader_version = copy_to_fb.shader.version_create();
 
-		//use additive
-
+		const RD::PipelineColorBlendState no_blend = RD::PipelineColorBlendState::create_disabled();
+		RD::PipelineColorBlendState premultiplied_blend = RD::PipelineColorBlendState::create_blend();
+		premultiplied_blend.attachments.write[0].src_color_blend_factor = RD::BLEND_FACTOR_ONE;
+		premultiplied_blend.attachments.write[0].src_alpha_blend_factor = RD::BLEND_FACTOR_ONE;
 		for (int i = 0; i < COPY_TO_FB_MAX; i++) {
 			if (copy_to_fb.shader.is_variant_enabled(i)) {
-				copy_to_fb.pipelines[i].setup(copy_to_fb.shader.version_get_shader(copy_to_fb.shader_version, i), RD::RENDER_PRIMITIVE_TRIANGLES, RD::PipelineRasterizationState(), RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), RD::PipelineColorBlendState::create_disabled(), 0);
+				const RD::PipelineColorBlendState &blend = i == COPY_TO_FB_COMPOSITE_PREMULTIPLIED_ALPHA ? premultiplied_blend : no_blend;
+				copy_to_fb.pipelines[i].setup(copy_to_fb.shader.version_get_shader(copy_to_fb.shader_version, i), RD::RENDER_PRIMITIVE_TRIANGLES, RD::PipelineRasterizationState(), RD::PipelineMultisampleState(), RD::PipelineDepthStencilState(), blend, 0);
 			} else {
 				copy_to_fb.pipelines[i].clear();
 			}
@@ -673,6 +680,34 @@ void CopyEffects::copy_to_fb_rect(RID p_source_rd_texture, RID p_dest_framebuffe
 	RD::get_singleton()->draw_list_end();
 }
 
+void CopyEffects::composite_premultiplied_alpha(RID p_source_rd_texture, RID p_dest_framebuffer, bool p_convert_to_srgb) {
+	UniformSetCacheRD *uniform_set_cache = UniformSetCacheRD::get_singleton();
+	ERR_FAIL_NULL(uniform_set_cache);
+	MaterialStorage *material_storage = MaterialStorage::get_singleton();
+	ERR_FAIL_NULL(material_storage);
+
+	const CopyToFBMode mode = COPY_TO_FB_COMPOSITE_PREMULTIPLIED_ALPHA;
+	const RID shader = copy_to_fb.shader.version_get_shader(copy_to_fb.shader_version, mode);
+	ERR_FAIL_COND(shader.is_null());
+
+	const RID sampler = material_storage->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_LINEAR, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
+	const RD::Uniform source(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>({ sampler, p_source_rd_texture }));
+	CopyToFbPushConstant push_constant = {};
+	push_constant.luminance_multiplier = 1.0;
+	if (p_convert_to_srgb) {
+		push_constant.flags = COPY_TO_FB_FLAG_SRGB;
+	}
+
+	RD *rd = RD::get_singleton();
+	const RD::DrawListID draw_list = rd->draw_list_begin(p_dest_framebuffer);
+	rd->draw_list_bind_render_pipeline(draw_list, copy_to_fb.pipelines[mode].get_render_pipeline(RD::INVALID_ID, rd->framebuffer_get_format(p_dest_framebuffer)));
+	rd->draw_list_bind_uniform_set(draw_list, uniform_set_cache->get_cache(shader, 0, source), 0);
+	rd->draw_list_bind_index_array(draw_list, material_storage->get_quad_index_array());
+	rd->draw_list_set_push_constant(draw_list, &push_constant, sizeof(CopyToFbPushConstant));
+	rd->draw_list_draw(draw_list, true);
+	rd->draw_list_end();
+}
+
 void CopyEffects::copy_to_drawlist(RD::DrawListID p_draw_list, RD::FramebufferFormatID p_fb_format, RID p_source_rd_texture, bool p_linear, float p_linear_luminance_multiplier) {
 	UniformSetCacheRD *uniform_set_cache = UniformSetCacheRD::get_singleton();
 	ERR_FAIL_NULL(uniform_set_cache);
@@ -807,7 +842,7 @@ void CopyEffects::gaussian_blur_raster(RID p_source_rd_texture, RID p_dest_textu
 	RD::get_singleton()->draw_list_end();
 }
 
-void CopyEffects::gaussian_glow(RID p_source_rd_texture, RID p_back_texture, const Size2i &p_size, float p_strength, bool p_first_pass, float p_luminance_cap, float p_exposure, float p_bloom, float p_hdr_bleed_threshold, float p_hdr_bleed_scale, RID p_auto_exposure, float p_auto_exposure_scale) {
+void CopyEffects::gaussian_glow(RID p_source_rd_texture, RID p_back_texture, const Size2i &p_size, float p_strength, bool p_first_pass, float p_luminance_cap, float p_exposure, float p_bloom, float p_hdr_bleed_threshold, float p_hdr_bleed_scale, RID p_auto_exposure, float p_auto_exposure_scale, const LocalExposureData &p_local) {
 	ERR_FAIL_COND_MSG(raster_effects.has_flag(RASTER_EFFECT_GAUSSIAN_BLUR), "Can't use the compute version of the gaussian glow.");
 
 	UniformSetCacheRD *uniform_set_cache = UniformSetCacheRD::get_singleton();
@@ -817,7 +852,16 @@ void CopyEffects::gaussian_glow(RID p_source_rd_texture, RID p_back_texture, con
 
 	memset(&copy.push_constant, 0, sizeof(CopyPushConstant));
 
-	CopyMode copy_mode = p_first_pass && p_auto_exposure.is_valid() ? COPY_MODE_GAUSSIAN_GLOW_AUTO_EXPOSURE : COPY_MODE_GAUSSIAN_GLOW;
+	const bool use_local = p_first_pass && p_local.log_luminance.is_valid();
+	const bool use_auto = p_first_pass && p_auto_exposure.is_valid();
+	const CopyMode copy_mode = use_local ? (use_auto ? COPY_MODE_GAUSSIAN_GLOW_AUTO_LOCAL : COPY_MODE_GAUSSIAN_GLOW_LOCAL) :
+			(use_auto ? COPY_MODE_GAUSSIAN_GLOW_AUTO_EXPOSURE : COPY_MODE_GAUSSIAN_GLOW);
+	if (use_local) {
+		copy.push_constant.local_controls[0] = p_local.highlight_contrast;
+		copy.push_constant.local_controls[1] = p_local.shadow_contrast;
+		copy.push_constant.local_controls[2] = p_local.middle_gray_bias;
+		copy.push_constant.local_uv_scale_half = p_local.uv_scale_half;
+	}
 	uint32_t base_flags = 0;
 
 	copy.push_constant.section[2] = p_size.x;
@@ -846,7 +890,14 @@ void CopyEffects::gaussian_glow(RID p_source_rd_texture, RID p_back_texture, con
 	RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, copy.pipelines[copy_mode].get_rid());
 	RD::get_singleton()->compute_list_bind_uniform_set(compute_list, uniform_set_cache->get_cache(shader, 0, u_source_rd_texture), 0);
 	RD::get_singleton()->compute_list_bind_uniform_set(compute_list, uniform_set_cache->get_cache(shader, 3, u_back_texture), 3);
-	if (p_auto_exposure.is_valid() && p_first_pass) {
+	if (use_local) {
+		const RID neutral = TextureStorage::get_singleton()->texture_rd_get_default(TextureStorage::DEFAULT_RD_TEXTURE_WHITE);
+		const RID comp = p_local.global_compensation.is_valid() ? p_local.global_compensation : neutral;
+		const RD::Uniform log_lum(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>({ default_sampler, p_local.log_luminance }));
+		const RD::Uniform compensation(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, Vector<RID>({ default_sampler, comp }));
+		RD::get_singleton()->compute_list_bind_uniform_set(compute_list, uniform_set_cache->get_cache(shader, 2, log_lum, compensation), 2);
+	}
+	if (use_auto) {
 		RD::Uniform u_auto_exposure(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>({ default_sampler, p_auto_exposure }));
 		RD::get_singleton()->compute_list_bind_uniform_set(compute_list, uniform_set_cache->get_cache(shader, 1, u_auto_exposure), 1);
 	}

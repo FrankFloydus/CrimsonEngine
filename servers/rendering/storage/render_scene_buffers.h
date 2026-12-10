@@ -100,6 +100,8 @@ public:
 class RenderSceneBuffers : public RefCounted {
 	GDCLASS(RenderSceneBuffers, RefCounted);
 
+	RID editor_overlay_color;
+
 protected:
 	static void _bind_methods();
 
@@ -114,4 +116,13 @@ public:
 	virtual void set_texture_mipmap_bias(float p_texture_mipmap_bias) = 0;
 	virtual void set_anisotropic_filtering_level(RSE::ViewportAnisotropicFiltering p_anisotropic_filtering_level) = 0;
 	virtual void set_use_debanding(bool p_use_debanding) = 0;
+	virtual void notify_camera_cut() {}
+
+	// This texture belongs to the scene buffers and is queued for the current viewport draw only.
+	void set_editor_overlay_color(RID p_color) { editor_overlay_color = p_color; }
+	RID consume_editor_overlay_color() {
+		const RID color = editor_overlay_color;
+		editor_overlay_color = RID();
+		return color;
+	}
 };

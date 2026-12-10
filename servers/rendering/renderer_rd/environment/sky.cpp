@@ -806,6 +806,7 @@ void SkyRD::init() {
 		actions.usage_defines["HALF_RES_COLOR"] = "\n#define USES_HALF_RES_COLOR\n";
 		actions.usage_defines["QUARTER_RES_COLOR"] = "\n#define USES_QUARTER_RES_COLOR\n";
 		actions.render_mode_defines["disable_fog"] = "#define DISABLE_FOG\n";
+		actions.render_mode_defines["compose_layers_before_fog"] = "#define COMPOSE_LAYERS_BEFORE_FOG\n";
 		actions.render_mode_defines["use_debanding"] = "#define USE_DEBANDING\n";
 
 		actions.base_texture_binding_index = 1;
@@ -1002,6 +1003,8 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 
 	material_data->set_as_used();
 
+	const Vector3 fog_scattering_parameters = RendererSceneRenderRD::get_singleton()->environment_get_fog_scattering_parameters(p_render_data->environment);
+	const Vector2 fog_scattering(fog_scattering_parameters.x, fog_scattering_parameters.z);
 	Sky *sky = get_sky(RendererSceneRenderRD::get_singleton()->environment_get_sky(p_render_data->environment));
 	if (sky) {
 		// Save our screen size; our buffers will already have been cleared.
@@ -1057,6 +1060,12 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 
 		if (RendererSceneRenderRD::get_singleton()->environment_get_fog_sun_scatter(p_render_data->environment) != sky->prev_fog_sun_scatter) {
 			sky->prev_fog_sun_scatter = RendererSceneRenderRD::get_singleton()->environment_get_fog_sun_scatter(p_render_data->environment);
+			sky->reflection.dirty = true;
+			RenderingServerDefault::redraw_request();
+		}
+
+		if (fog_scattering != sky->prev_fog_scattering) {
+			sky->prev_fog_scattering = fog_scattering;
 			sky->reflection.dirty = true;
 			RenderingServerDefault::redraw_request();
 		}
@@ -1133,10 +1142,6 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 					sky_light_data.energy *= light_storage->light_get_param(base, RSE::LIGHT_PARAM_INTENSITY);
 				}
 
-				if (p_render_data->camera_attributes.is_valid()) {
-					sky_light_data.energy *= RSG::camera_attributes->camera_attributes_get_exposure_normalization_factor(p_render_data->camera_attributes);
-				}
-
 				Color linear_col = light_storage->light_get_color(base).srgb_to_linear();
 				sky_light_data.color[0] = linear_col.r;
 				sky_light_data.color[1] = linear_col.g;
@@ -1197,28 +1202,7 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 		}
 	}
 
-	// Setup fog variables.
-	sky_scene_state.ubo.volumetric_fog_enabled = false;
-	if (p_render_data->render_buffers->has_custom_data(RB_SCOPE_FOG)) {
-		Ref<RendererRD::Fog::VolumetricFog> fog = p_render_data->render_buffers->get_custom_data(RB_SCOPE_FOG);
-		sky_scene_state.ubo.volumetric_fog_enabled = true;
-
-		float fog_end = fog->length;
-		if (fog_end > 0.0) {
-			sky_scene_state.ubo.volumetric_fog_inv_length = 1.0 / fog_end;
-		} else {
-			sky_scene_state.ubo.volumetric_fog_inv_length = 1.0;
-		}
-
-		float fog_detail_spread = fog->spread; // Reverse lookup.
-		if (fog_detail_spread > 0.0) {
-			sky_scene_state.ubo.volumetric_fog_detail_spread = 1.0 / fog_detail_spread;
-		} else {
-			sky_scene_state.ubo.volumetric_fog_detail_spread = 1.0;
-		}
-
-		sky_scene_state.fog_uniform_set = fog->sky_uniform_set;
-	}
+	sky_scene_state.set_volumetric_fog(p_render_data->render_buffers);
 
 	sky_scene_state.view_count = p_render_data->scene_data->view_count;
 	sky_scene_state.cam_transform = p_render_data->scene_data->cam_transform;
@@ -1275,11 +1259,36 @@ void SkyRD::setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_s
 	sky_scene_state.ubo.fog_sky_affect = RendererSceneRenderRD::get_singleton()->environment_get_fog_sky_affect(p_render_data->environment);
 	sky_scene_state.ubo.volumetric_fog_sky_affect = RendererSceneRenderRD::get_singleton()->environment_get_volumetric_fog_sky_affect(p_render_data->environment);
 	sky_scene_state.ubo.fog_use_legacy_blending = RendererSceneRenderRD::get_singleton()->fog_use_legacy_blending_get();
+	sky_scene_state.ubo.fog_aerial_perspective_energy = fog_scattering.y;
+	sky_scene_state.ubo.fog_sun_scatter_exponent = fog_scattering.x;
+	sky_scene_state.ubo.fog_camera_exposure = p_render_data->camera_attributes.is_valid() ? RSG::camera_attributes->camera_attributes_get_exposure_normalization_factor(p_render_data->camera_attributes) : 1.0f;
 
 	RD::get_singleton()->buffer_update(sky_scene_state.uniform_buffer, 0, sizeof(SkySceneState::UBO), &sky_scene_state.ubo);
 }
 
-void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, const Vector3 &p_global_pos, double p_time, float p_luminance_multiplier, float p_brightness_multiplier) {
+bool SkyRD::SkySceneState::set_volumetric_fog(const Ref<RenderSceneBuffersRD> &p_render_buffers) {
+	Ref<RendererRD::Fog::VolumetricFog> fog;
+	if (p_render_buffers->has_custom_data(RB_SCOPE_FOG)) {
+		fog = p_render_buffers->get_custom_data(RB_SCOPE_FOG);
+	}
+	const uint32_t enabled = fog.is_valid();
+	const float inverse_length = enabled && fog->length > 0.0f ? 1.0f / fog->length : 1.0f;
+	const float inverse_spread = enabled && fog->spread > 0.0f ? 1.0f / fog->spread : 1.0f;
+	const bool changed = ubo.volumetric_fog_enabled != enabled || ubo.volumetric_fog_inv_length != inverse_length || ubo.volumetric_fog_detail_spread != inverse_spread;
+	ubo.volumetric_fog_enabled = enabled;
+	ubo.volumetric_fog_inv_length = inverse_length;
+	ubo.volumetric_fog_detail_spread = inverse_spread;
+	fog_uniform_set = enabled ? fog->sky_uniform_set : RID();
+	return changed;
+}
+
+void SkyRD::update_volumetric_fog(const Ref<RenderSceneBuffersRD> &p_render_buffers) {
+	if (sky_scene_state.set_volumetric_fog(p_render_buffers)) {
+		RD::get_singleton()->buffer_update(sky_scene_state.uniform_buffer, 0, sizeof(SkySceneState::UBO), &sky_scene_state.ubo);
+	}
+}
+
+void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, const Vector3 &p_global_pos, double p_time, float p_luminance_multiplier) {
 	ERR_FAIL_COND(p_render_buffers.is_null());
 	ERR_FAIL_COND(p_env.is_null());
 
@@ -1309,7 +1318,9 @@ void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, 
 		correction.set_depth_correction(false);
 		cm = correction * cm;
 
-		// Note, we ignore environment_get_sky_orientation here as this is applied when we do our lookup in our scene shader.
+		// Consumers apply the current environment intensity and camera exposure when sampling radiance.
+		// Only the render buffer's storage multiplier belongs in the cached octmap.
+		// Environment sky orientation is also applied when the scene samples the octmap.
 
 		if (shader_data->uses_quarter_res && roughness_layers >= 3) {
 			RD::get_singleton()->draw_command_begin_label("Render Sky to Quarter-Resolution Cubemap");
@@ -1322,7 +1333,7 @@ void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, 
 			RID texture_uniform_set = sky->get_textures(SKY_TEXTURE_SET_OCTMAP_QUARTER_RES, sky_shader.default_shader_rd, false, p_render_buffers);
 
 			octmap_draw_list = RD::get_singleton()->draw_list_begin(sky->reflection.layers[0].mipmaps[2].framebuffer, RD::DRAW_IGNORE_COLOR_ALL);
-			_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[2].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, p_brightness_multiplier, sky->uv_border_size);
+			_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[2].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, 1.0f, sky->uv_border_size);
 			RD::get_singleton()->draw_list_end();
 
 			RD::get_singleton()->draw_command_end_label();
@@ -1341,7 +1352,7 @@ void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, 
 			RID texture_uniform_set = sky->get_textures(SKY_TEXTURE_SET_OCTMAP_HALF_RES, sky_shader.default_shader_rd, false, p_render_buffers);
 
 			octmap_draw_list = RD::get_singleton()->draw_list_begin(sky->reflection.layers[0].mipmaps[1].framebuffer, RD::DRAW_IGNORE_COLOR_ALL);
-			_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[1].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, p_brightness_multiplier, sky->uv_border_size);
+			_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[1].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, 1.0f, sky->uv_border_size);
 			RD::get_singleton()->draw_list_end();
 
 			RD::get_singleton()->draw_command_end_label();
@@ -1357,7 +1368,7 @@ void SkyRD::update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, 
 		RID texture_uniform_set = sky->get_textures(SKY_TEXTURE_SET_OCTMAP, sky_shader.default_shader_rd, false, p_render_buffers);
 
 		octmap_draw_list = RD::get_singleton()->draw_list_begin(sky->reflection.layers[0].mipmaps[0].framebuffer, RD::DRAW_IGNORE_COLOR_ALL, Vector<Color>(), 1.0f, 0, Rect2(), RDD::BreadcrumbMarker::SKY_PASS);
-		_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[0].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, p_brightness_multiplier, sky->uv_border_size);
+		_render_sky(octmap_draw_list, p_time, sky->reflection.layers[0].mipmaps[0].framebuffer, pipeline, material_data->uniform_set, texture_uniform_set, cm, Basis(), p_global_pos, p_luminance_multiplier, 1.0f, sky->uv_border_size);
 		RD::get_singleton()->draw_list_end();
 
 		RD::get_singleton()->draw_command_end_label();

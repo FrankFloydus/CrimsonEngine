@@ -31,6 +31,7 @@
 #pragma once
 
 #include "servers/rendering/renderer_rd/pipeline_cache_rd.h"
+#include "servers/rendering/renderer_rd/effects/local_exposure.h"
 #include "servers/rendering/renderer_rd/shaders/effects/tonemap.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/tonemap_mobile.glsl.gen.h"
 
@@ -75,6 +76,7 @@ private:
 		TONEMAP_FLAG_USE_FXAA = (1 << 4),
 		TONEMAP_FLAG_USE_8_BIT_DEBANDING = (1 << 5),
 		TONEMAP_FLAG_CONVERT_TO_SRGB = (1 << 6),
+		TONEMAP_FLAG_USE_LOCAL_EXPOSURE = (1 << 7),
 	};
 
 	enum FlagsMobile {
@@ -122,6 +124,8 @@ private:
 		float luminance_multiplier; //  4 - 96
 
 		float tonemapper_params[4]; //  16 - 112
+		float local_controls[3]; // 12 - 124
+		uint32_t local_uv_scale_half; // 4 - 128
 	};
 
 	struct TonemapPushConstantMobile {
@@ -180,6 +184,7 @@ public:
 		float white = 1.0;
 		float max_value = 1.0;
 
+		LocalExposureData local_exposure;
 		bool use_auto_exposure = false;
 		float auto_exposure_scale = 0.5;
 		RID exposure_texture;

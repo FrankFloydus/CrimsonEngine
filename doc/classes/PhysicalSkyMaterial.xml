@@ -9,7 +9,27 @@
 	</description>
 	<tutorials>
 	</tutorials>
+	<methods>
+		<method name="get_absorption_transmittance" qualifiers="const">
+			<return type="Vector3" />
+			<param index="0" name="elevation_cosine" type="float" />
+			<param index="1" name="altitude_km" type="float" default="-1.0" />
+			<description>
+				Returns the linear RGB transmittance of the absorption layer along a ray. Pass [code]1.0[/code] for a ray straight up, [code]0.0[/code] for a horizontal ray, or the dot product of a normalized ray with the local up direction. A descending ray stops at the planet surface. [param altitude_km] overrides [member absorption_observer_altitude] when it is nonnegative.
+				This method evaluates the layer independently of Rayleigh and Mie scattering, ground occlusion of the light, and exposure. Use the result as a linear multiplier when routing absorption to a separate light or fog calculation.
+			</description>
+		</method>
+	</methods>
 	<members>
+		<member name="absorption_coefficients" type="Vector3" setter="set_absorption_coefficients" getter="get_absorption_coefficients" default="Vector3(0, 0, 0)">
+			The red, green, and blue absorption coefficients in inverse kilometers at the peak of the layer. Larger values remove more light in that channel. The layer absorbs light independently of the Rayleigh and Mie scattering strengths. The default [code]Vector3(0, 0, 0)[/code] keeps the original sky appearance.
+		</member>
+		<member name="absorption_layer_altitudes" type="Vector3" setter="set_absorption_layer_altitudes" getter="get_absorption_layer_altitudes" default="Vector3(10, 25, 40)">
+			The base, peak, and top of the absorption layer, in kilometers above the surface of an Earth-sized planet. Density rises linearly from zero at the base to full strength at the peak and falls linearly back to zero at the top. Set the three values together in increasing order between [code]0[/code] and [code]10000[/code].
+		</member>
+		<member name="absorption_observer_altitude" type="float" setter="set_absorption_observer_altitude" getter="get_absorption_observer_altitude" default="0.0">
+			The observer altitude above the planet surface, in kilometers, for absorption. The same value is used for the visible sky and for its radiance map. Update it explicitly if it should follow a camera. The Preetham daylight model retains its original Rayleigh and Mie profiles, and this value does not change scene fog or directional lights by itself.
+		</member>
 		<member name="energy_multiplier" type="float" setter="set_energy_multiplier" getter="get_energy_multiplier" default="1.0">
 			The sky's overall brightness multiplier. Higher values result in a brighter sky.
 		</member>

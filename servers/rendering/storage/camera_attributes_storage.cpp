@@ -143,6 +143,27 @@ float RendererCameraAttributes::camera_attributes_get_exposure_normalization_fac
 	return cam_attributes->exposure_multiplier * cam_attributes->exposure_normalization;
 }
 
+void RendererCameraAttributes::camera_attributes_set_local_exposure(RID p_camera_attributes, bool p_enabled, float p_highlights, float p_shadows, float p_bias) {
+	CameraAttributes *attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
+	ERR_FAIL_NULL(attributes);
+	ERR_FAIL_COND(!Math::is_finite(p_highlights) || !Math::is_finite(p_shadows) || !Math::is_finite(p_bias));
+	attributes->local_exposure_enabled = p_enabled;
+	attributes->local_exposure_highlights = CLAMP(p_highlights, 0.0f, 2.0f);
+	attributes->local_exposure_shadows = CLAMP(p_shadows, 0.0f, 2.0f);
+	attributes->local_exposure_bias = CLAMP(p_bias, -8.0f, 8.0f);
+}
+
+bool RendererCameraAttributes::camera_attributes_get_local_exposure(RID p_camera_attributes, float &r_highlights, float &r_shadows, float &r_bias) {
+	CameraAttributes *attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
+	if (!attributes || !attributes->local_exposure_enabled || (attributes->local_exposure_highlights == 1.0f && attributes->local_exposure_shadows == 1.0f)) {
+		return false;
+	}
+	r_highlights = attributes->local_exposure_highlights;
+	r_shadows = attributes->local_exposure_shadows;
+	r_bias = attributes->local_exposure_bias;
+	return true;
+}
+
 void RendererCameraAttributes::camera_attributes_set_auto_exposure(RID p_camera_attributes, bool p_enable, float p_min_sensitivity, float p_max_sensitivity, float p_speed, float p_scale) {
 	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
 	ERR_FAIL_NULL(cam_attributes);
@@ -161,6 +182,41 @@ void RendererCameraAttributes::camera_attributes_set_auto_exposure(RID p_camera_
 	cam_attributes->auto_exposure_scale = p_scale;
 }
 
+void RendererCameraAttributes::camera_attributes_set_auto_exposure_histogram_metering(RID p_camera_attributes, bool p_enable) {
+	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
+	ERR_FAIL_NULL(cam_attributes);
+	if (cam_attributes->auto_exposure_use_histogram_metering == p_enable) {
+		return;
+	}
+	cam_attributes->auto_exposure_use_histogram_metering = p_enable;
+	if (cam_attributes->use_auto_exposure) {
+		cam_attributes->auto_exposure_version = ++auto_exposure_counter;
+	}
+}
+
+bool RendererCameraAttributes::camera_attributes_get_auto_exposure_histogram_profile(RID p_camera_attributes, float &r_min_ev, float &r_max_ev, float &r_bias_ev, RID &r_curve) {
+	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
+	ERR_FAIL_NULL_V(cam_attributes, false);
+	if (!cam_attributes->auto_exposure_use_histogram_metering) {
+		return false;
+	}
+	r_min_ev = cam_attributes->auto_exposure_histogram_min_ev;
+	r_max_ev = cam_attributes->auto_exposure_histogram_max_ev;
+	r_bias_ev = cam_attributes->auto_exposure_histogram_bias_ev;
+	r_curve = cam_attributes->auto_exposure_histogram_curve;
+	return true;
+}
+
+void RendererCameraAttributes::camera_attributes_set_auto_exposure_histogram_profile(RID p_camera_attributes, float p_min_ev, float p_max_ev, float p_bias_ev, RID p_curve) {
+	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
+	ERR_FAIL_NULL(cam_attributes);
+	ERR_FAIL_COND(!Math::is_finite(p_min_ev) || !Math::is_finite(p_max_ev) || !Math::is_finite(p_bias_ev));
+	cam_attributes->auto_exposure_histogram_min_ev = CLAMP(p_min_ev, -30.0f, 30.0f);
+	cam_attributes->auto_exposure_histogram_max_ev = CLAMP(p_max_ev, -30.0f, 30.0f);
+	cam_attributes->auto_exposure_histogram_bias_ev = CLAMP(p_bias_ev, -24.0f, 24.0f);
+	cam_attributes->auto_exposure_histogram_curve = p_curve;
+}
+
 void RendererCameraAttributes::camera_attributes_set_auto_exposure_ev_adaptation(RID p_camera_attributes, bool p_enable, float p_bright_scene_speed, float p_dark_scene_speed) {
 	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
 	ERR_FAIL_NULL(cam_attributes);
@@ -174,12 +230,9 @@ void RendererCameraAttributes::camera_attributes_set_auto_exposure_ev_adaptation
 bool RendererCameraAttributes::camera_attributes_get_auto_exposure_ev_adaptation(RID p_camera_attributes, float &r_bright_scene_speed, float &r_dark_scene_speed) {
 	CameraAttributes *cam_attributes = camera_attributes_owner.get_or_null(p_camera_attributes);
 	ERR_FAIL_NULL_V(cam_attributes, false);
-	if (!cam_attributes->auto_exposure_use_ev_adaptation) {
-		return false;
-	}
 	r_bright_scene_speed = cam_attributes->auto_exposure_bright_scene_speed;
 	r_dark_scene_speed = cam_attributes->auto_exposure_dark_scene_speed;
-	return true;
+	return cam_attributes->auto_exposure_use_ev_adaptation;
 }
 
 float RendererCameraAttributes::camera_attributes_get_auto_exposure_min_sensitivity(RID p_camera_attributes) {

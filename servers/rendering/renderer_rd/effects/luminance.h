@@ -31,6 +31,7 @@
 #pragma once
 
 #include "servers/rendering/renderer_rd/pipeline_cache_rd.h"
+#include "servers/rendering/renderer_rd/shaders/effects/luminance_histogram.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/luminance_reduce.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/luminance_reduce_raster.glsl.gen.h"
 #include "servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.h"
@@ -43,10 +44,38 @@ class Luminance {
 private:
 	bool prefer_raster_effects;
 
+	enum HistogramMode {
+		HISTOGRAM_BUILD,
+		HISTOGRAM_MERGE,
+		HISTOGRAM_MERGE_LOCAL_EXPOSURE,
+		HISTOGRAM_MODE_COUNT,
+	};
+
+	struct HistogramPushConstant {
+		int32_t source_size[2];
+		uint32_t sample_stride;
+		uint32_t tile_count;
+		float minimum_white_luminance;
+		float maximum_white_luminance;
+		float compensation_ev;
+		float step_seconds;
+		float bright_speed;
+		float dark_speed;
+		uint32_t immediate;
+		uint32_t padding;
+	};
+
+	struct HistogramData {
+		LuminanceHistogramShaderRD shader;
+		RID version;
+		RID pipelines[HISTOGRAM_MODE_COUNT];
+	} histogram;
+
 	enum LuminanceReduceMode {
 		LUMINANCE_REDUCE_READ,
 		LUMINANCE_REDUCE,
 		LUMINANCE_REDUCE_WRITE,
+		LUMINANCE_REDUCE_READ_WRITE,
 		LUMINANCE_REDUCE_WRITE_EV,
 		LUMINANCE_REDUCE_READ_WRITE_EV,
 		LUMINANCE_REDUCE_MAX
@@ -60,6 +89,7 @@ private:
 		float bright_scene_ev_step;
 		float dark_scene_ev_step;
 		uint32_t set_immediate;
+		uint32_t source_pixel_count;
 	};
 
 	struct LuminanceReduce {
@@ -100,11 +130,14 @@ public:
 	public:
 		Vector<RID> reduce;
 		RID current;
+		RID histogram_scratch;
+		uint32_t histogram_capacity = 0;
 
 		virtual void configure(RenderSceneBuffersRD *p_render_buffers) override;
 		virtual void free_data() override;
 
 		void set_prefer_raster_effects(bool p_prefer_raster_effects);
+		~LuminanceBuffers();
 	};
 
 	Ref<LuminanceBuffers> get_luminance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers);
@@ -112,6 +145,10 @@ public:
 	void luminance_reduction(RID p_source_texture, const Size2i p_source_size, Ref<LuminanceBuffers> p_luminance_buffers,
 			float p_min_luminance, float p_max_luminance, float p_adjust, bool p_set, bool p_use_ev_adaptation,
 			float p_bright_scene_ev_step, float p_dark_scene_ev_step);
+
+	bool luminance_histogram(RID p_source_texture, const Size2i p_source_size, Ref<LuminanceBuffers> p_luminance_buffers,
+			float p_min_ev, float p_max_ev, float p_bias_ev, RID p_curve, float p_delta,
+			float p_bright_speed, float p_dark_speed, bool p_set, RID p_local_compensation = RID());
 
 	Luminance(bool p_prefer_raster_effects);
 	~Luminance();

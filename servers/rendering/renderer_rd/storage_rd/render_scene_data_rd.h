@@ -189,8 +189,12 @@ private:
 		float fog_height_falloff;
 		float fog_start_distance;
 		float fog_height_view_offset;
-		float fog_height_padding;
+		float fog_sun_scatter_exponent;
+		float fog_sun_scatter_start_distance;
+		float fog_aerial_perspective_energy;
+		float fog_padding[2];
 	};
+	static_assert(sizeof(UBO) % 16 == 0, "SceneData stride must have 16-byte alignment.");
 
 	struct UBODATA {
 		UBO ubo;

@@ -30,6 +30,12 @@
 		<member name="time_of_day_style" type="Resource" setter="set_time_of_day_style" getter="get_time_of_day_style">
 			Optional material styling controlled by the active weather system's time of day.
 		</member>
+		<member name="uv1_rotation" type="float" setter="set_uv1_rotation" getter="get_uv1_rotation" default="0.0">
+			Clockwise rotation of the first layer's texture mapping around the center of the texture. Measured in radians in scripts and degrees in the Inspector. Applies to mesh UVs and each triplanar projection.
+		</member>
+		<member name="uv2_rotation" type="float" setter="set_uv2_rotation" getter="get_uv2_rotation" default="0.0">
+			Clockwise rotation of the second layer's texture mapping around the center of the texture. Measured in radians in scripts and degrees in the Inspector. Applies to material texture lookups, while baked lightmaps keep their original UVs.
+		</member>
 		<member name="weather_enabled" type="bool" setter="set_weather_enabled" getter="is_weather_enabled" default="true">
 			Whether the material receives surface effects from the active weather system.
 		</member>

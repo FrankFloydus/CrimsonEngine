@@ -33,12 +33,29 @@
 #include "core/io/resource.h"
 #include "core/templates/rid.h"
 
+class Curve;
+class ImageTexture;
+
 class CameraAttributes : public Resource {
 	GDCLASS(CameraAttributes, Resource);
 
 private:
 	RID camera_attributes;
+	bool local_exposure_enabled = false;
+	float local_exposure_highlight_contrast = 0.8f;
+	float local_exposure_shadow_contrast = 0.8f;
+	float local_exposure_middle_gray_bias = 0.0f;
+	void _update_local_exposure();
 	bool auto_exposure_use_ev_adaptation = false;
+	bool auto_exposure_use_histogram_metering = false;
+	float auto_exposure_min_ev100 = -10.0f;
+	float auto_exposure_max_ev100 = 20.0f;
+	float auto_exposure_compensation_ev = 0.0f;
+	Ref<Curve> auto_exposure_compensation_curve;
+	Ref<ImageTexture> auto_exposure_compensation_lut;
+
+	void _update_auto_exposure_histogram_profile();
+	void _update_auto_exposure_compensation_lut();
 	float auto_exposure_bright_scene_speed = 1.0f;
 	float auto_exposure_dark_scene_speed = 2.0f;
 
@@ -68,12 +85,31 @@ public:
 	void set_exposure_sensitivity(float p_sensitivity);
 	float get_exposure_sensitivity() const;
 
+	void set_local_exposure_enabled(bool p_enabled);
+	bool is_local_exposure_enabled() const;
+	void set_local_exposure_highlight_contrast(float p_contrast);
+	float get_local_exposure_highlight_contrast() const;
+	void set_local_exposure_shadow_contrast(float p_contrast);
+	float get_local_exposure_shadow_contrast() const;
+	void set_local_exposure_middle_gray_bias(float p_stops);
+	float get_local_exposure_middle_gray_bias() const;
+
 	void set_auto_exposure_enabled(bool p_enabled);
 	bool is_auto_exposure_enabled() const;
 	void set_auto_exposure_speed(float p_auto_exposure_speed);
 	float get_auto_exposure_speed() const;
 	void set_auto_exposure_scale(float p_auto_exposure_scale);
 	float get_auto_exposure_scale() const;
+	void set_auto_exposure_use_histogram_metering(bool p_enabled);
+	bool is_auto_exposure_using_histogram_metering() const;
+	void set_auto_exposure_min_ev100(float p_ev);
+	float get_auto_exposure_min_ev100() const;
+	void set_auto_exposure_max_ev100(float p_ev);
+	float get_auto_exposure_max_ev100() const;
+	void set_auto_exposure_compensation_ev(float p_ev);
+	float get_auto_exposure_compensation_ev() const;
+	void set_auto_exposure_compensation_curve(const Ref<Curve> &p_curve);
+	Ref<Curve> get_auto_exposure_compensation_curve() const;
 	void set_auto_exposure_use_ev_adaptation(bool p_enabled);
 	bool is_auto_exposure_using_ev_adaptation() const;
 	void set_auto_exposure_bright_scene_speed(float p_speed);

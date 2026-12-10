@@ -1183,6 +1183,26 @@ uniform vec3 uv2_scale;
 uniform vec3 uv2_offset;
 )";
 
+	if (mk.uv_rotation) {
+		code += R"(
+uniform vec2 uv1_rotation = vec2(1.0, 0.0);
+uniform vec2 uv2_rotation = vec2(1.0, 0.0);
+
+vec2 rotate_uv_vector(vec2 value, vec2 rotation) {
+	return mat2(vec2(rotation.x, rotation.y), vec2(-rotation.y, rotation.x)) * value;
+}
+
+vec2 rotate_uv(vec2 uv, vec2 rotation) {
+	return rotate_uv_vector(uv - vec2(0.5), rotation) + vec2(0.5);
+}
+)";
+	} else if (flags[FLAG_UV1_USE_TRIPLANAR] || flags[FLAG_UV2_USE_TRIPLANAR]) {
+		code += R"(
+const vec2 uv1_rotation = vec2(1.0, 0.0);
+const vec2 uv2_rotation = vec2(1.0, 0.0);
+)";
+	}
+
 	if (flags[FLAG_USE_Z_CLIP_SCALE]) {
 		code += "uniform float z_clip_scale : hint_range(0.01, 1.0, 0.01);\n";
 	}
@@ -1334,7 +1354,12 @@ void vertex() {)";
 		} else {
 			particle_frame = mod(particle_frame, particle_total_frames);
 		}
-		UV /= vec2(h_frames, v_frames);
+)";
+		if (mk.uv_rotation && !flags[FLAG_UV1_USE_TRIPLANAR]) {
+			code += "\tUV = rotate_uv(UV, uv1_rotation);\n";
+		}
+		code += R"(
+	UV /= vec2(h_frames, v_frames);
 		UV += vec2(mod(particle_frame, h_frames) / h_frames, floor((particle_frame + 0.5) / h_frames) / v_frames);
 )";
 	}
@@ -1478,11 +1503,23 @@ float msdf_median(float r, float g, float b) {
 
 	if (flags[FLAG_UV1_USE_TRIPLANAR] || flags[FLAG_UV2_USE_TRIPLANAR]) {
 		code += R"(
-vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos) {
+vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos, vec2 p_rotation) {
+	vec2 xy = p_triplanar_pos.xy;
+	vec2 xz = p_triplanar_pos.xz;
+	vec2 zy = p_triplanar_pos.zy * vec2(-1.0, 1.0);
+)";
+		if (mk.uv_rotation) {
+			code += R"(
+	xy = rotate_uv(xy, p_rotation);
+	xz = rotate_uv(xz, p_rotation);
+	zy = rotate_uv(zy, p_rotation);
+)";
+		}
+		code += R"(
 	vec4 samp = vec4(0.0);
-	samp += texture(p_sampler, p_triplanar_pos.xy) * p_weights.z;
-	samp += texture(p_sampler, p_triplanar_pos.xz) * p_weights.y;
-	samp += texture(p_sampler, p_triplanar_pos.zy * vec2(-1.0, 1.0)) * p_weights.x;
+	samp += texture(p_sampler, xy) * p_weights.z;
+	samp += texture(p_sampler, xz) * p_weights.y;
+	samp += texture(p_sampler, zy) * p_weights.x;
 	return samp;
 }
 )";
@@ -1492,13 +1529,13 @@ vec4 triplanar_texture(sampler2D p_sampler, vec3 p_weights, vec3 p_triplanar_pos
 	code += R"(
 void fragment() {)";
 
+	const bool rotate_uv1_in_fragment = mk.uv_rotation && !flags[FLAG_UV1_USE_TRIPLANAR] && !animation_enabled;
 	if (!flags[FLAG_UV1_USE_TRIPLANAR]) {
-		code += R"(
-	vec2 base_uv = UV;
-)";
+		code += rotate_uv1_in_fragment ? "\n\tvec2 base_uv = rotate_uv(UV, uv1_rotation);\n" : "\n\tvec2 base_uv = UV;\n";
 	}
 
-	if ((features[FEATURE_DETAIL] && detail_uv == DETAIL_UV_2) || (features[FEATURE_AMBIENT_OCCLUSION] && flags[FLAG_AO_ON_UV2]) || (features[FEATURE_EMISSION] && flags[FLAG_EMISSION_ON_UV2])) {
+	const bool samples_uv2 = (features[FEATURE_DETAIL] && detail_uv == DETAIL_UV_2) || (features[FEATURE_AMBIENT_OCCLUSION] && flags[FLAG_AO_ON_UV2]) || (features[FEATURE_EMISSION] && flags[FLAG_EMISSION_ON_UV2]);
+	if (samples_uv2) {
 		// Don't add a newline if the UV assignment above is already performed,
 		// so that UV1 and UV2 are closer to each other.
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
@@ -1530,6 +1567,9 @@ void fragment() {)";
 		// Height: Enabled
 		vec3 view_dir = normalize(normalize(-VERTEX + EYE_OFFSET) * mat3(TANGENT * heightmap_flip.x, -BINORMAL * heightmap_flip.y, NORMAL));
 )";
+		if (mk.uv_rotation) {
+			code += "\t\tview_dir.xy = rotate_uv_vector(view_dir.xy, uv1_rotation);\n";
+		}
 
 		if (deep_parallax) {
 			// Multiply the heightmap scale by 0.01 to improve heightmap scale usability.
@@ -1588,10 +1628,15 @@ void fragment() {)";
 
 		code += "		base_uv = ofs;\n";
 		if (features[FEATURE_DETAIL] && detail_uv == DETAIL_UV_2) {
-			code += "		base_uv2 -= ofs;\n";
+			code += mk.uv_rotation ? "\t\tbase_uv2 -= rotate_uv(ofs, uv1_rotation * vec2(1.0, -1.0));\n" : "\t\tbase_uv2 -= ofs;\n";
 		}
 
 		code += "	}\n";
+	}
+
+	// Rotate only the material's UV2 lookup. The interpolated UV2 still serves baked lightmaps.
+	if (mk.uv_rotation && samples_uv2 && !flags[FLAG_UV2_USE_TRIPLANAR]) {
+		code += "\tbase_uv2 = rotate_uv(base_uv2, uv2_rotation);\n";
 	}
 
 	if (flags[FLAG_USE_POINT_SIZE]) {
@@ -1602,7 +1647,7 @@ void fragment() {)";
 	} else {
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
 			code += R"(
-	vec4 albedo_tex = triplanar_texture(texture_albedo, uv1_power_normal, uv1_triplanar_pos);
+	vec4 albedo_tex = triplanar_texture(texture_albedo, uv1_power_normal, uv1_triplanar_pos, uv1_rotation);
 )";
 		} else {
 			code += R"(
@@ -1663,7 +1708,7 @@ void fragment() {)";
 	if (!orm) {
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
 			code += R"(
-	float metallic_tex = dot(triplanar_texture(texture_metallic, uv1_power_normal, uv1_triplanar_pos), metallic_texture_channel);
+	float metallic_tex = dot(triplanar_texture(texture_metallic, uv1_power_normal, uv1_triplanar_pos, uv1_rotation), metallic_texture_channel);
 )";
 		} else {
 			code += R"(
@@ -1705,7 +1750,7 @@ void fragment() {)";
 		}
 
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	float roughness_tex = dot(triplanar_texture(texture_roughness, uv1_power_normal, uv1_triplanar_pos), roughness_texture_channel);\n";
+			code += "	float roughness_tex = dot(triplanar_texture(texture_roughness, uv1_power_normal, uv1_triplanar_pos, uv1_rotation), roughness_texture_channel);\n";
 		} else {
 			code += "	float roughness_tex = dot(texture(texture_roughness, base_uv), roughness_texture_channel);\n";
 		}
@@ -1714,7 +1759,7 @@ void fragment() {)";
 	} else {
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
 			code += R"(
-	vec4 orm_tex = triplanar_texture(texture_orm, uv1_power_normal, uv1_triplanar_pos);
+	vec4 orm_tex = triplanar_texture(texture_orm, uv1_power_normal, uv1_triplanar_pos, uv1_rotation);
 )";
 		} else {
 			code += R"(
@@ -1732,9 +1777,13 @@ void fragment() {)";
 	// Normal Map: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	NORMAL_MAP = triplanar_texture(texture_normal, uv1_power_normal, uv1_triplanar_pos).rgb;\n";
+			code += "	NORMAL_MAP = triplanar_texture(texture_normal, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).rgb;\n";
 		} else {
 			code += "	NORMAL_MAP = texture(texture_normal, base_uv).rgb;\n";
+		}
+		if (mk.uv_rotation) {
+			// Normal map Y points along the binormal, opposite the texture V axis.
+			code += "\tNORMAL_MAP.xy = rotate_uv_vector(NORMAL_MAP.xy - vec2(0.5), uv1_rotation) + vec2(0.5);\n";
 		}
 		code += "	NORMAL_MAP_DEPTH = normal_scale;\n";
 	}
@@ -1744,9 +1793,12 @@ void fragment() {)";
 	// Bent Normal Map: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	BENT_NORMAL_MAP = triplanar_texture(texture_bent_normal, uv1_power_normal, uv1_triplanar_pos).rgb;\n";
+			code += "	BENT_NORMAL_MAP = triplanar_texture(texture_bent_normal, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).rgb;\n";
 		} else {
 			code += "	BENT_NORMAL_MAP = texture(texture_bent_normal, base_uv).rgb;\n";
+		}
+		if (mk.uv_rotation) {
+			code += "\tBENT_NORMAL_MAP.xy = rotate_uv_vector(BENT_NORMAL_MAP.xy - vec2(0.5), uv1_rotation) + vec2(0.5);\n";
 		}
 	}
 
@@ -1756,13 +1808,13 @@ void fragment() {)";
 )";
 		if (flags[FLAG_EMISSION_ON_UV2]) {
 			if (flags[FLAG_UV2_USE_TRIPLANAR]) {
-				code += "	vec3 emission_tex = triplanar_texture(texture_emission, uv2_power_normal, uv2_triplanar_pos).rgb;\n";
+				code += "	vec3 emission_tex = triplanar_texture(texture_emission, uv2_power_normal, uv2_triplanar_pos, uv2_rotation).rgb;\n";
 			} else {
 				code += "	vec3 emission_tex = texture(texture_emission, base_uv2).rgb;\n";
 			}
 		} else {
 			if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-				code += "	vec3 emission_tex = triplanar_texture(texture_emission, uv1_power_normal, uv1_triplanar_pos).rgb;\n";
+				code += "	vec3 emission_tex = triplanar_texture(texture_emission, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).rgb;\n";
 			} else {
 				code += "	vec3 emission_tex = texture(texture_emission, base_uv).rgb;\n";
 			}
@@ -1798,7 +1850,7 @@ void fragment() {)";
 )";
 		}
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec2 ref_ofs = SCREEN_UV - ref_normal.xy * dot(triplanar_texture(texture_refraction, uv1_power_normal, uv1_triplanar_pos), refraction_texture_channel) * refraction;\n";
+			code += "	vec2 ref_ofs = SCREEN_UV - ref_normal.xy * dot(triplanar_texture(texture_refraction, uv1_power_normal, uv1_triplanar_pos, uv1_rotation), refraction_texture_channel) * refraction;\n";
 		} else {
 			code += "	vec2 ref_ofs = SCREEN_UV - ref_normal.xy * dot(texture(texture_refraction, base_uv), refraction_texture_channel) * refraction;\n";
 		}
@@ -1828,7 +1880,8 @@ void fragment() {)";
 	}
 	if (alpha_antialiasing_mode != ALPHA_ANTIALIASING_OFF && (transparency == TRANSPARENCY_ALPHA_HASH || transparency == TRANSPARENCY_ALPHA_SCISSOR)) {
 		code += "	ALPHA_ANTIALIASING_EDGE = alpha_antialiasing_edge;\n";
-		code += "	ALPHA_TEXTURE_COORDINATE = UV * vec2(albedo_texture_size);\n";
+		const char *alpha_uv = rotate_uv1_in_fragment ? "rotate_uv(UV, uv1_rotation)" : "UV";
+		code += vformat("\tALPHA_TEXTURE_COORDINATE = %s * vec2(albedo_texture_size);\n", alpha_uv);
 	}
 
 	if (proximity_fade_enabled) {
@@ -1884,7 +1937,7 @@ void fragment() {)";
 	// Rim: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec2 rim_tex = triplanar_texture(texture_rim, uv1_power_normal, uv1_triplanar_pos).xy;\n";
+			code += "	vec2 rim_tex = triplanar_texture(texture_rim, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).xy;\n";
 		} else {
 			code += "	vec2 rim_tex = texture(texture_rim, base_uv).xy;\n";
 		}
@@ -1898,7 +1951,7 @@ void fragment() {)";
 	// Clearcoat: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec2 clearcoat_tex = triplanar_texture(texture_clearcoat, uv1_power_normal, uv1_triplanar_pos).xy;\n";
+			code += "	vec2 clearcoat_tex = triplanar_texture(texture_clearcoat, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).xy;\n";
 		} else {
 			code += "	vec2 clearcoat_tex = texture(texture_clearcoat, base_uv).xy;\n";
 		}
@@ -1912,13 +1965,16 @@ void fragment() {)";
 	// Anisotropy: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec3 anisotropy_tex = triplanar_texture(texture_flowmap, uv1_power_normal, uv1_triplanar_pos).rga;\n";
+			code += "	vec3 anisotropy_tex = triplanar_texture(texture_flowmap, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).rga;\n";
 		} else {
 			code += "	vec3 anisotropy_tex = texture(texture_flowmap, base_uv).rga;\n";
 		}
 		code += R"(	ANISOTROPY = anisotropy_ratio * anisotropy_tex.b;
 	ANISOTROPY_FLOW = anisotropy_tex.rg * 2.0 - 1.0;
 )";
+		if (mk.uv_rotation) {
+			code += "\tANISOTROPY_FLOW = rotate_uv_vector(ANISOTROPY_FLOW, uv1_rotation);\n";
+		}
 	}
 
 	if (features[FEATURE_AMBIENT_OCCLUSION]) {
@@ -1928,13 +1984,13 @@ void fragment() {)";
 		if (!orm) {
 			if (flags[FLAG_AO_ON_UV2]) {
 				if (flags[FLAG_UV2_USE_TRIPLANAR]) {
-					code += "	AO = dot(triplanar_texture(texture_ambient_occlusion, uv2_power_normal, uv2_triplanar_pos), ao_texture_channel);\n";
+					code += "	AO = dot(triplanar_texture(texture_ambient_occlusion, uv2_power_normal, uv2_triplanar_pos, uv2_rotation), ao_texture_channel);\n";
 				} else {
 					code += "	AO = dot(texture(texture_ambient_occlusion, base_uv2), ao_texture_channel);\n";
 				}
 			} else {
 				if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-					code += "	AO = dot(triplanar_texture(texture_ambient_occlusion, uv1_power_normal, uv1_triplanar_pos), ao_texture_channel);\n";
+					code += "	AO = dot(triplanar_texture(texture_ambient_occlusion, uv1_power_normal, uv1_triplanar_pos, uv1_rotation), ao_texture_channel);\n";
 				} else {
 					code += "	AO = dot(texture(texture_ambient_occlusion, base_uv), ao_texture_channel);\n";
 				}
@@ -1951,7 +2007,7 @@ void fragment() {)";
 	// Subsurface Scattering: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	float sss_tex = triplanar_texture(texture_subsurface_scattering, uv1_power_normal, uv1_triplanar_pos).r;\n";
+			code += "	float sss_tex = triplanar_texture(texture_subsurface_scattering, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).r;\n";
 		} else {
 			code += "	float sss_tex = texture(texture_subsurface_scattering, base_uv).r;\n";
 		}
@@ -1963,7 +2019,7 @@ void fragment() {)";
 	// Subsurface Scattering Transmittance: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec4 trans_color_tex = triplanar_texture(texture_subsurface_transmittance, uv1_power_normal, uv1_triplanar_pos);\n";
+			code += "	vec4 trans_color_tex = triplanar_texture(texture_subsurface_transmittance, uv1_power_normal, uv1_triplanar_pos, uv1_rotation);\n";
 		} else {
 			code += "	vec4 trans_color_tex = texture(texture_subsurface_transmittance, base_uv);\n";
 		}
@@ -1979,7 +2035,7 @@ void fragment() {)";
 	// Backlight: Enabled
 )";
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec3 backlight_tex = triplanar_texture(texture_backlight, uv1_power_normal, uv1_triplanar_pos).rgb;\n";
+			code += "	vec3 backlight_tex = triplanar_texture(texture_backlight, uv1_power_normal, uv1_triplanar_pos, uv1_rotation).rgb;\n";
 		} else {
 			code += "	vec3 backlight_tex = texture(texture_backlight, base_uv).rgb;\n";
 		}
@@ -1993,10 +2049,10 @@ void fragment() {)";
 		const bool triplanar = (flags[FLAG_UV1_USE_TRIPLANAR] && detail_uv == DETAIL_UV_1) || (flags[FLAG_UV2_USE_TRIPLANAR] && detail_uv == DETAIL_UV_2);
 		if (triplanar) {
 			const String tp_uv = detail_uv == DETAIL_UV_1 ? "uv1" : "uv2";
-			code += vformat(R"(	vec4 detail_tex = triplanar_texture(texture_detail_albedo, %s_power_normal, %s_triplanar_pos);
-	vec4 detail_norm_tex = triplanar_texture(texture_detail_normal, %s_power_normal, %s_triplanar_pos);
+			code += vformat(R"(	vec4 detail_tex = triplanar_texture(texture_detail_albedo, %s_power_normal, %s_triplanar_pos, %s_rotation);
+	vec4 detail_norm_tex = triplanar_texture(texture_detail_normal, %s_power_normal, %s_triplanar_pos, %s_rotation);
 )",
-					tp_uv, tp_uv, tp_uv, tp_uv);
+					tp_uv, tp_uv, tp_uv, tp_uv, tp_uv, tp_uv);
 		} else {
 			const String det_uv = detail_uv == DETAIL_UV_1 ? "base_uv" : "base_uv2";
 			code += vformat(R"(	vec4 detail_tex = texture(texture_detail_albedo, %s);
@@ -2004,9 +2060,13 @@ void fragment() {)";
 )",
 					det_uv, det_uv);
 		}
+		if (mk.uv_rotation) {
+			const char *rotation = detail_uv == DETAIL_UV_1 ? "uv1_rotation" : "uv2_rotation";
+			code += vformat("\tdetail_norm_tex.xy = rotate_uv_vector(detail_norm_tex.xy - vec2(0.5), %s) + vec2(0.5);\n", rotation);
+		}
 
 		if (flags[FLAG_UV1_USE_TRIPLANAR]) {
-			code += "	vec4 detail_mask_tex = triplanar_texture(texture_detail_mask, uv1_power_normal, uv1_triplanar_pos);\n";
+			code += "	vec4 detail_mask_tex = triplanar_texture(texture_detail_mask, uv1_power_normal, uv1_triplanar_pos, uv1_rotation);\n";
 		} else {
 			code += "	vec4 detail_mask_tex = texture(texture_detail_mask, base_uv);\n";
 		}
@@ -2834,6 +2894,28 @@ void BaseMaterial3D::set_uv2_offset(const Vector3 &p_offset) {
 
 Vector3 BaseMaterial3D::get_uv2_offset() const {
 	return uv2_offset;
+}
+
+void BaseMaterial3D::_set_uv_rotation(int p_uv, float p_angle) {
+	ERR_FAIL_COND(!Math::is_finite(p_angle));
+	if (uv_rotation[p_uv] == p_angle) {
+		return;
+	}
+
+	const bool had_rotation = uv_rotation[0] != 0.0f || uv_rotation[1] != 0.0f;
+	uv_rotation[p_uv] = p_angle;
+	// Inverse sampling transform so positive angles rotate the visible texture clockwise.
+	const float angle = -Math::fmod(p_angle, float(Math::TAU));
+	_material_set_param(p_uv == 0 ? SNAME("uv1_rotation") : SNAME("uv2_rotation"), Vector2(Math::cos(angle), Math::sin(angle)));
+	const bool has_rotation = uv_rotation[0] != 0.0f || uv_rotation[1] != 0.0f;
+	if (had_rotation != has_rotation) {
+		_queue_shader_change();
+	}
+	emit_changed();
+}
+
+float BaseMaterial3D::_get_uv_rotation(int p_uv) const {
+	return uv_rotation[p_uv];
 }
 
 void BaseMaterial3D::set_uv2_triplanar_blend_sharpness(float p_sharpness) {

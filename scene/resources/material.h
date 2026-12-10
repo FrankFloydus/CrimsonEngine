@@ -387,6 +387,7 @@ private:
 		uint64_t grow : 1;
 		uint64_t proximity_fade : 1;
 		uint64_t orm : 1;
+		uint64_t uv_rotation : 1;
 
 		// flag bitfield
 		uint32_t feature_mask;
@@ -441,6 +442,7 @@ private:
 		mk.emission_op = emission_op;
 		mk.alpha_antialiasing_mode = alpha_antialiasing_mode;
 		mk.orm = orm;
+		mk.uv_rotation = uv_rotation[0] != 0.0f || uv_rotation[1] != 0.0f;
 
 		mk.stencil_mode = stencil_mode;
 		mk.stencil_flags = stencil_flags;
@@ -579,6 +581,7 @@ private:
 	Vector3 uv2_scale;
 	Vector3 uv2_offset;
 	float uv2_triplanar_sharpness = 0.0f;
+	float uv_rotation[2] = {};
 
 	DetailUV detail_uv = DETAIL_UV_1;
 
@@ -638,6 +641,8 @@ private:
 
 protected:
 	static void _bind_methods();
+	void _set_uv_rotation(int p_uv, float p_angle);
+	float _get_uv_rotation(int p_uv) const;
 	void _validate_property(PropertyInfo &p_property) const;
 	virtual bool _can_do_next_pass() const override { return true; }
 	virtual bool _can_use_render_priority() const override { return true; }

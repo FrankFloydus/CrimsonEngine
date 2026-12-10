@@ -180,6 +180,7 @@ layout(constant_id = 2) const bool sc_emulate_point_size = false;
 /* Set 0: Base Pass (never changes) */
 
 #include "../light_data_inc.glsl"
+#include "../directional_projector_inc.glsl"
 
 layout(set = 0, binding = 2) uniform sampler shadow_sampler;
 
@@ -495,22 +496,8 @@ layout(set = 1, binding = 37) uniform texture2DArray sscs_buffer;
 #endif
 
 vec3 directional_projector_transmission(uint light_index, vec3 view_position) {
-	vec4 rect = directional_lights.data[light_index].projector_rect;
-	if (rect.z <= 0.0) {
-		return vec3(1.0);
-	}
-
-	vec4 position = vec4(view_position, 1.0);
-	vec2 uv = vec2(dot(directional_lights.data[light_index].projector_uv[0], position),
-			dot(directional_lights.data[light_index].projector_uv[1], position));
-	vec2 edge = min(uv, 1.0 - uv);
-	float edge_distance = min(edge.x, edge.y);
-	if (edge_distance <= 0.0) {
-		return vec3(1.0);
-	}
-
-	vec4 transmission = textureLod(sampler2D(decal_atlas, SAMPLER_LINEAR_CLAMP), rect.xy + uv * rect.zw, 0.0);
-	return mix(vec3(1.0), transmission.rgb, transmission.a * smoothstep(0.0, 0.04, edge_distance));
+	return sample_directional_projector(decal_atlas, SAMPLER_LINEAR_CLAMP, directional_lights.data[light_index].projector_rect,
+			directional_lights.data[light_index].projector_uv[0], directional_lights.data[light_index].projector_uv[1], view_position);
 }
 
 vec4 normal_roughness_compatibility(vec4 p_normal_roughness) {

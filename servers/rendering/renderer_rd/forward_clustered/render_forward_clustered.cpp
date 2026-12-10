@@ -30,7 +30,9 @@
 
 #include "render_forward_clustered.h"
 
+#include "core/config/engine.h"
 #include "core/config/project_settings.h"
+#include "servers/rendering/editor_overlay_layers.h"
 #include "servers/rendering/renderer_rd/environment/fog.h"
 #include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/light_storage.h"
@@ -940,7 +942,7 @@ _FORCE_INLINE_ static uint32_t _indices_to_primitives(RSE::PrimitiveType p_primi
 	static const uint32_t subtractor[RSE::PRIMITIVE_MAX] = { 0, 0, 1, 0, 2 };
 	return (p_indices - subtractor[p_primitive]) / divisor[p_primitive];
 }
-void RenderForwardClustered::_fill_render_list(RenderListType p_render_list, const RenderDataRD *p_render_data, PassMode p_pass_mode, bool p_using_sdfgi, bool p_using_opaque_gi, bool p_using_motion_pass, bool p_append, bool p_allow_late_alpha) {
+void RenderForwardClustered::_fill_render_list(RenderListType p_render_list, const RenderDataRD *p_render_data, PassMode p_pass_mode, bool p_using_sdfgi, bool p_using_opaque_gi, bool p_using_motion_pass, bool p_append, bool p_allow_late_alpha, bool p_editor_overlay) {
 	RendererRD::MeshStorage *mesh_storage = RendererRD::MeshStorage::get_singleton();
 	uint64_t frame = RSG::rasterizer->get_frame_number();
 
@@ -968,6 +970,7 @@ void RenderForwardClustered::_fill_render_list(RenderListType p_render_list, con
 			render_list[RENDER_LIST_MOTION].clear();
 			render_list[RENDER_LIST_ALPHA].clear();
 			render_list[RENDER_LIST_ALPHA_LATE].clear();
+			render_list[RENDER_LIST_EDITOR_OVERLAY].clear();
 		}
 	}
 
@@ -975,6 +978,7 @@ void RenderForwardClustered::_fill_render_list(RenderListType p_render_list, con
 
 	for (int i = 0; i < (int)p_render_data->instances->size(); i++) {
 		GeometryInstanceForwardClustered *inst = static_cast<GeometryInstanceForwardClustered *>((*p_render_data->instances)[i]);
+		const bool editor_geometry = p_editor_overlay && (inst->layer_mask & RendererEditorOverlay::GIZMO_MASK);
 
 		Vector3 center = inst->transform.origin;
 		if (p_render_data->scene_data->cam_orthogonal) {
@@ -1157,6 +1161,17 @@ void RenderForwardClustered::_fill_render_list(RenderListType p_render_list, con
 
 			// ADD Element
 			if (p_pass_mode == PASS_MODE_COLOR) {
+				// Built-in gizmos use their own colors and depth test. Screen-reading plugin materials
+				// still need the regular scene pass and its back buffers.
+				constexpr uint32_t screen_dependencies = GeometryInstanceSurfaceDataCache::FLAG_USES_SCREEN_TEXTURE |
+						GeometryInstanceSurfaceDataCache::FLAG_USES_DEPTH_TEXTURE |
+						GeometryInstanceSurfaceDataCache::FLAG_USES_NORMAL_TEXTURE;
+				if (editor_geometry && !(surf->flags & screen_dependencies)) {
+					surf->color_pass_inclusion_mask = COLOR_PASS_FLAG_TRANSPARENT;
+					render_list[RENDER_LIST_EDITOR_OVERLAY].add_element(surf);
+					surf = surf->next;
+					continue;
+				}
 #ifdef DEBUG_ENABLED
 				bool force_alpha = unlikely(get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_OVERDRAW);
 #else
@@ -1352,7 +1367,7 @@ void RenderForwardClustered::_debug_draw_cluster(Ref<RenderSceneBuffersRD> p_ren
 ////////////////////////////////////////////////////////////////////////////////
 // FOG SHADER
 
-void RenderForwardClustered::_update_volumetric_fog(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_environment, const Projection &p_cam_projection, const Transform3D &p_cam_transform, const Transform3D &p_prev_cam_inv_transform, RID p_shadow_atlas, int p_directional_light_count, bool p_use_directional_shadows, int p_positional_light_count, int p_voxel_gi_count, const PagedArray<RID> &p_fog_volumes) {
+void RenderForwardClustered::_update_volumetric_fog(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_environment, RID p_camera_attributes, const Projection &p_cam_projection, const Transform3D &p_cam_transform, const Transform3D &p_prev_cam_inv_transform, RID p_shadow_atlas, int p_directional_light_count, bool p_use_directional_shadows, int p_positional_light_count, int p_voxel_gi_count, const PagedArray<RID> &p_fog_volumes) {
 	ERR_FAIL_COND(p_render_buffers.is_null());
 
 	Ref<RenderBufferDataForwardClustered> rb_data = p_render_buffers->get_custom_data(RB_SCOPE_FORWARD_CLUSTERED);
@@ -1400,6 +1415,7 @@ void RenderForwardClustered::_update_volumetric_fog(Ref<RenderSceneBuffersRD> p_
 		RendererRD::Fog::VolumetricFogSettings settings;
 		settings.rb_size = size;
 		settings.time = time;
+		settings.camera_exposure_normalization = p_camera_attributes.is_valid() ? RSG::camera_attributes->camera_attributes_get_exposure_normalization_factor(p_camera_attributes) : 1.0f;
 		settings.is_using_radiance_octmap_array = is_using_radiance_octmap_array();
 		settings.max_cluster_elements = RendererRD::LightStorage::get_singleton()->get_max_cluster_elements();
 		settings.volumetric_fog_filter_active = get_volumetric_fog_filter_active();
@@ -1767,7 +1783,7 @@ void RenderForwardClustered::_pre_opaque_render(RenderDataRD *p_render_data, boo
 	if (rb_data.is_valid()) {
 		RENDER_TIMESTAMP("Update Volumetric Fog");
 		bool directional_shadows = RendererRD::LightStorage::get_singleton()->has_directional_shadows(directional_light_count);
-		_update_volumetric_fog(rb, p_render_data->environment, p_render_data->scene_data->cam_projection, p_render_data->scene_data->cam_transform, p_render_data->scene_data->prev_cam_transform.affine_inverse(), p_render_data->shadow_atlas, directional_light_count, directional_shadows, positional_light_count, p_render_data->voxel_gi_count, *p_render_data->fog_volumes);
+		_update_volumetric_fog(rb, p_render_data->environment, p_render_data->camera_attributes, p_render_data->scene_data->cam_projection, p_render_data->scene_data->cam_transform, p_render_data->scene_data->prev_cam_transform.affine_inverse(), p_render_data->shadow_atlas, directional_light_count, directional_shadows, positional_light_count, p_render_data->voxel_gi_count, *p_render_data->fog_volumes);
 	}
 }
 
@@ -2014,7 +2030,10 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 			!p_render_data->transparent_bg && !using_upscaling && rb->get_can_be_storage() &&
 			rb->get_internal_size() == rb->get_target_size() &&
 			get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_DISABLED;
-	_fill_render_list(RENDER_LIST_OPAQUE, p_render_data, PASS_MODE_COLOR, using_sdfgi, using_sdfgi || using_voxelgi, using_motion_pass, false, allow_late_alpha);
+	const bool editor_overlay = Engine::get_singleton()->is_editor_hint() && !is_reflection_probe && rb_data.is_valid() && !is_multiview &&
+			(p_render_data->scene_data->camera_visible_layers & RendererEditorOverlay::CAMERA_MASK) &&
+			get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_DISABLED;
+	_fill_render_list(RENDER_LIST_OPAQUE, p_render_data, PASS_MODE_COLOR, using_sdfgi, using_sdfgi || using_voxelgi, using_motion_pass, false, allow_late_alpha, editor_overlay);
 	render_list[RENDER_LIST_OPAQUE].sort_by_key();
 	render_list[RENDER_LIST_MOTION].sort_by_key();
 	render_list[RENDER_LIST_ALPHA].sort_by_reverse_depth_and_priority();
@@ -2027,6 +2046,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	if (!late_alpha_list.elements.is_empty()) {
 		late_alpha_list.sort_by_reverse_depth_and_priority();
 		_fill_instance_data(RENDER_LIST_ALPHA_LATE, render_info);
+	}
+	RenderList &editor_overlay_list = render_list[RENDER_LIST_EDITOR_OVERLAY];
+	if (!editor_overlay_list.elements.is_empty()) {
+		editor_overlay_list.sort_by_reverse_depth_and_priority();
+		_fill_instance_data(RENDER_LIST_EDITOR_OVERLAY, render_info);
 	}
 
 	RD::get_singleton()->draw_command_end_label();
@@ -2182,16 +2206,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 
 			RID sky_rid = environment_get_sky(p_render_data->environment);
 			if (sky_rid.is_valid()) {
-				sky.update_radiance_buffers(rb, p_render_data->environment, p_render_data->scene_data->cam_transform.origin, time, sky_luminance_multiplier, sky_brightness_multiplier);
+				sky.update_radiance_buffers(rb, p_render_data->environment, p_render_data->scene_data->cam_transform.origin, time, sky_luminance_multiplier);
 				radiance_texture = sky.sky_get_radiance_texture_rd(sky_rid);
 			} else {
 				// do not try to draw sky if invalid
 				draw_sky = false;
-			}
-
-			if (draw_sky || draw_sky_fog_only) {
-				// update sky half/quarter res buffers (if required)
-				sky.update_res_buffers(rb, p_render_data->environment, time, sky_luminance_multiplier, sky_brightness_multiplier);
 			}
 
 			RD::get_singleton()->draw_command_end_label();
@@ -2306,6 +2325,12 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 		}
 	}
 	_pre_opaque_render(p_render_data, using_ssao, using_ssil, using_ssr, using_sscs, using_sdfgi || using_voxelgi, normal_roughness_views, voxel_gi_views, prepass_roughness_decals);
+
+	if (draw_sky || draw_sky_fog_only) {
+		// The fog grid may have been created or resized during the pre-opaque pass.
+		sky.update_volumetric_fog(rb);
+		sky.update_res_buffers(rb, p_render_data->environment, time, sky_luminance_multiplier, sky_brightness_multiplier);
+	}
 
 	if (current_cluster_builder) {
 		base_specialization.cluster_has_area_light = current_cluster_builder->get_cluster_count_by_type(ClusterBuilderRD::ELEMENT_TYPE_AREA_LIGHT) != 0;
@@ -2716,6 +2741,33 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 				RD::get_singleton()->draw_command_end_label();
 			});
 		}
+	}
+
+	if (!editor_overlay_list.elements.is_empty()) {
+		RENDER_TIMESTAMP("Render Editor Gizmos");
+		RD::get_singleton()->draw_command_begin_label("Render Editor Gizmos");
+		constexpr RD::DataFormat color_format = RD::DATA_FORMAT_R16G16B16A16_SFLOAT;
+		RID overlay_resolved = rb->create_texture(SNAME("editor_overlay"), SNAME("color"), color_format,
+				RenderSceneBuffersRD::get_color_usage_bits(use_msaa, false, false));
+		RID overlay_color = overlay_resolved;
+		RID depth = rb->get_depth_texture();
+		if (use_msaa) {
+			overlay_color = rb->create_texture(SNAME("editor_overlay"), SNAME("color_msaa"), color_format,
+					RenderSceneBuffersRD::get_color_usage_bits(false, true, false), rb->get_texture_samples());
+			depth = rb->get_depth_msaa();
+		}
+		RID framebuffer = FramebufferCacheRD::get_singleton()->get_cache(overlay_color, depth);
+		RID overlay_uniform_set = _setup_render_pass_uniform_set(RENDER_LIST_EDITOR_OVERLAY, p_render_data, false, radiance_texture, samplers, transparent_pass_uniform_buffer_index, true);
+		RenderListParameters render_list_params(editor_overlay_list.elements.ptr(), editor_overlay_list.element_info.ptr(), editor_overlay_list.elements.size(),
+				reverse_cull, PASS_MODE_COLOR, COLOR_PASS_FLAG_TRANSPARENT, false, p_render_data->directional_light_soft_shadows,
+				overlay_uniform_set, false, Vector2(), p_render_data->scene_data->lod_distance_multiplier,
+				p_render_data->scene_data->screen_mesh_lod_threshold, 1, 0, base_specialization, true);
+		_render_list_with_draw_list(&render_list_params, framebuffer, RD::DRAW_CLEAR_COLOR_0, Vector<Color>{ Color(0, 0, 0, 0) });
+		if (use_msaa) {
+			RD::get_singleton()->texture_resolve_multisample(overlay_color, overlay_resolved);
+		}
+		rb->set_editor_overlay_color(overlay_resolved);
+		RD::get_singleton()->draw_command_end_label();
 	}
 
 	if (rb_data.is_valid()) {

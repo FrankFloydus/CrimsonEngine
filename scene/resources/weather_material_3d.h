@@ -46,6 +46,12 @@ protected:
 	static void _bind_methods();
 
 public:
+	void set_uv1_rotation(float p_angle);
+	float get_uv1_rotation() const;
+
+	void set_uv2_rotation(float p_angle);
+	float get_uv2_rotation() const;
+
 	void set_weather_enabled(bool p_enabled);
 	bool is_weather_enabled() const;
 

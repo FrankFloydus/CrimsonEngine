@@ -89,5 +89,8 @@ struct SceneData {
 	float fog_height_falloff;
 	float fog_start_distance;
 	float fog_height_view_offset;
-	float fog_height_padding;
+	float fog_sun_scatter_exponent;
+	float fog_sun_scatter_start_distance;
+	float fog_aerial_perspective_energy;
+	vec2 fog_padding;
 };

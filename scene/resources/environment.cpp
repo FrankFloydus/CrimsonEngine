@@ -845,6 +845,27 @@ void Environment::set_fog_sun_scatter(float p_amount) {
 float Environment::get_fog_sun_scatter() const {
 	return fog_sun_scatter;
 }
+
+void Environment::set_fog_sun_scatter_exponent(float p_exponent) {
+	ERR_FAIL_COND(!Math::is_finite(p_exponent));
+	fog_sun_scatter_exponent = MAX(0.01f, p_exponent);
+	_update_fog_scattering_parameters();
+}
+
+float Environment::get_fog_sun_scatter_exponent() const {
+	return fog_sun_scatter_exponent;
+}
+
+void Environment::set_fog_sun_scatter_start_distance(float p_distance) {
+	ERR_FAIL_COND(!Math::is_finite(p_distance));
+	fog_sun_scatter_start_distance = MAX(0.0f, p_distance);
+	_update_fog_scattering_parameters();
+}
+
+float Environment::get_fog_sun_scatter_start_distance() const {
+	return fog_sun_scatter_start_distance;
+}
+
 void Environment::set_fog_density(float p_amount) {
 	fog_density = p_amount;
 	_update_fog();
@@ -907,6 +928,20 @@ void Environment::set_fog_aerial_perspective(float p_aerial_perspective) {
 }
 float Environment::get_fog_aerial_perspective() const {
 	return fog_aerial_perspective;
+}
+
+void Environment::set_fog_aerial_perspective_energy(float p_energy) {
+	ERR_FAIL_COND(!Math::is_finite(p_energy));
+	fog_aerial_perspective_energy = MAX(0.0f, p_energy);
+	_update_fog_scattering_parameters();
+}
+
+float Environment::get_fog_aerial_perspective_energy() const {
+	return fog_aerial_perspective_energy;
+}
+
+void Environment::_update_fog_scattering_parameters() {
+	RS::get_singleton()->environment_set_fog_scattering_parameters(environment, fog_sun_scatter_exponent, fog_sun_scatter_start_distance, fog_aerial_perspective_energy);
 }
 
 void Environment::set_fog_sky_affect(float p_sky_affect) {
@@ -1206,7 +1241,14 @@ void Environment::_validate_property(PropertyInfo &p_property) const {
 		return;
 	}
 
-	if (p_property.name == "fog_aerial_perspective") {
+	if (p_property.name == "fog_sun_scatter_exponent" || p_property.name == "fog_sun_scatter_start_distance" || p_property.name == "fog_aerial_perspective_energy") {
+		if (OS::get_singleton()->get_current_rendering_method() != "forward_plus") {
+			p_property.usage = PROPERTY_USAGE_NO_EDITOR;
+			return;
+		}
+	}
+
+	if (p_property.name == "fog_aerial_perspective" || p_property.name == "fog_aerial_perspective_energy") {
 		if (bg_mode != BG_SKY) {
 			p_property.usage = PROPERTY_USAGE_NO_EDITOR;
 		}
@@ -1578,6 +1620,10 @@ void Environment::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_fog_light_energy"), &Environment::get_fog_light_energy);
 	ClassDB::bind_method(D_METHOD("set_fog_sun_scatter", "sun_scatter"), &Environment::set_fog_sun_scatter);
 	ClassDB::bind_method(D_METHOD("get_fog_sun_scatter"), &Environment::get_fog_sun_scatter);
+	ClassDB::bind_method(D_METHOD("set_fog_sun_scatter_exponent", "exponent"), &Environment::set_fog_sun_scatter_exponent);
+	ClassDB::bind_method(D_METHOD("get_fog_sun_scatter_exponent"), &Environment::get_fog_sun_scatter_exponent);
+	ClassDB::bind_method(D_METHOD("set_fog_sun_scatter_start_distance", "distance"), &Environment::set_fog_sun_scatter_start_distance);
+	ClassDB::bind_method(D_METHOD("get_fog_sun_scatter_start_distance"), &Environment::get_fog_sun_scatter_start_distance);
 
 	ClassDB::bind_method(D_METHOD("set_fog_density", "density"), &Environment::set_fog_density);
 	ClassDB::bind_method(D_METHOD("get_fog_density"), &Environment::get_fog_density);
@@ -1597,6 +1643,8 @@ void Environment::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("set_fog_aerial_perspective", "aerial_perspective"), &Environment::set_fog_aerial_perspective);
 	ClassDB::bind_method(D_METHOD("get_fog_aerial_perspective"), &Environment::get_fog_aerial_perspective);
+	ClassDB::bind_method(D_METHOD("set_fog_aerial_perspective_energy", "energy"), &Environment::set_fog_aerial_perspective_energy);
+	ClassDB::bind_method(D_METHOD("get_fog_aerial_perspective_energy"), &Environment::get_fog_aerial_perspective_energy);
 
 	ClassDB::bind_method(D_METHOD("set_fog_sky_affect", "sky_affect"), &Environment::set_fog_sky_affect);
 	ClassDB::bind_method(D_METHOD("get_fog_sky_affect"), &Environment::get_fog_sky_affect);
@@ -1614,9 +1662,12 @@ void Environment::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::COLOR, "fog_light_color", PROPERTY_HINT_COLOR_NO_ALPHA), "set_fog_light_color", "get_fog_light_color");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_light_energy", PROPERTY_HINT_RANGE, "0,16,0.01,or_greater"), "set_fog_light_energy", "get_fog_light_energy");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_sun_scatter", PROPERTY_HINT_RANGE, "0,1,0.01,or_greater"), "set_fog_sun_scatter", "get_fog_sun_scatter");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_sun_scatter_exponent", PROPERTY_HINT_RANGE, "0.01,64,0.01,or_greater"), "set_fog_sun_scatter_exponent", "get_fog_sun_scatter_exponent");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_sun_scatter_start_distance", PROPERTY_HINT_RANGE, "0,4000,0.1,or_greater,suffix:m"), "set_fog_sun_scatter_start_distance", "get_fog_sun_scatter_start_distance");
 
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_density", PROPERTY_HINT_RANGE, "0,1,0.0001,or_greater"), "set_fog_density", "get_fog_density");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_aerial_perspective", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_fog_aerial_perspective", "get_fog_aerial_perspective");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_aerial_perspective_energy", PROPERTY_HINT_RANGE, "0,4,0.01,or_greater"), "set_fog_aerial_perspective_energy", "get_fog_aerial_perspective_energy");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_sky_affect", PROPERTY_HINT_RANGE, "0,1,0.001"), "set_fog_sky_affect", "get_fog_sky_affect");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_height", PROPERTY_HINT_RANGE, "-1024,1024,0.01,or_less,or_greater,suffix:m"), "set_fog_height", "get_fog_height");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "fog_height_density", PROPERTY_HINT_RANGE, "-16,16,0.0001,or_less,or_greater"), "set_fog_height_density", "get_fog_height_density");

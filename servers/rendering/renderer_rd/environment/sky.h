@@ -159,10 +159,15 @@ public:
 			float z_far; // 4 - 340
 			uint32_t directional_light_count; // 4 - 344
 			uint32_t fog_use_legacy_blending; // 4 - 348
-			uint32_t pad1; // 4 - 352
+			float fog_aerial_perspective_energy; // 4 - 352
+
+			float fog_sun_scatter_exponent; // 4 - 356
+			float fog_camera_exposure; // 4 - 360
+			uint32_t pad1; // 4 - 364
+			uint32_t pad2; // 4 - 368
 		};
 
-		UBO ubo;
+		UBO ubo = {};
 
 		uint32_t view_count = 1;
 		Transform3D cam_transform;
@@ -180,6 +185,8 @@ public:
 
 		RID fog_shader;
 		RID fog_material;
+
+		bool set_volumetric_fog(const Ref<RenderSceneBuffersRD> &p_render_buffers);
 
 		// These are lazily initialized, use "get_fog_only_texture_uniform_set" instead.
 		RID fog_only_texture_uniform_set;
@@ -291,6 +298,7 @@ public:
 		float prev_fog_aerial_perspective = 0.0;
 		Color prev_fog_light_color;
 		float prev_fog_sun_scatter = 0.0;
+		Vector2 prev_fog_scattering = Vector2(8.0, 1.0);
 		bool prev_fog_enabled = false;
 		float prev_fog_density = 0.0;
 		float prev_fog_sky_affect = 0.0;
@@ -327,7 +335,8 @@ public:
 	~SkyRD();
 
 	void setup_sky(const RenderDataRD *p_render_data, const Size2i p_screen_size);
-	void update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, const Vector3 &p_global_pos, double p_time, float p_luminance_multiplier = 1.0, float p_brightness_multiplier = 1.0);
+	void update_volumetric_fog(const Ref<RenderSceneBuffersRD> &p_render_buffers);
+	void update_radiance_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, const Vector3 &p_global_pos, double p_time, float p_luminance_multiplier = 1.0);
 	void update_res_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, double p_time, float p_luminance_multiplier = 1.0, float p_brightness_multiplier = 1.0);
 	void draw_sky(RD::DrawListID p_draw_list, Ref<RenderSceneBuffersRD> p_render_buffers, RID p_env, RID p_fb, double p_time, float p_luminance_multiplier = 1.0, float p_brightness_multiplier = 1.0);
 

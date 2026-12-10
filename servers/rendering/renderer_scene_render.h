@@ -165,6 +165,8 @@ public:
 	float environment_get_fog_height(RID p_env) const;
 	float environment_get_fog_height_density(RID p_env) const;
 	float environment_get_fog_aerial_perspective(RID p_env) const;
+	void environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy);
+	Vector3 environment_get_fog_scattering_parameters(RID p_env) const;
 
 	// Depth Fog
 	void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end);
@@ -345,6 +347,7 @@ public:
 	virtual void set_debug_draw_mode(RSE::ViewportDebugDraw p_debug_draw) = 0;
 
 	virtual Ref<RenderSceneBuffers> render_buffers_create() = 0;
+	virtual void composite_editor_overlay(RID p_overlay_color, RID p_render_target) {}
 	virtual void gi_set_use_half_resolution(bool p_enable) = 0;
 
 	virtual void screen_space_roughness_limiter_set_active(bool p_enable, float p_amount, float p_limit) = 0;

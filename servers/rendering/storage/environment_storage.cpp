@@ -414,6 +414,19 @@ float RendererEnvironmentStorage::environment_get_fog_aerial_perspective(RID p_e
 	return env->fog_aerial_perspective;
 }
 
+void RendererEnvironmentStorage::environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy) {
+	Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL(env);
+	ERR_FAIL_COND(!Math::is_finite(p_exponent) || !Math::is_finite(p_start_distance) || !Math::is_finite(p_aerial_perspective_energy));
+	env->fog_scattering_parameters = Vector3(MAX(0.01f, p_exponent), MAX(0.0f, p_start_distance), MAX(0.0f, p_aerial_perspective_energy));
+}
+
+Vector3 RendererEnvironmentStorage::environment_get_fog_scattering_parameters(RID p_env) const {
+	const Environment *env = environment_owner.get_or_null(p_env);
+	ERR_FAIL_NULL_V(env, Vector3(8.0, 0.0, 1.0));
+	return env->fog_scattering_parameters;
+}
+
 float RendererEnvironmentStorage::environment_get_fog_sky_affect(RID p_env) const {
 	Environment *env = environment_owner.get_or_null(p_env);
 	ERR_FAIL_NULL_V(env, 0.0);

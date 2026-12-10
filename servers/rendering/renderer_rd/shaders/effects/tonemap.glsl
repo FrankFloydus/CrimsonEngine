@@ -46,6 +46,9 @@ layout(location = 0) in vec2 uv_interp;
 
 layout(set = 0, binding = 0) uniform SAMPLER_FORMAT source_color;
 layout(set = 1, binding = 0) uniform sampler2D source_auto_exposure;
+layout(set = 1, binding = 1) uniform sampler2D local_log_luminance;
+layout(set = 1, binding = 2) uniform sampler2D local_compensation;
+#include "local_exposure_apply_inc.glsl"
 layout(set = 2, binding = 0) uniform SAMPLER_FORMAT source_glow;
 layout(set = 2, binding = 1) uniform sampler2D glow_map; // TODO needs multiview support
 
@@ -62,6 +65,7 @@ layout(set = 3, binding = 0) uniform sampler3D source_color_correction;
 #define FLAG_USE_FXAA (1 << 4)
 #define FLAG_USE_8_BIT_DEBANDING (1 << 5)
 #define FLAG_CONVERT_TO_SRGB (1 << 6)
+#define FLAG_USE_LOCAL_EXPOSURE (1 << 7)
 
 layout(push_constant, std430) uniform Params {
 	vec3 bcs;
@@ -84,6 +88,8 @@ layout(push_constant, std430) uniform Params {
 	float luminance_multiplier;
 
 	vec4 tonemapper_params;
+	vec3 local_controls;
+	uint local_uv_scale_half;
 }
 params;
 
@@ -862,17 +868,25 @@ void main() {
 	// Exposure
 
 	float exposure = params.exposure;
-
+	float global_gain = 1.0;
 	if (bool(params.flags & FLAG_USE_AUTO_EXPOSURE)) {
-		exposure *= 1.0 / (texelFetch(source_auto_exposure, ivec2(0, 0), 0).r * params.luminance_multiplier / params.auto_exposure_scale);
+		global_gain = 1.0 / (texelFetch(source_auto_exposure, ivec2(0, 0), 0).r * params.luminance_multiplier / params.auto_exposure_scale);
+		exposure *= global_gain;
 	}
-
+	float local_gain = 1.0;
+	if (bool(params.flags & FLAG_USE_LOCAL_EXPOSURE)) {
+		local_gain = local_exposure_gain(local_log_luminance, local_compensation, uv_interp, color.rgb, global_gain, params.local_controls, params.local_uv_scale_half);
+	}
 	color.rgb *= exposure;
 
 	// Single-pass FXAA and pre-tonemap glow.
 	if (bool(params.flags & FLAG_USE_FXAA)) {
 		// FXAA must be performed before glow to preserve the "bleed" effect of glow.
 		color.rgb = do_fxaa(color.rgb, exposure, uv_interp);
+	}
+
+	if (bool(params.flags & FLAG_USE_LOCAL_EXPOSURE)) {
+		color.rgb *= local_gain;
 	}
 
 	if (bool(params.flags & FLAG_USE_GLOW) && params.glow_mode != GLOW_MODE_SOFTLIGHT) {

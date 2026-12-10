@@ -175,6 +175,9 @@ private:
 	float mie = 0.0f;
 	float mie_eccentricity = 0.0f;
 	Color mie_color;
+	Vector3 absorption_coefficients;
+	Vector3 absorption_layer_altitudes = Vector3(10, 25, 40);
+	float absorption_observer_altitude = 0.0f;
 	float turbidity = 0.0f;
 	float sun_disk_scale = 0.0f;
 	Color ground_color;
@@ -206,6 +209,14 @@ public:
 
 	void set_mie_color(Color p_mie_color);
 	Color get_mie_color() const;
+
+	void set_absorption_coefficients(const Vector3 &p_coefficients);
+	Vector3 get_absorption_coefficients() const;
+	void set_absorption_layer_altitudes(const Vector3 &p_altitudes);
+	Vector3 get_absorption_layer_altitudes() const;
+	void set_absorption_observer_altitude(float p_altitude);
+	float get_absorption_observer_altitude() const;
+	Vector3 get_absorption_transmittance(float p_elevation_cosine, float p_altitude_km = -1.0f) const;
 
 	void set_sun_disk_scale(float p_sun_disk_scale);
 	float get_sun_disk_scale() const;

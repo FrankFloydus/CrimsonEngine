@@ -41,6 +41,8 @@ layout(push_constant, std430) uniform Params {
 	vec2 octmap_border_size;
 
 	vec4 set_color;
+	vec3 local_controls;
+	uint local_uv_scale_half;
 }
 params;
 
@@ -54,6 +56,12 @@ layout(set = 0, binding = 0) uniform sampler2D source_color;
 
 #ifdef GLOW_USE_AUTO_EXPOSURE
 layout(set = 1, binding = 0) uniform sampler2D source_auto_exposure;
+#endif
+
+#ifdef GLOW_USE_LOCAL_EXPOSURE
+layout(set = 2, binding = 0) uniform sampler2D local_log_luminance;
+layout(set = 2, binding = 1) uniform sampler2D local_compensation;
+#include "local_exposure_apply_inc.glsl"
 #endif
 
 #if defined(MODE_LINEARIZE_DEPTH_COPY) || defined(MODE_SIMPLE_COPY_DEPTH)
@@ -188,8 +196,16 @@ void main() {
 	color *= params.glow_strength;
 
 	if (bool(params.flags & FLAG_GLOW_FIRST_PASS)) {
+		#ifdef GLOW_USE_LOCAL_EXPOSURE
+		float global_gain = 1.0;
 #ifdef GLOW_USE_AUTO_EXPOSURE
-
+		global_gain = params.glow_auto_exposure_scale / texelFetch(source_auto_exposure, ivec2(0, 0), 0).r;
+#endif
+		vec2 uv = (vec2(pos) + 0.5) / vec2(params.section.zw);
+		vec3 raw_rgb = color.rgb / max(params.glow_strength, 1e-8);
+		color.rgb *= local_exposure_gain(local_log_luminance, local_compensation, uv, raw_rgb, global_gain, params.local_controls, params.local_uv_scale_half);
+#endif
+#ifdef GLOW_USE_AUTO_EXPOSURE
 		color /= texelFetch(source_auto_exposure, ivec2(0, 0), 0).r / params.glow_auto_exposure_scale;
 #endif
 		color *= params.glow_exposure;

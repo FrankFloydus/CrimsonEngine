@@ -314,6 +314,14 @@ float RendererSceneRender::environment_get_fog_aerial_perspective(RID p_env) con
 	return environment_storage.environment_get_fog_aerial_perspective(p_env);
 }
 
+void RendererSceneRender::environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy) {
+	environment_storage.environment_set_fog_scattering_parameters(p_env, p_exponent, p_start_distance, p_aerial_perspective_energy);
+}
+
+Vector3 RendererSceneRender::environment_get_fog_scattering_parameters(RID p_env) const {
+	return environment_storage.environment_get_fog_scattering_parameters(p_env);
+}
+
 // Depth Fog
 
 void RendererSceneRender::environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end) {

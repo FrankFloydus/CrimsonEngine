@@ -16,6 +16,7 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 #include "../area_lights_inc.glsl"
 #include "../cluster_data_inc.glsl"
+#include "../directional_projector_inc.glsl"
 #include "../light_data_inc.glsl"
 #include "../oct_inc.glsl"
 
@@ -185,7 +186,8 @@ layout(set = 0, binding = 15, std140) uniform Params {
 	float temporal_blend;
 
 	vec2 sky_border_size;
-	vec2 pad;
+	float sky_radiance_multiplier;
+	float pad;
 
 	mat3x4 cam_rotation;
 	mat4 to_prev_view;
@@ -220,6 +222,7 @@ layout(set = 0, binding = 20) uniform texture2D sky_texture;
 #endif // MODE_COPY
 
 layout(set = 0, binding = 21) uniform texture2D area_light_atlas;
+layout(set = 0, binding = 22) uniform texture2D directional_projector_atlas;
 
 float get_depth_at_pos(float cell_depth_size, int z) {
 	float d = float(z) * cell_depth_size + cell_depth_size * 0.5; //center of voxels
@@ -436,7 +439,9 @@ void main() {
 					shadow_attenuation = mix(vec3(1.0 - directional_lights.data[i].shadow_opacity), vec3(1.0), shadow);
 				}
 
-				total_light += shadow_attenuation * directional_lights.data[i].color * directional_lights.data[i].energy * henyey_greenstein(dot(safe_normalize(view_pos), safe_normalize(directional_lights.data[i].direction)), params.phase_g) * directional_lights.data[i].volumetric_fog_energy;
+				vec3 transmission = sample_directional_projector(directional_projector_atlas, linear_sampler, directional_lights.data[i].projector_rect,
+						directional_lights.data[i].projector_uv[0], directional_lights.data[i].projector_uv[1], view_pos);
+				total_light += shadow_attenuation * transmission * directional_lights.data[i].color * directional_lights.data[i].energy * henyey_greenstein(dot(safe_normalize(view_pos), safe_normalize(directional_lights.data[i].direction)), params.phase_g) * directional_lights.data[i].volumetric_fog_energy;
 			}
 		}
 
@@ -456,7 +461,8 @@ void main() {
 #endif //USE_RADIANCE_OCTMAP_ARRAY
 			}
 
-			total_light += mix(params.ambient_color, mix(isotropic, anisotropic, abs(params.phase_g)), params.sky_contribution) * params.ambient_inject;
+			vec3 sky_ambient = mix(isotropic, anisotropic, abs(params.phase_g)) * params.sky_radiance_multiplier;
+			total_light += mix(params.ambient_color, sky_ambient, params.sky_contribution) * params.ambient_inject;
 		}
 
 		//compute lights from cluster

@@ -3100,6 +3100,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("environment_set_fog", "env", "enable", "light_color", "light_energy", "sun_scatter", "density", "height", "height_density", "aerial_perspective", "sky_affect", "fog_mode"), &RenderingServer::environment_set_fog, DEFVAL(RSE::ENV_FOG_MODE_EXPONENTIAL));
 	ClassDB::bind_method(D_METHOD("environment_set_fog_depth", "env", "curve", "begin", "end"), &RenderingServer::environment_set_fog_depth);
 	ClassDB::bind_method(D_METHOD("environment_set_fog_height_integrated", "env", "enabled", "falloff", "start_distance"), &RenderingServer::environment_set_fog_height_integrated);
+	ClassDB::bind_method(D_METHOD("environment_set_fog_scattering_parameters", "env", "sun_scatter_exponent", "sun_scatter_start_distance", "aerial_perspective_energy"), &RenderingServer::environment_set_fog_scattering_parameters);
 	ClassDB::bind_method(D_METHOD("environment_set_sdfgi", "env", "enable", "cascades", "min_cell_size", "y_scale", "use_occlusion", "bounce_feedback", "read_sky", "energy", "normal_bias", "probe_bias"), &RenderingServer::environment_set_sdfgi);
 	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_contact_refinement", "env", "radius", "strength"), &RenderingServer::environment_set_sdfgi_contact_refinement);
 	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_world_space_irradiance", "env", "enabled"), &RenderingServer::environment_set_sdfgi_world_space_irradiance);
@@ -3213,7 +3214,10 @@ void RenderingServer::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur", "camera_attributes", "far_enable", "far_distance", "far_transition", "near_enable", "near_distance", "near_transition", "amount"), &RenderingServer::camera_attributes_set_dof_blur);
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_exposure", "camera_attributes", "multiplier", "normalization"), &RenderingServer::camera_attributes_set_exposure);
+	ClassDB::bind_method(D_METHOD("camera_attributes_set_local_exposure", "camera_attributes", "enabled", "highlights", "shadows", "bias"), &RenderingServer::camera_attributes_set_local_exposure);
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_auto_exposure", "camera_attributes", "enable", "min_sensitivity", "max_sensitivity", "speed", "scale"), &RenderingServer::camera_attributes_set_auto_exposure);
+	ClassDB::bind_method(D_METHOD("camera_attributes_set_auto_exposure_histogram_metering", "camera_attributes", "enable"), &RenderingServer::camera_attributes_set_auto_exposure_histogram_metering);
+	ClassDB::bind_method(D_METHOD("camera_attributes_set_auto_exposure_histogram_profile", "camera_attributes", "min_ev", "max_ev", "bias_ev", "curve"), &RenderingServer::camera_attributes_set_auto_exposure_histogram_profile);
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_auto_exposure_ev_adaptation", "camera_attributes", "enable", "bright_scene_speed", "dark_scene_speed"), &RenderingServer::camera_attributes_set_auto_exposure_ev_adaptation);
 
 	BIND_ENUM_CONSTANT(RSE::DOF_BOKEH_BOX);

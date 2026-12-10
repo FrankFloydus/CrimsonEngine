@@ -33,6 +33,22 @@
 #include "core/object/class_db.h"
 #include "servers/rendering/rendering_server.h"
 
+void WeatherMaterial3D::set_uv1_rotation(float p_angle) {
+	_set_uv_rotation(0, p_angle);
+}
+
+float WeatherMaterial3D::get_uv1_rotation() const {
+	return _get_uv_rotation(0);
+}
+
+void WeatherMaterial3D::set_uv2_rotation(float p_angle) {
+	_set_uv_rotation(1, p_angle);
+}
+
+float WeatherMaterial3D::get_uv2_rotation() const {
+	return _get_uv_rotation(1);
+}
+
 void WeatherMaterial3D::set_weather_enabled(bool p_enabled) {
 	if (weather_enabled != p_enabled) {
 		weather_enabled = p_enabled;
@@ -136,6 +152,12 @@ Ref<Shader> WeatherMaterial3D::make_weather_shader(const String &p_library_code,
 }
 
 void WeatherMaterial3D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_uv1_rotation", "angle"), &WeatherMaterial3D::set_uv1_rotation);
+	ClassDB::bind_method(D_METHOD("get_uv1_rotation"), &WeatherMaterial3D::get_uv1_rotation);
+
+	ClassDB::bind_method(D_METHOD("set_uv2_rotation", "angle"), &WeatherMaterial3D::set_uv2_rotation);
+	ClassDB::bind_method(D_METHOD("get_uv2_rotation"), &WeatherMaterial3D::get_uv2_rotation);
+
 	ClassDB::bind_method(D_METHOD("set_weather_enabled", "enabled"), &WeatherMaterial3D::set_weather_enabled);
 	ClassDB::bind_method(D_METHOD("is_weather_enabled"), &WeatherMaterial3D::is_weather_enabled);
 
@@ -155,6 +177,10 @@ void WeatherMaterial3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_time_of_day_style"), &WeatherMaterial3D::get_time_of_day_style);
 
 	ClassDB::bind_method(D_METHOD("make_weather_shader", "library_code", "fragment_code"), &WeatherMaterial3D::make_weather_shader);
+
+	ADD_GROUP("UV Rotation", "");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "uv1_rotation", PROPERTY_HINT_RANGE, "-360,360,0.1,or_less,or_greater,radians_as_degrees"), "set_uv1_rotation", "get_uv1_rotation");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "uv2_rotation", PROPERTY_HINT_RANGE, "-360,360,0.1,or_less,or_greater,radians_as_degrees"), "set_uv2_rotation", "get_uv2_rotation");
 
 	ADD_GROUP("Weather", "");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "weather_enabled"), "set_weather_enabled", "is_weather_enabled");

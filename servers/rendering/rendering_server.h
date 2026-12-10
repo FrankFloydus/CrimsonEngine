@@ -706,6 +706,7 @@ public:
 	virtual void environment_set_fog(RID p_env, bool p_enable, const Color &p_light_color, float p_light_energy, float p_sun_scatter, float p_density, float p_height, float p_height_density, float p_aerial_perspective, float p_sky_affect, RSE::EnvironmentFogMode p_mode = RSE::EnvironmentFogMode::ENV_FOG_MODE_EXPONENTIAL) = 0;
 	virtual void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end) = 0;
 	virtual void environment_set_fog_height_integrated(RID p_env, bool p_enabled, float p_falloff, float p_start_distance) = 0;
+	virtual void environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy) = 0;
 
 	virtual void environment_set_volumetric_fog(RID p_env, bool p_enable, float p_density, const Color &p_albedo, const Color &p_emission, float p_emission_energy, float p_anisotropy, float p_length, float p_detail_spread, float p_gi_inject, bool p_temporal_reprojection, float p_temporal_reprojection_amount, float p_ambient_inject, float p_sky_affect) = 0;
 	virtual void environment_set_volumetric_fog_volume_size(int p_size, int p_depth) = 0;
@@ -728,7 +729,10 @@ public:
 
 	virtual void camera_attributes_set_dof_blur(RID p_camera_attributes, bool p_far_enable, float p_far_distance, float p_far_transition, bool p_near_enable, float p_near_distance, float p_near_transition, float p_amount) = 0;
 	virtual void camera_attributes_set_exposure(RID p_camera_attributes, float p_multiplier, float p_exposure_normalization) = 0;
+	virtual void camera_attributes_set_local_exposure(RID p_camera_attributes, bool p_enabled, float p_highlights, float p_shadows, float p_bias) = 0;
 	virtual void camera_attributes_set_auto_exposure(RID p_camera_attributes, bool p_enable, float p_min_sensitivity, float p_max_sensitivity, float p_speed, float p_scale) = 0;
+	virtual void camera_attributes_set_auto_exposure_histogram_metering(RID p_camera_attributes, bool p_enable) = 0;
+	virtual void camera_attributes_set_auto_exposure_histogram_profile(RID p_camera_attributes, float p_min_ev, float p_max_ev, float p_bias_ev, RID p_curve) = 0;
 	virtual void camera_attributes_set_auto_exposure_ev_adaptation(RID p_camera_attributes, bool p_enable, float p_bright_scene_speed, float p_dark_scene_speed) = 0;
 
 	/* SCENARIO API */

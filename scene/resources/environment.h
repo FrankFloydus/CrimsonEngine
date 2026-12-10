@@ -187,6 +187,8 @@ private:
 	Color fog_light_color = Color(0.518, 0.553, 0.608);
 	float fog_light_energy = 1.0;
 	float fog_sun_scatter = 0.0;
+	float fog_sun_scatter_exponent = 8.0;
+	float fog_sun_scatter_start_distance = 0.0;
 	float fog_density = 0.01;
 	float fog_height = 0.0;
 	float fog_height_density = 0.0; //can be negative to invert effect
@@ -194,9 +196,11 @@ private:
 	float fog_height_falloff = 0.01;
 	float fog_start_distance = 0.0;
 	float fog_aerial_perspective = 0.0;
+	float fog_aerial_perspective_energy = 1.0;
 	float fog_sky_affect = 1.0;
 
 	void _update_fog();
+	void _update_fog_scattering_parameters();
 	void _update_fog_height_integrated();
 
 	// Depth Fog
@@ -402,6 +406,10 @@ public:
 	float get_fog_light_energy() const;
 	void set_fog_sun_scatter(float p_amount);
 	float get_fog_sun_scatter() const;
+	void set_fog_sun_scatter_exponent(float p_exponent);
+	float get_fog_sun_scatter_exponent() const;
+	void set_fog_sun_scatter_start_distance(float p_distance);
+	float get_fog_sun_scatter_start_distance() const;
 
 	void set_fog_density(float p_amount);
 	float get_fog_density() const;
@@ -417,6 +425,8 @@ public:
 	float get_fog_start_distance() const;
 	void set_fog_aerial_perspective(float p_aerial_perspective);
 	float get_fog_aerial_perspective() const;
+	void set_fog_aerial_perspective_energy(float p_energy);
+	float get_fog_aerial_perspective_energy() const;
 	void set_fog_sky_affect(float p_sky_affect);
 	float get_fog_sky_affect() const;
 

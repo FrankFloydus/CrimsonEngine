@@ -13,10 +13,22 @@
 	</tutorials>
 	<members>
 		<member name="auto_exposure_bright_scene_speed" type="float" setter="set_auto_exposure_bright_scene_speed" getter="get_auto_exposure_bright_scene_speed" default="1.0">
-			The maximum rate at which camera gain falls as the scene gets brighter, in exposure stops per second. Used when [member auto_exposure_use_ev_adaptation] is enabled. A value of [code]0.0[/code] holds the current gain in this direction.
+			The maximum rate at which camera gain falls as the scene gets brighter, in exposure stops per second. Used by [member auto_exposure_use_histogram_metering] and [member auto_exposure_use_ev_adaptation]. A value of [code]0.0[/code] holds the current gain in this direction.
+		</member>
+		<member name="auto_exposure_compensation_curve" type="Curve" setter="set_auto_exposure_compensation_curve" getter="get_auto_exposure_compensation_curve">
+			Additional histogram exposure compensation in stops as a function of the measured scene EV100 before adaptation limits. The renderer samples the curve from -10 to 20 EV100. Values outside this input range use the nearest endpoint.
+		</member>
+		<member name="auto_exposure_compensation_ev" type="float" setter="set_auto_exposure_compensation_ev" getter="get_auto_exposure_compensation_ev" default="0.0">
+			Constant histogram exposure compensation in stops. Positive values brighten the image. This is added to [member auto_exposure_compensation_curve].
 		</member>
 		<member name="auto_exposure_dark_scene_speed" type="float" setter="set_auto_exposure_dark_scene_speed" getter="get_auto_exposure_dark_scene_speed" default="2.0">
-			The maximum rate at which camera gain rises as the scene gets darker, in exposure stops per second. Used when [member auto_exposure_use_ev_adaptation] is enabled. A value of [code]0.0[/code] holds the current gain in this direction.
+			The maximum rate at which camera gain rises as the scene gets darker, in exposure stops per second. Used by [member auto_exposure_use_histogram_metering] and [member auto_exposure_use_ev_adaptation]. A value of [code]0.0[/code] holds the current gain in this direction.
+		</member>
+		<member name="auto_exposure_max_ev100" type="float" setter="set_auto_exposure_max_ev100" getter="get_auto_exposure_max_ev100" default="20.0">
+			Upper limit for the light level the histogram can adapt to, in EV100. Use the same value as [member auto_exposure_min_ev100] to hold its adaptation target constant.
+		</member>
+		<member name="auto_exposure_min_ev100" type="float" setter="set_auto_exposure_min_ev100" getter="get_auto_exposure_min_ev100" default="-10.0">
+			Lower limit for the light level the histogram can adapt to, in EV100.
 		</member>
 		<member name="auto_exposure_enabled" type="bool" setter="set_auto_exposure_enabled" getter="is_auto_exposure_enabled" default="false">
 			If [code]true[/code], enables the tonemapping auto exposure mode of the scene renderer. If [code]true[/code], the renderer will automatically determine the exposure setting to adapt to the scene's illumination and the observed light.
@@ -32,6 +44,9 @@
 			If [code]true[/code], applies independent rates to exposure adaptation as the scene gets brighter or darker. The rates are measured in exposure stops per second, and the camera adapts to the current scene immediately when starting with fresh exposure history.
 			Requires [member auto_exposure_enabled] and Forward+.
 		</member>
+		<member name="auto_exposure_use_histogram_metering" type="bool" setter="set_auto_exposure_use_histogram_metering" getter="is_auto_exposure_using_histogram_metering" default="false">
+			Meters scene-linear color using a logarithmic histogram and adapts toward the weighted middle 80 percent of its distribution. The target is 18 percent gray. It uses independent bright and dark adaptation rates and eases as it approaches the target. Requires [member auto_exposure_enabled] and Forward+.
+		</member>
 		<member name="exposure_multiplier" type="float" setter="set_exposure_multiplier" getter="get_exposure_multiplier" default="1.0">
 			Multiplier for the exposure amount. A higher value results in a brighter image.
 		</member>
@@ -39,6 +54,18 @@
 			Sensitivity of camera sensors, measured in ISO. A higher sensitivity results in a brighter image.
 			If [member auto_exposure_enabled] is [code]true[/code], this can be used as a method of exposure compensation, doubling the value will increase the exposure value (measured in EV100) by 1 stop.
 			[b]Note:[/b] Only available when [member ProjectSettings.rendering/lights_and_shadows/use_physical_light_units] is enabled.
+		</member>
+		<member name="local_exposure_enabled" type="bool" setter="set_local_exposure_enabled" getter="is_local_exposure_enabled" default="false">
+			Adjusts light and dark regions independently in scene-linear HDR. The correction combines pixel luminance with a broadly blurred luminance before the tone curve. It also affects the glow input. The global histogram meters the original scene. Supported by single-view Forward+ rendering.
+		</member>
+		<member name="local_exposure_highlight_contrast" type="float" setter="set_local_exposure_highlight_contrast" getter="get_local_exposure_highlight_contrast" default="0.8">
+			Contrast above middle gray when [member local_exposure_enabled] is active. Values below [code]1.0[/code] compress highlights. At [code]1.0[/code] there is no highlight correction.
+		</member>
+		<member name="local_exposure_middle_gray_bias" type="float" setter="set_local_exposure_middle_gray_bias" getter="get_local_exposure_middle_gray_bias" default="0.0">
+			Adjusts the local contrast pivot in exposure stops. With histogram metering, the pivot follows the adapted 18 percent gray before exposure compensation.
+		</member>
+		<member name="local_exposure_shadow_contrast" type="float" setter="set_local_exposure_shadow_contrast" getter="get_local_exposure_shadow_contrast" default="0.8">
+			Contrast below middle gray when [member local_exposure_enabled] is active. Values below [code]1.0[/code] lift shadows. At [code]1.0[/code] there is no shadow correction.
 		</member>
 	</members>
 </class>

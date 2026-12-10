@@ -32,9 +32,13 @@
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
+#include "core/io/image.h"
 #include "core/math/math_funcs.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
+#include "scene/resources/curve.h"
+#include "scene/resources/image_texture.h"
 #include "servers/rendering/rendering_server.h"
 
 void CameraAttributes::set_exposure_multiplier(float p_multiplier) {
@@ -67,6 +71,55 @@ void CameraAttributes::_update_exposure() {
 	RS::get_singleton()->camera_attributes_set_exposure(camera_attributes, exposure_multiplier, exposure_normalization);
 }
 
+void CameraAttributes::_update_local_exposure() {
+	RS::get_singleton()->camera_attributes_set_local_exposure(camera_attributes,
+			local_exposure_enabled, local_exposure_highlight_contrast, local_exposure_shadow_contrast, local_exposure_middle_gray_bias);
+	emit_changed();
+}
+
+void CameraAttributes::set_local_exposure_enabled(bool p_enabled) {
+	if (local_exposure_enabled == p_enabled) {
+		return;
+	}
+	local_exposure_enabled = p_enabled;
+	_update_local_exposure();
+	notify_property_list_changed();
+}
+
+bool CameraAttributes::is_local_exposure_enabled() const {
+	return local_exposure_enabled;
+}
+
+void CameraAttributes::set_local_exposure_highlight_contrast(float p_contrast) {
+	ERR_FAIL_COND(!Math::is_finite(p_contrast));
+	local_exposure_highlight_contrast = CLAMP(p_contrast, 0.0f, 2.0f);
+	_update_local_exposure();
+}
+
+float CameraAttributes::get_local_exposure_highlight_contrast() const {
+	return local_exposure_highlight_contrast;
+}
+
+void CameraAttributes::set_local_exposure_shadow_contrast(float p_contrast) {
+	ERR_FAIL_COND(!Math::is_finite(p_contrast));
+	local_exposure_shadow_contrast = CLAMP(p_contrast, 0.0f, 2.0f);
+	_update_local_exposure();
+}
+
+float CameraAttributes::get_local_exposure_shadow_contrast() const {
+	return local_exposure_shadow_contrast;
+}
+
+void CameraAttributes::set_local_exposure_middle_gray_bias(float p_stops) {
+	ERR_FAIL_COND(!Math::is_finite(p_stops));
+	local_exposure_middle_gray_bias = CLAMP(p_stops, -8.0f, 8.0f);
+	_update_local_exposure();
+}
+
+float CameraAttributes::get_local_exposure_middle_gray_bias() const {
+	return local_exposure_middle_gray_bias;
+}
+
 void CameraAttributes::set_auto_exposure_enabled(bool p_enabled) {
 	auto_exposure_enabled = p_enabled;
 	_update_auto_exposure();
@@ -93,6 +146,101 @@ void CameraAttributes::set_auto_exposure_scale(float p_auto_exposure_scale) {
 
 float CameraAttributes::get_auto_exposure_scale() const {
 	return auto_exposure_scale;
+}
+
+void CameraAttributes::set_auto_exposure_use_histogram_metering(bool p_enabled) {
+	if (auto_exposure_use_histogram_metering == p_enabled) {
+		return;
+	}
+	auto_exposure_use_histogram_metering = p_enabled;
+	RS::get_singleton()->camera_attributes_set_auto_exposure_histogram_metering(camera_attributes, p_enabled);
+	notify_property_list_changed();
+	emit_changed();
+}
+
+bool CameraAttributes::is_auto_exposure_using_histogram_metering() const {
+	return auto_exposure_use_histogram_metering;
+}
+
+void CameraAttributes::_update_auto_exposure_histogram_profile() {
+	const RID curve_rid = auto_exposure_compensation_curve.is_valid() && auto_exposure_compensation_lut.is_valid() ? auto_exposure_compensation_lut->get_rid() : RID();
+	RS::get_singleton()->camera_attributes_set_auto_exposure_histogram_profile(camera_attributes,
+			auto_exposure_min_ev100, auto_exposure_max_ev100, auto_exposure_compensation_ev, curve_rid);
+}
+
+void CameraAttributes::_update_auto_exposure_compensation_lut() {
+	if (auto_exposure_compensation_curve.is_valid()) {
+		constexpr int samples = 256;
+		Ref<Image> lut = Image::create_empty(samples, 1, false, Image::FORMAT_RH);
+		for (int index = 0; index < samples; index++) {
+			float input_ev = Math::lerp(-10.0f, 20.0f, float(index) / float(samples - 1));
+			float output_ev = auto_exposure_compensation_curve->sample(input_ev);
+			output_ev = Math::is_finite(output_ev) ? CLAMP(output_ev, -24.0f, 15.0f) : 0.0f;
+			lut->set_pixel(index, 0, Color(Math::pow(2.0f, output_ev), 0.0f, 0.0f));
+		}
+		if (auto_exposure_compensation_lut.is_valid()) {
+			auto_exposure_compensation_lut->update(lut);
+		} else {
+			auto_exposure_compensation_lut = ImageTexture::create_from_image(lut);
+		}
+	}
+	_update_auto_exposure_histogram_profile();
+	emit_changed();
+}
+
+void CameraAttributes::set_auto_exposure_min_ev100(float p_ev) {
+	ERR_FAIL_COND(!Math::is_finite(p_ev));
+	auto_exposure_min_ev100 = CLAMP(p_ev, -30.0f, 30.0f);
+	_update_auto_exposure_histogram_profile();
+	emit_changed();
+}
+
+float CameraAttributes::get_auto_exposure_min_ev100() const {
+	return auto_exposure_min_ev100;
+}
+
+void CameraAttributes::set_auto_exposure_max_ev100(float p_ev) {
+	ERR_FAIL_COND(!Math::is_finite(p_ev));
+	auto_exposure_max_ev100 = CLAMP(p_ev, -30.0f, 30.0f);
+	_update_auto_exposure_histogram_profile();
+	emit_changed();
+}
+
+float CameraAttributes::get_auto_exposure_max_ev100() const {
+	return auto_exposure_max_ev100;
+}
+
+void CameraAttributes::set_auto_exposure_compensation_ev(float p_ev) {
+	ERR_FAIL_COND(!Math::is_finite(p_ev));
+	auto_exposure_compensation_ev = CLAMP(p_ev, -24.0f, 24.0f);
+	_update_auto_exposure_histogram_profile();
+	emit_changed();
+}
+
+float CameraAttributes::get_auto_exposure_compensation_ev() const {
+	return auto_exposure_compensation_ev;
+}
+
+void CameraAttributes::set_auto_exposure_compensation_curve(const Ref<Curve> &p_curve) {
+	if (auto_exposure_compensation_curve == p_curve) {
+		return;
+	}
+	const Callable update_lut = callable_mp(this, &CameraAttributes::_update_auto_exposure_compensation_lut);
+	if (auto_exposure_compensation_curve.is_valid()) {
+		auto_exposure_compensation_curve->disconnect_changed(update_lut);
+	}
+	auto_exposure_compensation_curve = p_curve;
+	if (auto_exposure_compensation_curve.is_valid()) {
+		auto_exposure_compensation_curve->connect_changed(update_lut);
+	}
+	_update_auto_exposure_compensation_lut();
+	if (auto_exposure_compensation_curve.is_null()) {
+		auto_exposure_compensation_lut.unref();
+	}
+}
+
+Ref<Curve> CameraAttributes::get_auto_exposure_compensation_curve() const {
+	return auto_exposure_compensation_curve;
 }
 
 void CameraAttributes::_update_auto_exposure_ev_adaptation() {
@@ -151,7 +299,19 @@ void CameraAttributes::_validate_property(PropertyInfo &p_property) const {
 		return;
 	}
 
-	if (!auto_exposure_use_ev_adaptation && (p_property.name == "auto_exposure_bright_scene_speed" || p_property.name == "auto_exposure_dark_scene_speed")) {
+	if (!local_exposure_enabled && p_property.name.begins_with("local_exposure_") && p_property.name != "local_exposure_enabled") {
+		p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+	}
+	const bool histogram_only = p_property.name == "auto_exposure_min_ev100" || p_property.name == "auto_exposure_max_ev100" ||
+			p_property.name == "auto_exposure_compensation_ev" || p_property.name == "auto_exposure_compensation_curve";
+	const bool legacy_only = p_property.name == "auto_exposure_speed" || p_property.name == "auto_exposure_scale" ||
+			p_property.name == "auto_exposure_use_ev_adaptation" || p_property.name == "auto_exposure_min_sensitivity" ||
+			p_property.name == "auto_exposure_max_sensitivity" || p_property.name == "auto_exposure_min_exposure_value" ||
+			p_property.name == "auto_exposure_max_exposure_value";
+	if ((histogram_only && !auto_exposure_use_histogram_metering) || (legacy_only && auto_exposure_use_histogram_metering)) {
+		p_property.usage &= ~PROPERTY_USAGE_EDITOR;
+	}
+	if (!auto_exposure_use_histogram_metering && !auto_exposure_use_ev_adaptation && (p_property.name == "auto_exposure_bright_scene_speed" || p_property.name == "auto_exposure_dark_scene_speed")) {
 		p_property.usage &= ~PROPERTY_USAGE_EDITOR;
 	}
 }
@@ -162,12 +322,31 @@ void CameraAttributes::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_exposure_sensitivity", "sensitivity"), &CameraAttributes::set_exposure_sensitivity);
 	ClassDB::bind_method(D_METHOD("get_exposure_sensitivity"), &CameraAttributes::get_exposure_sensitivity);
 
+	ClassDB::bind_method(D_METHOD("set_local_exposure_enabled", "enabled"), &CameraAttributes::set_local_exposure_enabled);
+	ClassDB::bind_method(D_METHOD("is_local_exposure_enabled"), &CameraAttributes::is_local_exposure_enabled);
+	ClassDB::bind_method(D_METHOD("set_local_exposure_highlight_contrast", "contrast"), &CameraAttributes::set_local_exposure_highlight_contrast);
+	ClassDB::bind_method(D_METHOD("get_local_exposure_highlight_contrast"), &CameraAttributes::get_local_exposure_highlight_contrast);
+	ClassDB::bind_method(D_METHOD("set_local_exposure_shadow_contrast", "contrast"), &CameraAttributes::set_local_exposure_shadow_contrast);
+	ClassDB::bind_method(D_METHOD("get_local_exposure_shadow_contrast"), &CameraAttributes::get_local_exposure_shadow_contrast);
+	ClassDB::bind_method(D_METHOD("set_local_exposure_middle_gray_bias", "stops"), &CameraAttributes::set_local_exposure_middle_gray_bias);
+	ClassDB::bind_method(D_METHOD("get_local_exposure_middle_gray_bias"), &CameraAttributes::get_local_exposure_middle_gray_bias);
+
 	ClassDB::bind_method(D_METHOD("set_auto_exposure_enabled", "enabled"), &CameraAttributes::set_auto_exposure_enabled);
 	ClassDB::bind_method(D_METHOD("is_auto_exposure_enabled"), &CameraAttributes::is_auto_exposure_enabled);
 	ClassDB::bind_method(D_METHOD("set_auto_exposure_speed", "exposure_speed"), &CameraAttributes::set_auto_exposure_speed);
 	ClassDB::bind_method(D_METHOD("get_auto_exposure_speed"), &CameraAttributes::get_auto_exposure_speed);
 	ClassDB::bind_method(D_METHOD("set_auto_exposure_scale", "exposure_grey"), &CameraAttributes::set_auto_exposure_scale);
 	ClassDB::bind_method(D_METHOD("get_auto_exposure_scale"), &CameraAttributes::get_auto_exposure_scale);
+	ClassDB::bind_method(D_METHOD("set_auto_exposure_use_histogram_metering", "enabled"), &CameraAttributes::set_auto_exposure_use_histogram_metering);
+	ClassDB::bind_method(D_METHOD("is_auto_exposure_using_histogram_metering"), &CameraAttributes::is_auto_exposure_using_histogram_metering);
+	ClassDB::bind_method(D_METHOD("set_auto_exposure_min_ev100", "ev"), &CameraAttributes::set_auto_exposure_min_ev100);
+	ClassDB::bind_method(D_METHOD("get_auto_exposure_min_ev100"), &CameraAttributes::get_auto_exposure_min_ev100);
+	ClassDB::bind_method(D_METHOD("set_auto_exposure_max_ev100", "ev"), &CameraAttributes::set_auto_exposure_max_ev100);
+	ClassDB::bind_method(D_METHOD("get_auto_exposure_max_ev100"), &CameraAttributes::get_auto_exposure_max_ev100);
+	ClassDB::bind_method(D_METHOD("set_auto_exposure_compensation_ev", "ev"), &CameraAttributes::set_auto_exposure_compensation_ev);
+	ClassDB::bind_method(D_METHOD("get_auto_exposure_compensation_ev"), &CameraAttributes::get_auto_exposure_compensation_ev);
+	ClassDB::bind_method(D_METHOD("set_auto_exposure_compensation_curve", "curve"), &CameraAttributes::set_auto_exposure_compensation_curve);
+	ClassDB::bind_method(D_METHOD("get_auto_exposure_compensation_curve"), &CameraAttributes::get_auto_exposure_compensation_curve);
 	ClassDB::bind_method(D_METHOD("set_auto_exposure_use_ev_adaptation", "enabled"), &CameraAttributes::set_auto_exposure_use_ev_adaptation);
 	ClassDB::bind_method(D_METHOD("is_auto_exposure_using_ev_adaptation"), &CameraAttributes::is_auto_exposure_using_ev_adaptation);
 	ClassDB::bind_method(D_METHOD("set_auto_exposure_bright_scene_speed", "speed"), &CameraAttributes::set_auto_exposure_bright_scene_speed);
@@ -179,10 +358,21 @@ void CameraAttributes::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "exposure_sensitivity", PROPERTY_HINT_RANGE, "0.1,32000.0,0.1,suffix:ISO"), "set_exposure_sensitivity", "get_exposure_sensitivity");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "exposure_multiplier", PROPERTY_HINT_RANGE, "0.0,8.0,0.001,or_greater"), "set_exposure_multiplier", "get_exposure_multiplier");
 
+	ADD_GROUP("Local Exposure", "local_exposure_");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "local_exposure_enabled", PROPERTY_HINT_GROUP_ENABLE), "set_local_exposure_enabled", "is_local_exposure_enabled");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "local_exposure_highlight_contrast", PROPERTY_HINT_RANGE, "0,2,0.01"), "set_local_exposure_highlight_contrast", "get_local_exposure_highlight_contrast");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "local_exposure_shadow_contrast", PROPERTY_HINT_RANGE, "0,2,0.01"), "set_local_exposure_shadow_contrast", "get_local_exposure_shadow_contrast");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "local_exposure_middle_gray_bias", PROPERTY_HINT_RANGE, "-8,8,0.01,suffix:EV"), "set_local_exposure_middle_gray_bias", "get_local_exposure_middle_gray_bias");
+
 	ADD_GROUP("Auto Exposure", "auto_exposure_");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_exposure_enabled", PROPERTY_HINT_GROUP_ENABLE), "set_auto_exposure_enabled", "is_auto_exposure_enabled");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_scale", PROPERTY_HINT_RANGE, "0.01,64,0.01"), "set_auto_exposure_scale", "get_auto_exposure_scale");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_speed", PROPERTY_HINT_RANGE, "0.01,64,0.01"), "set_auto_exposure_speed", "get_auto_exposure_speed");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_exposure_use_histogram_metering"), "set_auto_exposure_use_histogram_metering", "is_auto_exposure_using_histogram_metering");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_min_ev100", PROPERTY_HINT_RANGE, "-30,30,0.01,suffix:EV100"), "set_auto_exposure_min_ev100", "get_auto_exposure_min_ev100");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_max_ev100", PROPERTY_HINT_RANGE, "-30,30,0.01,suffix:EV100"), "set_auto_exposure_max_ev100", "get_auto_exposure_max_ev100");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_compensation_ev", PROPERTY_HINT_RANGE, "-24,24,0.01,suffix:EV"), "set_auto_exposure_compensation_ev", "get_auto_exposure_compensation_ev");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "auto_exposure_compensation_curve", PROPERTY_HINT_RESOURCE_TYPE, "Curve"), "set_auto_exposure_compensation_curve", "get_auto_exposure_compensation_curve");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "auto_exposure_use_ev_adaptation"), "set_auto_exposure_use_ev_adaptation", "is_auto_exposure_using_ev_adaptation");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_bright_scene_speed", PROPERTY_HINT_RANGE, "0,64,0.01,or_greater,suffix:stops/s"), "set_auto_exposure_bright_scene_speed", "get_auto_exposure_bright_scene_speed");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "auto_exposure_dark_scene_speed", PROPERTY_HINT_RANGE, "0,64,0.01,or_greater,suffix:stops/s"), "set_auto_exposure_dark_scene_speed", "get_auto_exposure_dark_scene_speed");

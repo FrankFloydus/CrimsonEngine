@@ -891,6 +891,7 @@ public:
 
 	FUNC4(environment_set_fog_depth, RID, float, float, float)
 	FUNC4(environment_set_fog_height_integrated, RID, bool, float, float)
+	FUNC4(environment_set_fog_scattering_parameters, RID, float, float, float)
 	FUNC14(environment_set_volumetric_fog, RID, bool, float, const Color &, const Color &, float, float, float, float, float, bool, float, float, float)
 
 	FUNC2(environment_set_volumetric_fog_volume_size, int, int)
@@ -931,7 +932,10 @@ public:
 
 	FUNC8(camera_attributes_set_dof_blur, RID, bool, float, float, bool, float, float, float)
 	FUNC3(camera_attributes_set_exposure, RID, float, float)
+	FUNC5(camera_attributes_set_local_exposure, RID, bool, float, float, float)
 	FUNC6(camera_attributes_set_auto_exposure, RID, bool, float, float, float, float)
+	FUNC2(camera_attributes_set_auto_exposure_histogram_metering, RID, bool)
+	FUNC5(camera_attributes_set_auto_exposure_histogram_profile, RID, float, float, float, RID)
 	FUNC4(camera_attributes_set_auto_exposure_ev_adaptation, RID, bool, float, float)
 
 	/* SCENARIO API */

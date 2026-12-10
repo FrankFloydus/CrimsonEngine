@@ -102,6 +102,8 @@ private:
 		bool fog_height_integrated = false;
 		Vector2 fog_height_integration;
 		float fog_aerial_perspective = 0.0;
+		// Directional exponent, directional onset distance, and sky radiance energy.
+		Vector3 fog_scattering_parameters = Vector3(8.0, 0.0, 1.0);
 
 		// Depth Fog
 		float fog_depth_curve = 1.0;
@@ -249,6 +251,8 @@ public:
 	float environment_get_fog_height(RID p_env) const;
 	float environment_get_fog_height_density(RID p_env) const;
 	float environment_get_fog_aerial_perspective(RID p_env) const;
+	void environment_set_fog_scattering_parameters(RID p_env, float p_exponent, float p_start_distance, float p_aerial_perspective_energy);
+	Vector3 environment_get_fog_scattering_parameters(RID p_env) const;
 
 	// Depth Fog
 	void environment_set_fog_depth(RID p_env, float p_curve, float p_begin, float p_end);

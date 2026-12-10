@@ -1065,10 +1065,13 @@ vec4 volumetric_fog_process(vec2 screen_uv, float z) {
 	return texture(sampler3D(volumetric_fog_texture, SAMPLER_LINEAR_CLAMP), fog_pos);
 }
 
-float integrated_height_fog(vec3 vertex, vec3 eye_offset) {
+vec3 fog_ray_origin(vec3 vertex, vec3 eye_offset) {
 	bool orthogonal = bool(scene_data_block.data.flags & SCENE_DATA_FLAGS_ORTHOGONAL_CAMERA);
-	vec3 ray_origin = orthogonal ? vec3(vertex.xy, 0.0) : eye_offset;
-	vec3 ray = vertex - ray_origin;
+	return orthogonal ? vec3(vertex.xy, 0.0) : eye_offset;
+}
+
+float integrated_height_fog(vec3 vertex, vec3 eye_offset) {
+	vec3 ray = vertex - fog_ray_origin(vertex, eye_offset);
 	float ray_length = length(ray);
 	float start_distance = scene_data_block.data.fog_start_distance;
 	float fog_length = ray_length - start_distance;
@@ -1089,6 +1092,34 @@ float integrated_height_fog(vec3 vertex, vec3 eye_offset) {
 	float average = height_delta < 0.01 ? 1.0 - height_delta * (0.5 - height_delta / 6.0) : (1.0 - exp(-height_delta)) / height_delta;
 	float peak_density = density * exp(clamp(-falloff * min(start_height, end_height), -80.0, 80.0));
 	return 1.0 - exp(-peak_density * fog_length * average);
+}
+
+float fixed_fog_opacity(vec3 vertex, vec3 eye_offset) {
+	if (scene_data_block.data.fog_height_falloff >= 0.0) {
+		return integrated_height_fog(vertex, eye_offset);
+	}
+
+	float fog_amount;
+	if (sc_use_depth_fog()) {
+		float fog_z = smoothstep(scene_data_block.data.fog_depth_begin, scene_data_block.data.fog_depth_end, length(vertex));
+		fog_amount = pow(fog_z, scene_data_block.data.fog_depth_curve) * scene_data_block.data.fog_density;
+	} else {
+		fog_amount = 1 - exp(min(0.0, -length(vertex) * scene_data_block.data.fog_density));
+	}
+
+	if (abs(scene_data_block.data.fog_height_density) >= 0.0001) {
+		mat4 inv_view_matrix = transpose(mat4(scene_data_block.data.inv_view_matrix[0],
+				scene_data_block.data.inv_view_matrix[1],
+				scene_data_block.data.inv_view_matrix[2],
+				vec4(0.0, 0.0, 0.0, 1.0)));
+
+		float y = (inv_view_matrix * vec4(vertex, 1.0)).y;
+		float y_dist = y - scene_data_block.data.fog_height;
+		float vfog_amount = 1.0 - exp(min(0.0, y_dist * scene_data_block.data.fog_height_density));
+		fog_amount = max(vfog_amount, fog_amount);
+	}
+
+	return fog_amount;
 }
 
 vec4 fog_process(vec3 vertex, vec3 eye_offset) {
@@ -1112,48 +1143,36 @@ vec4 fog_process(vec3 vertex, vec3 eye_offset) {
 		vec2 cube_uv = vec3_to_oct_with_border(cube_view, vec2(scene_data_block.data.radiance_border_size, 1.0 - scene_data_block.data.radiance_border_size * 2.0));
 		sky_fog_color = textureLod(sampler2D(radiance_octmap, DEFAULT_SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), cube_uv, roughness_lod).rgb;
 #endif //USE_RADIANCE_OCTMAP_ARRAY
-		fog_color = mix(fog_color, sky_fog_color, scene_data_block.data.fog_aerial_perspective);
+		fog_color = mix(fog_color, sky_fog_color * scene_data_block.data.fog_aerial_perspective_energy, scene_data_block.data.fog_aerial_perspective);
 	}
 
-	if (scene_data_block.data.fog_sun_scatter > 0.001) {
-		vec4 sun_scatter = vec4(0.0);
-		float sun_total = 0.0;
-		vec3 view = normalize(vertex);
+	float fog_amount = fixed_fog_opacity(vertex, eye_offset);
+	float scatter = scene_data_block.data.fog_sun_scatter;
+	if (!(scatter > 0.001)) {
+		return vec4(fog_color, fog_amount);
+	}
 
-		for (uint i = 0; i < scene_data_block.data.directional_light_count; i++) {
-			vec3 light_color = directional_lights.data[i].color * directional_lights.data[i].energy;
-			float light_amount = pow(max(dot(view, directional_lights.data[i].direction), 0.0), 8.0);
-			fog_color += light_color * light_amount * scene_data_block.data.fog_sun_scatter;
+	float scatter_start_distance = scene_data_block.data.fog_sun_scatter_start_distance;
+	if (scatter_start_distance > 0.0) {
+		vec3 origin = fog_ray_origin(vertex, eye_offset);
+		vec3 ray = vertex - origin;
+		float ray_length = length(ray);
+		if (ray_length <= scatter_start_distance || fog_amount <= 0.0) {
+			return vec4(fog_color, fog_amount);
 		}
+		vec3 start_vertex = origin + ray * (scatter_start_distance / ray_length);
+		float foreground_fog = fixed_fog_opacity(start_vertex, eye_offset);
+		// Subtract foreground opacity so that only scattering behind the onset
+		// contributes, already attenuated by the fog in front of it.
+		scatter *= clamp(1.0 - foreground_fog / fog_amount, 0.0, 1.0);
 	}
 
-	float fog_amount = 0.0;
-
-	if (scene_data_block.data.fog_height_falloff >= 0.0) {
-		return vec4(fog_color, integrated_height_fog(vertex, eye_offset));
-	}
-
-	if (sc_use_depth_fog()) {
-		float fog_z = smoothstep(scene_data_block.data.fog_depth_begin, scene_data_block.data.fog_depth_end, length(vertex));
-		float fog_quad_amount = pow(fog_z, scene_data_block.data.fog_depth_curve) * scene_data_block.data.fog_density;
-		fog_amount = fog_quad_amount;
-	} else {
-		fog_amount = 1 - exp(min(0.0, -length(vertex) * scene_data_block.data.fog_density));
-	}
-
-	if (abs(scene_data_block.data.fog_height_density) >= 0.0001) {
-		mat4 inv_view_matrix = transpose(mat4(scene_data_block.data.inv_view_matrix[0],
-				scene_data_block.data.inv_view_matrix[1],
-				scene_data_block.data.inv_view_matrix[2],
-				vec4(0.0, 0.0, 0.0, 1.0)));
-
-		float y = (inv_view_matrix * vec4(vertex, 1.0)).y;
-
-		float y_dist = y - scene_data_block.data.fog_height;
-
-		float vfog_amount = 1.0 - exp(min(0.0, y_dist * scene_data_block.data.fog_height_density));
-
-		fog_amount = max(vfog_amount, fog_amount);
+	vec3 view = normalize(vertex);
+	float exponent = scene_data_block.data.fog_sun_scatter_exponent;
+	for (uint i = 0; i < scene_data_block.data.directional_light_count; i++) {
+		vec3 light_color = directional_lights.data[i].color * directional_lights.data[i].energy;
+		float light_amount = pow(clamp(dot(view, directional_lights.data[i].direction), 0.0, 1.0), exponent);
+		fog_color += light_color * light_amount * scatter;
 	}
 
 	return vec4(fog_color, fog_amount);

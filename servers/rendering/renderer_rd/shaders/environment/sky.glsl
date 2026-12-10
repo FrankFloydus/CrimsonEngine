@@ -79,7 +79,12 @@ layout(set = 0, binding = 2, std140) uniform SkySceneData {
 	float z_far; // 4 - 52
 	uint directional_light_count; // 4 - 56
 	bool fog_use_legacy_blending; // 4 - 60
-	uint pad1; // 4 - 64
+	float fog_aerial_perspective_energy; // 4 - 64
+
+	float fog_sun_scatter_exponent; // 4 - 68
+	float fog_camera_exposure; // 4 - 72
+	uint padding1; // 4 - 76
+	uint padding2; // 4 - 80
 }
 sky_scene_data;
 
@@ -159,15 +164,17 @@ vec4 volumetric_fog_process(vec2 screen_uv) {
 }
 
 vec4 fog_process(vec3 view, vec3 sky_color) {
-	vec3 fog_color = mix(sky_scene_data.fog_light_color, sky_color, sky_scene_data.fog_aerial_perspective);
+	vec3 fog_color = mix(sky_scene_data.fog_light_color, sky_color * sky_scene_data.fog_aerial_perspective_energy, sky_scene_data.fog_aerial_perspective);
 
 	if (sky_scene_data.fog_sun_scatter > 0.001) {
-		vec4 sun_scatter = vec4(0.0);
-		float sun_total = 0.0;
+		float scatter_strength = sky_scene_data.fog_sun_scatter;
+#ifndef USE_CUBEMAP_PASS
+		scatter_strength *= sky_scene_data.fog_camera_exposure;
+#endif
 		for (uint i = 0; i < sky_scene_data.directional_light_count; i++) {
 			vec3 light_color = directional_lights.data[i].color_size.xyz * directional_lights.data[i].direction_energy.w;
-			float light_amount = pow(max(dot(view, directional_lights.data[i].direction_energy.xyz), 0.0), 8.0) * M_PI;
-			fog_color += light_color * light_amount * sky_scene_data.fog_sun_scatter;
+			float light_amount = pow(max(dot(view, directional_lights.data[i].direction_energy.xyz), 0.0), sky_scene_data.fog_sun_scatter_exponent) * M_PI;
+			fog_color += light_color * light_amount * scatter_strength;
 		}
 	}
 
@@ -198,6 +205,15 @@ float atan2_approx(float y, float x) {
 	r = y < 0.0 ? -r : r;
 
 	return r;
+}
+
+vec4 decode_sky_subpass(vec4 sample_color) {
+#ifdef COMPOSE_LAYERS_BEFORE_FOG
+	// Alpha describes the layer's coverage and is independent of buffer luminance.
+	return vec4(sample_color.rgb / params.luminance_multiplier, sample_color.a);
+#else
+	return sample_color / params.luminance_multiplier;
+#endif
 }
 
 void main() {
@@ -240,27 +256,27 @@ void main() {
 #ifdef USE_CUBEMAP_PASS
 
 #ifdef USES_HALF_RES_COLOR
-	half_res_color = texture(sampler2D(half_res, SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec3_to_oct_with_border(cube_normal, params.border_size)) / params.luminance_multiplier;
+	half_res_color = decode_sky_subpass(texture(sampler2D(half_res, SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec3_to_oct_with_border(cube_normal, params.border_size)));
 #endif
 #ifdef USES_QUARTER_RES_COLOR
-	quarter_res_color = texture(sampler2D(quarter_res, SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec3_to_oct_with_border(cube_normal, params.border_size)) / params.luminance_multiplier;
+	quarter_res_color = decode_sky_subpass(texture(sampler2D(quarter_res, SAMPLER_LINEAR_WITH_MIPMAPS_CLAMP), vec3_to_oct_with_border(cube_normal, params.border_size)));
 #endif
 
 #else
 
 #ifdef USES_HALF_RES_COLOR
 #ifdef USE_MULTIVIEW
-	half_res_color = textureLod(sampler2DArray(half_res, SAMPLER_LINEAR_CLAMP), vec3(uv, ViewIndex), 0.0) / params.luminance_multiplier;
+	half_res_color = decode_sky_subpass(textureLod(sampler2DArray(half_res, SAMPLER_LINEAR_CLAMP), vec3(uv, ViewIndex), 0.0));
 #else
-	half_res_color = textureLod(sampler2D(half_res, SAMPLER_LINEAR_CLAMP), uv, 0.0) / params.luminance_multiplier;
+	half_res_color = decode_sky_subpass(textureLod(sampler2D(half_res, SAMPLER_LINEAR_CLAMP), uv, 0.0));
 #endif // USE_MULTIVIEW
 #endif // USES_HALF_RES_COLOR
 
 #ifdef USES_QUARTER_RES_COLOR
 #ifdef USE_MULTIVIEW
-	quarter_res_color = textureLod(sampler2DArray(quarter_res, SAMPLER_LINEAR_CLAMP), vec3(uv, ViewIndex), 0.0) / params.luminance_multiplier;
+	quarter_res_color = decode_sky_subpass(textureLod(sampler2DArray(quarter_res, SAMPLER_LINEAR_CLAMP), vec3(uv, ViewIndex), 0.0));
 #else
-	quarter_res_color = textureLod(sampler2D(quarter_res, SAMPLER_LINEAR_CLAMP), uv, 0.0) / params.luminance_multiplier;
+	quarter_res_color = decode_sky_subpass(textureLod(sampler2D(quarter_res, SAMPLER_LINEAR_CLAMP), uv, 0.0));
 #endif // USE_MULTIVIEW
 #endif // USES_QUARTER_RES_COLOR
 
@@ -269,6 +285,12 @@ void main() {
 	{
 #CODE : SKY
 	}
+
+#if defined(COMPOSE_LAYERS_BEFORE_FOG) && (defined(USE_HALF_RES_PASS) || defined(USE_QUARTER_RES_PASS))
+	// These buffers contain layers, not a finished background. The final pass grades their composite.
+	frag_color = vec4(color * params.luminance_multiplier, alpha);
+	return;
+#endif
 
 	frag_color.rgb = color;
 	frag_color.a = alpha;

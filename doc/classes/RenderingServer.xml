@@ -73,6 +73,25 @@
 				Sets whether Forward+ auto exposure adapts in exposure stops using separate rates for a brightening and a darkening scene. The rates are measured in stops per second. Enable auto exposure independently with [method camera_attributes_set_auto_exposure].
 			</description>
 		</method>
+		<method name="camera_attributes_set_auto_exposure_histogram_metering">
+			<return type="void" />
+			<param index="0" name="camera_attributes" type="RID" />
+			<param index="1" name="enable" type="bool" />
+			<description>
+				Uses histogram metering for an auto-exposed Forward+ camera. The equivalent resource property is [member CameraAttributes.auto_exposure_use_histogram_metering].
+			</description>
+		</method>
+		<method name="camera_attributes_set_auto_exposure_histogram_profile">
+			<return type="void" />
+			<param index="0" name="camera_attributes" type="RID" />
+			<param index="1" name="min_ev" type="float" />
+			<param index="2" name="max_ev" type="float" />
+			<param index="3" name="bias_ev" type="float" />
+			<param index="4" name="curve" type="RID" />
+			<description>
+				Sets the histogram adaptation bounds in EV100 and a constant exposure compensation in stops. [param curve] is an optional one-row texture containing linear exposure gains for scene EV100 values from -10 to 20.
+			</description>
+		</method>
 		<method name="camera_attributes_set_dof_blur">
 			<return type="void" />
 			<param index="0" name="camera_attributes" type="RID" />
@@ -119,6 +138,17 @@
 				func get_exposure(aperture: float, shutter_speed: float, sensitivity: float):
 					return log((aperture * aperture) / shutter_speed * (100.0 / sensitivity)) / log(2)
 				[/codeblock]
+			</description>
+		</method>
+		<method name="camera_attributes_set_local_exposure">
+			<return type="void" />
+			<param index="0" name="camera_attributes" type="RID" />
+			<param index="1" name="enabled" type="bool" />
+			<param index="2" name="highlights" type="float" />
+			<param index="3" name="shadows" type="float" />
+			<param index="4" name="bias" type="float" />
+			<description>
+				Adjusts local highlight and shadow contrast around middle gray in single-view Forward+. See [member CameraAttributes.local_exposure_enabled].
 			</description>
 		</method>
 		<method name="camera_create">
@@ -1423,6 +1453,16 @@
 			<param index="3" name="start_distance" type="float" />
 			<description>
 				Configures ray-integrated exponential height fog for an environment in Forward+. See [member Environment.fog_height_integrated].
+			</description>
+		</method>
+		<method name="environment_set_fog_scattering_parameters">
+			<return type="void" />
+			<param index="0" name="env" type="RID" />
+			<param index="1" name="sun_scatter_exponent" type="float" />
+			<param index="2" name="sun_scatter_start_distance" type="float" />
+			<param index="3" name="aerial_perspective_energy" type="float" />
+			<description>
+				Configures fixed fog scattering for the specified environment. See [member Environment.fog_sun_scatter_exponent], [member Environment.fog_sun_scatter_start_distance], and [member Environment.fog_aerial_perspective_energy] for rendering method support.
 			</description>
 		</method>
 		<method name="environment_set_glow">
