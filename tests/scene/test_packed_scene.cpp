@@ -32,6 +32,8 @@
 
 TEST_FORCE_LINK(test_packed_scene)
 
+#include "core/io/file_access.h"
+#include "core/io/resource_loader.h"
 #include "core/object/callable_mp.h"
 #include "core/object/undo_redo.h"
 #include "core/variant/typed_array.h"
@@ -56,6 +58,72 @@ TEST_CASE("[PackedScene] Pack Scene and Retrieve State") {
 	CHECK(state->get_node_name(0) == "TestScene");
 
 	memdelete(scene);
+}
+
+TEST_CASE("[PackedScene] Reloading a resource preserves the embedded PackedScene cache") {
+	Error err = OK;
+	Ref<FileAccess> temp = FileAccess::create_temp(FileAccess::WRITE, "embedded_scene_cache", "tres", false, &err);
+	REQUIRE_EQ(err, OK);
+	REQUIRE(temp.is_valid());
+	const String path = temp->get_path_absolute();
+	temp->close();
+
+	// The outer resource can expire while a consumer still owns its model.
+	// REUSE must consume the node tags without appending them to that model.
+	Ref<PackedScene> retained;
+	int expected_priority = 0;
+	const ResourceLoader::CacheMode modes[] = {
+		ResourceLoader::CACHE_MODE_REUSE,
+		ResourceLoader::CACHE_MODE_REUSE,
+		ResourceLoader::CACHE_MODE_REPLACE,
+		ResourceLoader::CACHE_MODE_REUSE,
+		ResourceLoader::CACHE_MODE_REPLACE,
+	};
+	int revision = 0;
+	for (ResourceLoader::CacheMode mode : modes) {
+		revision++;
+		Ref<FileAccess> file = FileAccess::open(path, FileAccess::WRITE);
+		REQUIRE(file.is_valid());
+		REQUIRE(file->store_string(vformat(
+				"[gd_resource type=\"Resource\" format=4]\n\n"
+				"[sub_resource type=\"PackedScene\" id=\"PackedScene_model\"]\n\n"
+				"[node name=\"Tree\" type=\"Node\"]\n\n"
+				"[node name=\"Crown\" type=\"Node\" parent=\".\"]\n"
+				"process_priority = %d\n\n"
+				"[resource]\n"
+				"metadata/model = SubResource(\"PackedScene_model\")\n"
+				"metadata/revision = %d\n",
+				revision, revision)));
+		file->close();
+
+		Ref<Resource> container = ResourceLoader::load(path, "Resource", mode);
+		REQUIRE(container.is_valid());
+		CHECK_EQ(int(container->get_meta("revision")), revision);
+		Ref<PackedScene> scene = container->get_meta("model");
+		REQUIRE(scene.is_valid());
+		if (retained.is_null()) {
+			retained = scene;
+			expected_priority = revision;
+		} else {
+			CHECK_EQ(scene.ptr(), retained.ptr());
+			if (mode == ResourceLoader::CACHE_MODE_REPLACE) {
+				expected_priority = revision;
+			}
+		}
+		container.unref();
+
+		REQUIRE_EQ(retained->get_state()->get_node_count(), 2);
+		Node *root = retained->instantiate();
+		REQUIRE(root != nullptr);
+		CHECK_EQ(root->get_name(), StringName("Tree"));
+		CHECK_EQ(root->get_child_count(), 1);
+		Node *child = root->get_node_or_null(NodePath("Crown"));
+		CHECK(child != nullptr);
+		if (child) {
+			CHECK_EQ(child->get_process_priority(), expected_priority);
+		}
+		memdelete(root);
+	}
 }
 
 TEST_CASE("[PackedScene] Signals Preserved when Packing Scene") {

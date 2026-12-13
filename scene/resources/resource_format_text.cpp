@@ -673,7 +673,17 @@ Error ResourceLoaderText::load() {
 				//it's assignment
 			} else if (!next_tag.name.is_empty()) {
 				if (type == "PackedScene" && next_tag.name == "node") {
-					res = _parse_node_tag(res, rp);
+					// A consumer can keep the embedded scene alive after its container
+					// expires. Consume the tags without appending nodes to a reused scene.
+					Ref<PackedScene> target;
+					if (do_assign) {
+						target = res;
+					} else {
+						target.instantiate();
+					}
+					if (_parse_node_tag(target, rp).is_null()) {
+						return error;
+					}
 				}
 
 				error = OK;

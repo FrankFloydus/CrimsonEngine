@@ -1898,6 +1898,11 @@ void CrimsonTerrainEditorPlugin::_refresh_edit_status() {
 void CrimsonTerrainEditorPlugin::_update_authoring_tools() {
 	Terrain *terrain = _get_terrain();
 	Node *root = get_editor_interface()->get_edited_scene_root();
+	// While switching tabs the scene changes before the previous Terrain
+	// finishes leaving the tree. Never inspect its owners in the new scene.
+	if (terrain && terrain != root && (!root || !root->is_ancestor_of(terrain))) {
+		terrain = nullptr;
+	}
 	const int tab = _get_tool_tab();
 	river_editor->set_context(terrain, root, editing && tab == TAB_RIVERS);
 	cave_editor->set_terrain(terrain);
