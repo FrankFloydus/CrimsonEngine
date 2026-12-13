@@ -157,8 +157,8 @@ void SkyRigNative::_process(double delta) {
 		set("_wind_direction_elapsed", get_wind_direction_elapsed() + delta);
 	}
 	const double previous_hour = absolute_hour();
-	double next_hour = next_clock_hour(previous_hour, delta);
-	const bool system_time = get("use_system_time");
+	double next_hour = play_time_locked ? previous_hour : next_clock_hour(previous_hour, delta);
+	const bool system_time = !play_time_locked && bool(get("use_system_time"));
 	auto *clock = get_sky_clock();
 	if (system_time && clock) {
 		const Dictionary wall_time = sample_system_clock();
@@ -168,13 +168,17 @@ void SkyRigNative::_process(double delta) {
 	}
 	const double calendar_step = next_hour - previous_hour;
 	const double clock_step = Math::max(calendar_step, 0.0);
-	Ref<Resource> completed_profile = advance_climate(delta, calendar_step, *weather);
-	if (completed_profile.is_null()) {
-		completed_profile = weather->advance_native(delta);
-	}
-	auto *scheduler = get_radial_storm_scheduler();
-	if (scheduler && scheduler->advance(delta, get("radial_storm_spawning"))) {
-		spawn_scheduled_radial_storm(next_hour);
+	Ref<Resource> completed_profile;
+	if (!play_weather_locked) {
+		weather->advance_play_preset(delta);
+		completed_profile = advance_climate(delta, calendar_step, *weather);
+		if (completed_profile.is_null()) {
+			completed_profile = weather->advance_native(delta);
+		}
+		auto *scheduler = get_radial_storm_scheduler();
+		if (scheduler && scheduler->advance(delta, get("radial_storm_spawning"))) {
+			spawn_scheduled_radial_storm(next_hour);
+		}
 	}
 	refresh_view_weather(delta, calendar_step);
 	update_interior(weather_camera(), delta);
@@ -291,7 +295,13 @@ void SkyRigNative::refresh_view_weather(double p_delta, double p_clock_step) {
 	}
 	auto *camera = weather_camera();
 	weather->collect_zones(get_world_3d(), get_tree());
-	advance_regional_weather(*weather, p_delta, p_clock_step);
+	if (!play_weather_locked || play_capture_observer) {
+		advance_regional_weather(*weather, play_weather_locked ? 0.0 : p_delta, play_weather_locked ? 0.0 : p_clock_step);
+	}
+	if (play_capture_observer && camera && p_delta > 0.0) {
+		weather->lock_play_weather_at(camera->get_global_position());
+		play_capture_observer = false;
+	}
 	if (!Engine::get_singleton()->is_editor_hint()) {
 		weather->capture_starting_conditions();
 	}

@@ -95,6 +95,9 @@ constexpr int REBASE_AFTER_CELLS = 4;
 constexpr real_t TILE_THICKNESS = 0.35;
 constexpr real_t PLAYTEST_SPAWN_CLEARANCE = 0.15;
 constexpr real_t PLAYTEST_SUPPORT_TOLERANCE = 0.35;
+// Kit picks visible triangles, including small props without a supporting collider.
+// Keep the search local so a high platform cannot snap to a different storey.
+constexpr real_t KIT_MESH_SUPPORT_DEPTH = 1.5;
 } // namespace
 
 void StreamingWorldCell::_validate_property(PropertyInfo &p_property) const {
@@ -138,7 +141,7 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_static_method(get_class_static(), D_METHOD("paint_region_footprints", "stamps", "bounds", "size", "images", "channel_count"), &paint_crimson_region_footprints);
 	ClassDB::bind_static_method(get_class_static(), D_METHOD("region_condition_catalog"), &CrimsonRegionConditionPlan::catalog);
 	ClassDB::bind_static_method(get_class_static(), D_METHOD("region_condition_plan", "regions", "region_index", "rule_index", "objects", "bounds", "masks", "sources"), &CrimsonRegionConditionPlan::prepare);
-	ClassDB::bind_static_method(get_class_static(), D_METHOD("generate_region_textures", "regions", "bounds", "heights", "size", "resolution"), &StreamingWorld::generate_region_textures);
+	ClassDB::bind_static_method(get_class_static(), D_METHOD("generate_region_textures", "regions", "bounds", "heights", "size", "resolution", "padding"), &StreamingWorld::generate_region_textures, DEFVAL(-1));
 	ClassDB::bind_method(D_METHOD("set_kit_region_overlay", "texture", "uv"), &StreamingWorld::set_kit_region_overlay);
 #endif
 
@@ -304,8 +307,8 @@ Vector<Ref<ShaderMaterial>> StreamingWorld::get_kit_ground_materials() const {
 	return materials;
 }
 
-Dictionary StreamingWorld::generate_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution) {
-	return generate_crimson_region_textures(p_regions, p_bounds, p_heights, p_size, p_resolution);
+Dictionary StreamingWorld::generate_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution, int p_padding) {
+	return generate_crimson_region_textures(p_regions, p_bounds, p_heights, p_size, p_resolution, p_padding);
 }
 
 namespace {
@@ -1590,19 +1593,33 @@ void StreamingWorld::_apply_playtest_spawn() {
 	}
 	const Dictionary request = parsed;
 	Node *scene_root = get_tree()->get_current_scene();
+	const bool kit = request.get("kit", false);
 	if (!scene_root || (scene_root != this && !scene_root->is_ancestor_of(this)) ||
-			scene_root->get_scene_file_path() != String(request.get("scene", "")) ||
-			String(scene_root->get_path_to(this)) != String(request.get("world", ""))) {
+			scene_root->get_scene_file_path() != String(request.get("scene", ""))) {
 		return;
 	}
+	const String target = request.get("world", "");
+	if (String(scene_root->get_path_to(this)) != target) {
+		if (kit && !Object::cast_to<StreamingWorld>(scene_root->get_node_or_null(NodePath(target)))) {
+			_reject_playtest_spawn("The selected partition is missing from the saved scene.");
+		}
+		return;
+	}
+	auto invalid = [&](const String &p_reason) {
+		if (kit) {
+			_reject_playtest_spawn(p_reason);
+		}
+	};
 	const double x = request.get("x", -1);
 	const double z = request.get("z", -1);
 	const Vector2i count = get_cell_count();
 	if (!(x >= 0 && z >= 0 && x < count.x && z < count.y) || x != Math::floor(x) || z != Math::floor(z)) {
+		invalid("The selected cell is outside the saved world.");
 		return;
 	}
 	Node3D *source = _get_streaming_source();
 	if (!source) {
+		invalid("The streaming source is missing.");
 		return;
 	}
 	const Vector2i spawn_cell = Vector2i(int(x), int(z));
@@ -1611,24 +1628,29 @@ void StreamingWorld::_apply_playtest_spawn() {
 	const bool exact = request.has("position");
 	const String surface = request.get("surface", "terrain");
 	if (exact && surface != "terrain" && surface != "mesh") {
+		invalid("Unknown spawn surface.");
 		return;
 	}
 	if (exact) {
 		const Variant value = request["position"];
 		if (value.get_type() != Variant::ARRAY) {
+			invalid("Invalid spawn position.");
 			return;
 		}
 		const Array position = value;
 		if (position.size() != 3 || !position[0].is_num() || !position[1].is_num() || !position[2].is_num()) {
+			invalid("Invalid position coordinates.");
 			return;
 		}
 		const double local_x = double(position[0]) - double(spawn_cell.x) * cell_size;
 		const double local_z = double(position[2]) - double(spawn_cell.y) * cell_size;
 		if (!(local_x >= 0 && local_x < extent.x && local_z >= 0 && local_z < extent.y)) {
+			invalid("The point is outside the selected cell.");
 			return;
 		}
 		local_spawn = Vector3(local_x, double(position[1]) + PLAYTEST_SPAWN_CLEARANCE, local_z);
 		if (!local_spawn.is_finite()) {
+			invalid("Non-finite spawn position.");
 			return;
 		}
 	}
@@ -1637,19 +1659,43 @@ void StreamingWorld::_apply_playtest_spawn() {
 	if (!on_mesh) {
 		const bool terrain_cell = _has_heightfield_terrain_cell(spawn_cell);
 		if (terrain_cell && !FileAccess::exists(get_heightfield_terrain()->get_cell_scene_path(spawn_cell))) {
+			if (kit) {
+				invalid("Bake the selected terrain cell before playing.");
+				return;
+			}
 			WARN_PRINT("Play from Here requires a baked terrain cell. Starting at the authored player position.");
 			return;
 		}
 		if (!terrain_cell && (exact || !has_authored_cell(spawn_cell))) {
+			if (kit) {
+				invalid("The selected cell has no ground.");
+				return;
+			}
 			WARN_PRINT("Play from Here requires a cell with ground. Starting at the authored player position.");
 			return;
 		}
 	}
 
+	if (kit && request.has("yaw")) {
+		const double yaw = request["yaw"];
+		if (!Math::is_finite(yaw)) {
+			invalid("Invalid camera direction.");
+			return;
+		}
+		source->set_global_rotation(Vector3(0, yaw, 0));
+	}
+
 	playtest_spawn_cell = spawn_cell;
 	playtest_spawn_on_mesh = on_mesh;
+	playtest_kit_mesh_pick = kit && on_mesh;
 	playtest_spawn_support_pending = true;
-	origin_cell = spawn_cell;
+	// Partitioned levels share one authored frame with objects and neighbouring
+	// worlds. Only legacy streaming levels move their origin with the player.
+	if (kit && has_meta(SNAME("cell_offset"))) {
+		local_spawn += _tile_position(spawn_cell, Vector2i());
+	} else {
+		origin_cell = spawn_cell;
+	}
 	source->set_global_position(to_global(local_spawn));
 	source->reset_physics_interpolation();
 	if (origin_cell != Vector2i()) {
@@ -1735,14 +1781,21 @@ bool StreamingWorld::_validate_playtest_spawn_support() {
 	const Vector3 expected_ground = spawn - up * PLAYTEST_SPAWN_CLEARANCE;
 	PS3DT::RayParameters query;
 	query.from = expected_ground + up * PLAYTEST_SUPPORT_TOLERANCE;
-	query.to = expected_ground - up * PLAYTEST_SUPPORT_TOLERANCE;
+	// Keep the picked X/Z and stop at the first collision, even on steep slopes.
+	query.to = expected_ground - up * (playtest_kit_mesh_pick ? KIT_MESH_SUPPORT_DEPTH : PLAYTEST_SUPPORT_TOLERANCE);
 	if (body) {
 		query.collision_mask = body->get_collision_mask();
 		PlayerMover::set_query_exclusions(*body, query.exclude);
 	}
 	PS3DT::RayResult hit;
-	if (!space || !space->intersect_ray(query, hit) || (body && hit.normal.dot(up) < Math::cos(body->get_floor_max_angle()))) {
-		_reject_playtest_spawn("The selected position has no walkable collision surface.");
+	if (!space || !space->intersect_ray(query, hit)) {
+		_reject_playtest_spawn(playtest_kit_mesh_pick ?
+				vformat("No collision within %s m below the selected mesh. Choose a lower surface or check its collision.", KIT_MESH_SUPPORT_DEPTH) :
+				String("The selected position has no walkable collision surface."));
+		return false;
+	}
+	if (body && hit.normal.dot(up) < Math::cos(body->get_floor_max_angle())) {
+		_reject_playtest_spawn("The collision surface at the selected position is too steep to walk on.");
 		return false;
 	}
 	if (_is_playtest_spawn_submerged(hit.position)) {
@@ -1751,6 +1804,9 @@ bool StreamingWorld::_validate_playtest_spawn_support() {
 	}
 
 	source->set_global_position(hit.position + up * PLAYTEST_SPAWN_CLEARANCE);
+	if (OS::get_singleton()->has_environment("CRIMSON_PLAY_ENVIRONMENT")) {
+		print_line("CRIMSON_PLAY_SPAWN_READY");
+	}
 	source->reset_physics_interpolation();
 	get_tree()->flush_transform_notifications();
 	return true;

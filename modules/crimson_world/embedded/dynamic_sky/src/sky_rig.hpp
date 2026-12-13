@@ -156,6 +156,10 @@ protected:
 	void refresh_editor_material_parameters();
 	void enter_rig(const godot::Dictionary &bindings, const godot::Array &scalar_fields);
 	void initialize_rig();
+	godot::Ref<godot::Resource> apply_play_environment();
+	bool play_time_locked = false;
+	bool play_weather_locked = false;
+	bool play_capture_observer = false;
 	void exit_rig();
 	void capture_scene_environment();
 	void apply_effect_authoring(const godot::Dictionary &bindings);

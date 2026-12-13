@@ -59,6 +59,10 @@ struct HeightField {
 	TerrainSample evaluate(int p_x, int p_z, Vector2i p_resolution, bool p_slope) const {
 		const double x = padding + double(p_x) * (width - 1 - padding * 2) / (p_resolution.x - 1);
 		const double z = padding + double(p_z) * (depth - 1 - padding * 2) / (p_resolution.y - 1);
+		return at(x, z, p_slope);
+	}
+
+	TerrainSample at(double x, double z, bool p_slope) const {
 		TerrainSample result;
 		result.height = sample(x, z);
 		if (p_slope) {

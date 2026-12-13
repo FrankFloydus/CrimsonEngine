@@ -5,9 +5,13 @@
 
 #include "live_weather.hpp"
 #include "rendering_helpers.hpp"
+#include "weather_profile.hpp"
 
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/json.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/sky.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
@@ -91,6 +95,42 @@ void SkyRigNative::capture_scene_environment() {
 	set("_template_environment_captured", true);
 }
 
+Ref<Resource> SkyRigNative::apply_play_environment() {
+	if (editor_hint()) {
+		return {};
+	}
+	const String request = OS::get_singleton()->get_environment("CRIMSON_PLAY_ENVIRONMENT");
+	if (request.is_empty()) {
+		return {};
+	}
+	const Variant parsed = JSON::parse_string(request);
+	if (parsed.get_type() != Variant::DICTIONARY) {
+		UtilityFunctions::push_warning("Invalid Creation Kit play environment.");
+		return {};
+	}
+	const Dictionary options = parsed;
+	const Variant hour = options.get("time", Variant());
+	if ((hour.get_type() == Variant::FLOAT || hour.get_type() == Variant::INT) && double(hour) >= 0.0 && double(hour) < 24.0) {
+		set("use_system_time", false);
+		set("time_of_day", hour);
+	}
+	play_time_locked = options.get("lock_time", false);
+	play_weather_locked = options.get("lock_weather", false);
+	const String path = options.get("weather", "");
+	Ref<DynamicSkyWeather> preset;
+	if (!path.is_empty()) {
+		if (path.begins_with("res://") && path.simplify_path() == path) {
+			preset = ResourceLoader::get_singleton()->load(path, "DynamicSkyWeather");
+		}
+		if (preset.is_null()) {
+			UtilityFunctions::push_warning("Cannot load Creation Kit weather preset, using World: ", path);
+		}
+	}
+	// All siblings, including StreamingWorld, must finish placing the player first.
+	play_capture_observer = play_weather_locked && preset.is_null();
+	return preset;
+}
+
 void SkyRigNative::initialize_rig() {
 	const auto *world = Object::cast_to<WorldEnvironment>(get_node_or_null(NodePath("WorldEnvironment")));
 	if (world) {
@@ -123,13 +163,17 @@ void SkyRigNative::initialize_rig() {
 	apply_authored_render_modes();
 	set("_sheet_light_base_color", lightning->get_color());
 	synchronize_particle_draw_distance();
+	const Ref<Resource> play_preset = apply_play_environment();
 	const bool system_time = get("use_system_time");
 	if (system_time) {
 		synchronize_system_time();
 	}
 	reset_sky_clock();
 	weather->reset_starting_conditions();
-	weather->apply(call("_starting_profile"));
+	weather->apply(play_preset.is_valid() ? play_preset : Ref<Resource>(call("_starting_profile")));
+	if (play_preset.is_valid()) {
+		weather->begin_play_preset();
+	}
 	synchronize_monthly_schedule();
 	const Ref<Resource> clouds = get("cloud_settings");
 	Dictionary cloud_parameters = get("_cloud_authored_parameters");

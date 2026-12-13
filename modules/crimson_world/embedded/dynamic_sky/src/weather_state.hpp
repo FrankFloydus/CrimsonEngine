@@ -52,6 +52,7 @@ class SkyWeatherStateNative : public godot::RefCounted {
 	Channels starting_weather;
 	std::unordered_map<uint64_t, Channels> starting_zone_weather;
 	bool global_monthly_temperature = false;
+	double zone_influence = 1.0;
 
 	void clear_transition();
 	static void add_profile_weight(ProfileWeights &r_weights, const godot::Ref<godot::Resource> &p_profile, double p_weight);
@@ -92,6 +93,9 @@ public:
 			bool preserve_radial_cloud_coverage);
 	void refresh_collected_view(godot::Camera3D *p_camera, bool p_preserve_radial_cloud_coverage);
 	void collect_zones(const godot::Ref<godot::World3D> &world, godot::SceneTree *tree);
+	void begin_play_preset() { zone_influence = 0.0; }
+	void advance_play_preset(double p_delta);
+	void lock_play_weather_at(godot::Vector3 p_position);
 	static int64_t calendar_date_key(const godot::Dictionary &p_date);
 	void set_global_monthly_temperature(bool p_active) { global_monthly_temperature = p_active; }
 	bool uses_global_monthly_temperature() const { return global_monthly_temperature; }

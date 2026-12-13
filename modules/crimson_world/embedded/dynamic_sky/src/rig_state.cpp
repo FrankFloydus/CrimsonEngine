@@ -31,7 +31,7 @@ constexpr auto RADIAL_STORM_SCENE = "res://addons/dynamic_sky/weather/radial_sto
 
 void SkyRigNative::set_weather(const Ref<Resource> &profile, double seconds) {
 	auto *weather = get_weather_simulation();
-	if (!weather || profile.is_null()) {
+	if (!weather || profile.is_null() || play_weather_locked) {
 		return;
 	}
 	if (seconds > 0.0 && is_node_ready() && !Engine::get_singleton()->is_editor_hint()) {

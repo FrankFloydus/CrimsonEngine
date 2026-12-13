@@ -51,11 +51,26 @@ struct Area {
 
 using CrimsonRegionField::HeightField;
 using CrimsonRegionField::TerrainSample;
+using CrimsonRegionFalloff::Mode;
+
+// One scanline window per active rule, local to this generation pass.
+// A gap or a long row discards cached samples without affecting the result.
+struct EdgeRow {
+	double z = Math::INF;
+	double start = 0;
+	int count = 0;
+	uint8_t values[2048];
+};
 
 struct TextureRule {
+	mutable Vector<EdgeRow> edge_rows;
 	int layer;
 	int parent;
 	double height_min, height_max;
+	double slope_min, slope_max;
+	double height_falloff, slope_falloff;
+	Mode height_mode, slope_mode;
+	double edge_softness;
 	double grade_min, grade_max;
 	float density;
 	double frequency;
@@ -63,37 +78,121 @@ struct TextureRule {
 	Ref<CrimsonRegionConditionPlan> conditions;
 	bool explicit_distribution = false;
 
-	double slope(const TerrainSample &p_sample) const {
-		return conditions.is_valid() && conditions->needs_slope() ? Math::rad_to_deg(Math::atan(Math::sqrt(p_sample.grade_squared))) : 0.0;
+	static double slope(const TerrainSample &p_sample) {
+		return Math::rad_to_deg(Math::atan(Math::sqrt(p_sample.grade_squared)));
+	}
+
+	// Use distance to the nearer active limit, so overlapping ramps never
+	// amplify each other and even a zero-length interval has a finite peak.
+	double slope_factor(const TerrainSample &p_sample) const {
+		if (!slope_falloff) {
+			return p_sample.grade_squared >= grade_min && p_sample.grade_squared <= grade_max;
+		}
+		const double angle = slope(p_sample);
+		return CrimsonRegionFalloff::ramp(MIN(slope_min > 0 ? angle - slope_min : Math::INF, slope_max < 90 ? slope_max - angle : Math::INF), slope_falloff, slope_mode);
+	}
+
+	double height_factor(double p_height) const {
+		if (!height_falloff) {
+			return p_height >= height_min && p_height <= height_max;
+		}
+		return CrimsonRegionFalloff::ramp(MIN(height_min > -1000000 ? p_height - height_min : Math::INF, height_max < 1000000 ? height_max - p_height : Math::INF), height_falloff, height_mode);
 	}
 
 	double selected(int p_term, const TerrainSample &p_sample, double p_x, double p_z) const {
 		if (p_term == -1) {
-			return p_sample.grade_squared >= grade_min && p_sample.grade_squared <= grade_max;
+			return slope_factor(p_sample);
 		}
 		if (p_term == -3) {
-			return p_sample.height >= height_min && p_sample.height <= height_max;
+			return height_factor(p_sample.height);
 		}
-		return conditions.is_valid() ? conditions->selected(p_term, Vector2(p_x, p_z), p_sample.height, slope(p_sample)) : 1.0;
+		return conditions.is_valid() ? conditions->selected(p_term, Vector2(p_x, p_z), p_sample.height, conditions->needs_slope() ? slope(p_sample) : 0.0) : 1.0;
+	}
+
+	// Filter the rule's own coverage before allocating its share. Neighbours
+	// cannot borrow weight from another parent or another geographic region.
+	int filtered_take(int p_available, const TerrainSample &p_sample, double p_x, double p_z, bool p_base,
+			const HeightField &p_field, double p_origin_x, double p_origin_z) const {
+		if (!p_available || !edge_softness || !density) {
+			return take(p_available, p_sample, p_x, p_z, p_base);
+		}
+		double ceiling = 1.0;
+		if (height_mode == Mode::INSIDE && height_falloff) {
+			ceiling *= height_factor(p_sample.height);
+		}
+		if (slope_mode == Mode::INSIDE && slope_falloff) {
+			ceiling *= slope_factor(p_sample);
+		}
+		if (conditions.is_valid() && conditions->has_inside_falloff()) {
+			ceiling *= conditions->sample(Vector2(p_x, p_z), p_sample.height, conditions->needs_slope() ? slope(p_sample) : 0.0, -1.0);
+		}
+		if (ceiling <= 0.0) {
+			return 0;
+		}
+
+		// Triangular weights on a world-aligned lattice. Each axis sums to
+		// nine. Adjacent partitions and preview resolutions share the taps.
+		const double step = edge_softness / 3.0;
+		const double x = p_x / step;
+		const double z = p_z / step;
+		if (!(Math::abs(x) < 4e15 && Math::abs(z) < 4e15)) {
+			return take(p_available, p_sample, p_x, p_z, p_base);
+		}
+		const double ix = Math::floor(x);
+		const double iz = Math::floor(z);
+		if (edge_rows.is_empty()) {
+			edge_rows.resize(8);
+		}
+		EdgeRow *rows = edge_rows.ptrw();
+		const bool need_slope = slope_min > 0 || slope_max < 90 || (conditions.is_valid() && conditions->needs_slope());
+		double sum = 0;
+		for (int j = -2; j <= 3; ++j) {
+			EdgeRow &row = rows[uint64_t(int64_t(iz) + j) & 7];
+			double offset = ix - 2 - row.start;
+			if (row.z != iz + j || offset < 0 || offset > row.count || offset + 6 > 2048) {
+				row.z = iz + j;
+				row.start = ix - 2;
+				row.count = 0;
+				offset = 0;
+			}
+			const int end = int(offset) + 6;
+			if (row.count < end) {
+				const double wz = row.z * step;
+				const double gz = CLAMP(p_field.padding + (wz - p_origin_z) * p_field.samples_per_metre_z, 0.0, double(p_field.depth - 1));
+				for (; row.count < end; ++row.count) {
+					const double wx = (row.start + row.count) * step;
+					const double gx = CLAMP(p_field.padding + (wx - p_origin_x) * p_field.samples_per_metre_x, 0.0, double(p_field.width - 1));
+					row.values[row.count] = take(255, p_field.at(gx, gz, need_slope), wx, wz, p_base);
+				}
+			}
+			const uint8_t *v = row.values + int(offset);
+			const int left = v[0] + 2 * v[1] + 3 * v[2] + 2 * v[3] + v[4];
+			const int right = v[1] + 2 * v[2] + 3 * v[3] + 2 * v[4] + v[5];
+			sum += Math::lerp(double(left), double(right), x - ix) * (3.0 - Math::abs(j - (z - iz)));
+		}
+		return int(p_available * MIN(ceiling, sum / (81 * 255)) + 0.5);
 	}
 
 	int take(int p_available, const TerrainSample &p_sample, double p_x, double p_z, bool p_base) const {
-		if (!p_available || density == 0 || p_sample.height < height_min || p_sample.height > height_max ||
-				p_sample.grade_squared < grade_min || p_sample.grade_squared > grade_max) {
+		if (!p_available || density == 0) {
+			return 0;
+		}
+		const double limits = height_factor(p_sample.height) * slope_factor(p_sample);
+		if (limits <= 0.0) {
 			return 0;
 		}
 		if (conditions.is_valid()) {
-			const double factor = conditions->sample(Vector2(p_x, p_z), p_sample.height, slope(p_sample), -1.0);
+			const double factor = conditions->sample(Vector2(p_x, p_z), p_sample.height, conditions->needs_slope() ? slope(p_sample) : 0.0, -1.0);
 			if (factor <= 0.0) {
 				return 0;
 			}
 			if (explicit_distribution) {
-				return int(p_available * factor * (p_base ? 1.0 : density) + 0.5);
+				return int(p_available * factor * (p_base ? 1.0 : density) * limits + 0.5);
 			}
 			p_available = int(p_available * factor + 0.5);
 		}
 		if (p_base || density == 1) {
-			return p_available;
+			return int(p_available * limits + 0.5);
 		}
 		// Clustering changes the patch size in metres. A second octave breaks
 		// up long boundaries. Remap the bell-shaped noise towards uniform
@@ -104,7 +203,7 @@ struct TextureRule {
 		const float rank = Math::smoothstep(0.085f, 0.915f, pattern);
 		const float softness = MIN(0.12f, MIN(density, 1.0f - density));
 		const float factor = 1.0f - Math::smoothstep(density - softness, density + softness, rank);
-		return int(p_available * factor + 0.5f);
+		return limits == 1.0 ? int(p_available * factor + 0.5f) : int(p_available * factor * limits + 0.5);
 	}
 };
 
@@ -207,12 +306,24 @@ bool parse_rule(const Dictionary &p_row, GenerationRegion &r_region, uint32_t p_
 	const double slope_min = read_number(p_row, "slope_min", 0);
 	const double slope_max = read_number(p_row, "slope_max", 90);
 	TextureRule rule;
+	rule.slope_min = slope_min;
+	rule.slope_max = slope_max;
+	rule.slope_falloff = read_number(p_row, "slope_falloff", 0);
+	rule.height_falloff = read_number(p_row, "height_falloff", 0);
+	rule.edge_softness = read_number(p_row, "edge_softness", 0);
+	if (!CrimsonRegionFalloff::parse_mode(p_row.get("height_falloff_mode", "centered"), rule.height_mode) ||
+			!CrimsonRegionFalloff::parse_mode(p_row.get("slope_falloff_mode", "centered"), rule.slope_mode) ||
+			!(rule.edge_softness >= 0.0 && rule.edge_softness <= 10.0)) {
+		return false;
+	}
 	rule.height_min = read_number(p_row, "height_min", -3.5e38);
 	rule.height_max = read_number(p_row, "height_max", 3.5e38);
 	if (!(parent >= -1 && parent < r_region.rules.size() && parent == Math::floor(parent)) ||
 			(parent >= 0 && r_region.rules[int(parent)].parent != -1) ||
 			!(density >= 0 && density <= 100 && clustering >= 0 && clustering <= 100) ||
 			!(slope_min >= 0 && slope_min <= slope_max && slope_max <= 90) ||
+			!Math::is_finite(rule.slope_falloff) || rule.slope_falloff < 0 ||
+			!Math::is_finite(rule.height_falloff) || rule.height_falloff < 0 ||
 			!Math::is_finite(rule.height_min) || !Math::is_finite(rule.height_max) || rule.height_min > rule.height_max) {
 		return false;
 	}
@@ -230,6 +341,9 @@ bool parse_rule(const Dictionary &p_row, GenerationRegion &r_region, uint32_t p_
 	// trigonometry per pixel. Include both ends even at 45 degrees.
 	rule.grade_min = grade_squared(slope_min - 1e-6);
 	rule.grade_max = grade_squared(slope_max + 1e-6);
+	if (slope_min == 0 && slope_max == 90) {
+		rule.slope_falloff = 0;
+	}
 	r_region.needs_slope |= slope_min > 0 || slope_max < 90;
 	r_region.rules.push_back(rule);
 	return true;
@@ -314,14 +428,14 @@ String parse_region(const Array &p_rows, const Dictionary &p_row, int p_order, c
 	return String();
 }
 
-bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sample, double p_x, double p_z, int p_budget, int p_index, int p_pixels, int *r_amounts, Output *r_outputs, Diagnostic &r_diagnostic) {
+bool write_sample(const GenerationRegion &p_region, const HeightField &p_field, double p_origin_x, double p_origin_z, const TerrainSample &p_sample, double p_x, double p_z, int p_budget, int p_index, int p_pixels, int *r_amounts, Output *r_outputs, Diagnostic &r_diagnostic) {
 	const TextureRule *rules = p_region.rules.ptr();
 	const int count = p_region.rules.size();
 	// Later matching parents take precedence. An eligible first parent
 	// catches the remainder, so density zero still switches it off.
 	for (int i = count - 1; i >= 0; --i) {
 		if (rules[i].parent < 0) {
-			r_amounts[i] = rules[i].take(p_budget, p_sample, p_x, p_z, i == 0);
+			r_amounts[i] = rules[i].filtered_take(p_budget, p_sample, p_x, p_z, i == 0, p_field, p_origin_x, p_origin_z);
 			if (i == p_region.inspected_rule) {
 				r_diagnostic.transfer(p_index, p_budget, r_amounts[i]);
 			}
@@ -333,7 +447,7 @@ bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sampl
 	for (int i = count - 1; i >= 0; --i) {
 		const int parent = rules[i].parent;
 		if (parent >= 0) {
-			r_amounts[i] = rules[i].take(r_amounts[parent], p_sample, p_x, p_z, false);
+			r_amounts[i] = rules[i].filtered_take(r_amounts[parent], p_sample, p_x, p_z, false, p_field, p_origin_x, p_origin_z);
 			if (i == p_region.inspected_rule) {
 				r_diagnostic.transfer(p_index, r_amounts[parent], r_amounts[i]);
 			}
@@ -434,7 +548,7 @@ bool generate(const Vector<GenerationRegion> &p_regions, const Axis &p_x, const 
 					continue;
 				}
 				const TerrainSample sample = p_field.evaluate(x, z, resolution, region.needs_slope);
-				if (!write_sample(region, sample, p_x.position(x), world_z, coverage, z * p_x.count + x, p_x.count * p_z.count, shares, r_outputs, r_diagnostic)) {
+				if (!write_sample(region, p_field, p_x.start, p_z.start, sample, p_x.position(x), world_z, coverage, z * p_x.count + x, p_x.count * p_z.count, shares, r_outputs, r_diagnostic)) {
 					return false;
 				}
 				remaining[x] -= coverage;
@@ -459,7 +573,7 @@ Dictionary failure(const String &p_error) {
 }
 } // namespace
 
-Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution) {
+Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution, int p_padding) {
 	if (!p_bounds.is_finite() || !p_bounds.has_area() ||
 			MAX(p_bounds.position.abs().x, p_bounds.position.abs().y) > 1e18 || MAX(p_bounds.size.x, p_bounds.size.y) > 1e18) {
 		return failure("Expected positive, finite terrain bounds in metres.");
@@ -467,9 +581,12 @@ Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 
 	if (p_size.x < 2 || p_size.y < 2 || int64_t(p_size.x) * p_size.y > INT32_MAX) {
 		return failure("Expected a height grid including both endpoints.");
 	}
-	const bool padded = int64_t(p_size.x + 2) * (p_size.y + 2) == p_heights.size();
-	if ((!padded && int64_t(p_size.x) * p_size.y != p_heights.size()) || p_heights.size() > INT32_MAX) {
-		return failure("Heights must match the source grid with or without a one-sample border.");
+	if (p_padding == -1) {
+		p_padding = int64_t(p_size.x + 2) * (p_size.y + 2) == p_heights.size() ? 1 : 0;
+	}
+	if (p_padding < 0 || p_padding > Image::MAX_WIDTH || p_heights.size() > INT32_MAX ||
+			int64_t(p_size.x + 2 * p_padding) * (p_size.y + 2 * p_padding) != p_heights.size()) {
+		return failure("Heights must match the source grid and its border.");
 	}
 	if (p_resolution.x < 2 || p_resolution.y < 2 || p_resolution.x > Image::MAX_WIDTH || p_resolution.y > Image::MAX_HEIGHT ||
 			int64_t(p_resolution.x) * p_resolution.y > Image::MAX_PIXELS) {
@@ -494,7 +611,7 @@ Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 
 		}
 	}
 	regions.sort();
-	const HeightField field{ p_heights.ptr(), p_size.x + 2 * padded, p_size.y + 2 * padded, int(padded),
+	const HeightField field{ p_heights.ptr(), p_size.x + 2 * p_padding, p_size.y + 2 * p_padding, p_padding,
 		double(p_size.x - 1) / p_bounds.size.x, double(p_size.y - 1) / p_bounds.size.y };
 	Vector<Output> outputs;
 	Diagnostic diagnostic;

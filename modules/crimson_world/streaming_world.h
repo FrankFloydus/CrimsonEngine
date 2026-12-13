@@ -129,6 +129,7 @@ class StreamingWorld : public Node3D {
 	int64_t loads = 0;
 	int64_t unloads = 0;
 	bool playtest_spawn_on_mesh = false;
+	bool playtest_kit_mesh_pick = false;
 	bool playtest_spawn_support_pending = false;
 	bool desired_dirty = true;
 	bool tiles_pending = false;
@@ -225,7 +226,7 @@ public:
 #ifdef TOOLS_ENABLED
 	Vector<Ref<ShaderMaterial>> get_kit_ground_materials() const;
 	static Dictionary rasterize_kit_regions(const Array &p_records, const Rect2 &p_bounds);
-	static Dictionary generate_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution);
+	static Dictionary generate_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution, int p_padding = -1);
 	void set_kit_region_overlay(const Ref<Texture2D> &p_texture, const Vector4 &p_uv);
 	void flush_terrain_edits() { distant_terrain.flush_edits(); }
 	void close_terrain_preview();

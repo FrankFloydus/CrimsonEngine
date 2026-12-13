@@ -32,6 +32,7 @@
 
 #ifdef TOOLS_ENABLED
 #include "../crimson_region_conditions.h"
+#include "test_region_conditions.h"
 #include "../crimson_region_generation.h"
 #include "../streaming_world.h"
 
@@ -128,6 +129,71 @@ TEST_CASE("[CrimsonWorld][Terrain] Region generation respects parent shares and 
 	CHECK(c->get_pixel(8, 1).get_r8() == 0);
 }
 
+TEST_CASE("[CrimsonWorld][Terrain] Region generation softens the snow and ice threshold without changing clustered shares at zero width") {
+	const double expected[] = { 1.0, 0.84375, 0.5, 0.15625, 0.0 };
+	for (int density : { 30, 100 }) {
+		Dictionary ice = texture("ice", 0, density);
+		ice["clustering"] = 65;
+		ice["slope_max"] = 8;
+		Dictionary row = region({ texture("snow"), ice });
+		row["seed"] = 72;
+		const Rect2 extent(-32, -16, 64, 32);
+		const Vector2i resolution(65, 33);
+		const Ref<Image> baseline = channel(flat({ row }, extent, resolution), "ice");
+		REQUIRE(baseline.is_valid());
+		for (int i = 0; i < 5; ++i) {
+			const float rise = float(64 * Math::tan(Math::deg_to_rad(6.0 + i)));
+			const auto generate = [&]() {
+				return StreamingWorld::generate_region_textures({ row }, extent, { 0, rise, 0, rise }, Vector2i(2, 2), resolution);
+			};
+			ice["slope_falloff"] = 0.0;
+			const Ref<Image> hard = channel(generate(), "ice");
+			if (i <= 2) {
+				REQUIRE(hard.is_valid());
+				CHECK(hard->get_data() == baseline->get_data());
+			} else {
+				CHECK(hard.is_null());
+			}
+			ice["slope_falloff"] = 4.0;
+			const Dictionary soft = generate();
+			REQUIRE(bool(soft["ok"]));
+			const Ref<Image> snow = channel(soft, "snow");
+			const Ref<Image> weight = channel(soft, "ice");
+			for (int j = 0; j < resolution.x * resolution.y; ++j) {
+				const int amount = weight.is_valid() ? weight->ptr()[j] : 0;
+				CHECK(Math::abs(amount - baseline->ptr()[j] * expected[i]) <= (density == 100 ? 0.501 : 1.0));
+				CHECK(amount + (snow.is_valid() ? snow->ptr()[j] : 0) == 255);
+			}
+		}
+	}
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation conserves parent and sibling shares at overlapping elevation limits") {
+	Dictionary rock = texture("rock");
+	rock["height_min"] = 0.0;
+	rock["height_falloff"] = 4.0;
+	rock["slope_falloff"] = 4.0; // 0 and 90 degrees are open.
+	Dictionary moss = texture("moss", 1);
+	moss["height_max"] = 0.0;
+	moss["height_falloff"] = 4.0;
+	Dictionary ice = moss.duplicate();
+	ice["material"] = "ice";
+	ice["height_min"] = 0.0;
+	const Dictionary row = region({ texture("sand"), rock, moss, ice });
+	const Dictionary result = flat({ row });
+	REQUIRE(bool(result["ok"]));
+	for (const String &path : PackedStringArray{ "sand", "rock", "moss", "ice" }) {
+		const Ref<Image> image = channel(result, path);
+		REQUIRE(image.is_valid());
+		CHECK(image->ptr()[0] == (path == "sand" ? 127 : path == "ice" ? 64 : 32));
+	}
+	ice["slope_falloff"] = -0.5;
+	CHECK_FALSE(bool(flat({ row })["ok"]));
+	ice["slope_falloff"] = 0.0;
+	rock["height_falloff"] = Math::NaN;
+	CHECK_FALSE(bool(flat({ row })["ok"]));
+}
+
 TEST_CASE("[CrimsonWorld][Terrain] Region generation samples deterministic clustered patches across partitions") {
 	Dictionary grit = texture("grit", 0, 45);
 	grit["clustering"] = 30;
@@ -151,6 +217,80 @@ TEST_CASE("[CrimsonWorld][Terrain] Region generation samples deterministic clust
 	const Ref<Image> fine = channel(flat({ row }, extent, resolution), "grit");
 	REQUIRE(fine.is_valid());
 	CHECK(fine->get_data() != other->get_data());
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation places independent height and slope ramps inside, centered or outside") {
+	Dictionary rule = texture("ice", 0);
+	rule["height_max"] = 0;
+	rule["height_falloff"] = 0.5;
+	const Array rows = { region({ texture("snow"), rule }) };
+	auto mask = [&]() {
+		return StreamingWorld::generate_region_textures(rows, Rect2(0, 0, 1, 1),
+				{ -0.5, 0.5, -0.5, 0.5 }, Vector2i(2, 2), Vector2i(9, 3));
+	};
+	const Ref<Image> centered = channel(mask(), "ice");
+	REQUIRE(centered.is_valid());
+	CHECK(centered->get_pixel(4, 1).get_r8() == 128);
+	rule["height_falloff_mode"] = "inside";
+	const Ref<Image> inside = channel(mask(), "ice");
+	REQUIRE(inside.is_valid());
+	CHECK(inside->get_pixel(0, 1).get_r8() == 255);
+	CHECK(inside->get_pixel(2, 1).get_r8() == 128);
+	CHECK(inside->get_pixel(4, 1).get_r8() == 0);
+	rule["height_falloff_mode"] = "outside";
+	const Ref<Image> outside = channel(mask(), "ice");
+	REQUIRE(outside.is_valid());
+	CHECK(outside->get_pixel(4, 1).get_r8() == 255);
+	CHECK(outside->get_pixel(6, 1).get_r8() == 128);
+	CHECK(outside->get_pixel(8, 1).get_r8() == 0);
+	rule["slope_max"] = 45;
+	rule["slope_falloff"] = 10;
+	rule["slope_falloff_mode"] = "inside";
+	CHECK(channel(mask(), "ice").is_null());
+	rule["slope_falloff_mode"] = "outside";
+	CHECK(channel(mask(), "ice")->get_pixel(4, 1).get_r8() == 255);
+	rule["slope_falloff_mode"] = "unknown";
+	CHECK_FALSE(bool(mask()["ok"]));
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation softens only the selected share across a partition boundary") {
+	Dictionary rule = texture("ice", 0);
+	rule["height_max"] = 0;
+	rule["edge_softness"] = 1.0;
+	const Array rows = { region({ texture("snow"), rule }) };
+	auto generate_half = [&](int p_start, int p_intervals) {
+		PackedFloat32Array heights;
+		for (int z = -2; z <= 3; z++) {
+			for (int x = -2; x <= 4; x++) {
+				heights.push_back(p_start + x);
+			}
+		}
+		return StreamingWorld::generate_region_textures(rows, Rect2(p_start, 0, 2, 1),
+				heights, Vector2i(3, 2), Vector2i(p_intervals + 1, 3), 2);
+	};
+	const Dictionary left = generate_half(-2, 8);
+	const Dictionary right = generate_half(0, 4);
+	const Ref<Image> ice = channel(left, "ice");
+	const Ref<Image> snow = channel(left, "snow");
+	const Ref<Image> other = channel(right, "ice");
+	REQUIRE(ice.is_valid());
+	REQUIRE(snow.is_valid());
+	REQUIRE(other.is_valid());
+	CHECK(ice->get_pixel(8, 1) == other->get_pixel(0, 1));
+	CHECK(ice->get_pixel(8, 1).get_r8() > 0);
+	CHECK(ice->get_pixel(8, 1).get_r8() < 255);
+	for (int x = 0; x <= 8; x++) {
+		CHECK(ice->get_pixel(x, 1).get_r8() + snow->get_pixel(x, 1).get_r8() == 255);
+	}
+	rule["height_falloff_mode"] = "inside";
+	rule["height_falloff"] = 0.5;
+	CHECK(channel(generate_half(0, 4), "ice").is_null());
+	const Ref<Image> inside = channel(generate_half(-2, 32), "ice");
+	REQUIRE(inside.is_valid());
+	CHECK(inside->get_pixel(31, 1).get_r8() <= 11);
+	CHECK(inside->get_pixel(32, 1).get_r8() == 0);
+	rule["edge_softness"] = -1;
+	CHECK_FALSE(bool(generate_half(0, 4)["ok"]));
 }
 
 TEST_CASE("[CrimsonWorld][Terrain] Region generation uses neighbour heights at the shared edge") {

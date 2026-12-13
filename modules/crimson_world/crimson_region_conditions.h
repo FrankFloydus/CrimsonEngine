@@ -31,7 +31,21 @@
 #pragma once
 
 #ifdef TOOLS_ENABLED
+#include "core/math/math_funcs.h"
 #include "core/object/ref_counted.h"
+
+namespace CrimsonRegionFalloff {
+enum Mode { INSIDE, CENTERED, OUTSIDE };
+
+bool parse_mode(const Variant &p_value, Mode &r_mode);
+
+// Signed distance is positive on the eligible side of the threshold.
+// Callers handle zero widths to preserve strict and inclusive comparisons.
+inline double ramp(double p_distance, double p_width, Mode p_mode) {
+	const double offset = p_mode == INSIDE ? 0.0 : (p_mode == CENTERED ? 0.5 : 1.0);
+	return Math::smoothstep(0.0, 1.0, offset + p_distance / p_width);
+}
+} // namespace CrimsonRegionFalloff
 
 // Build catalogs by value so adding another consumer never changes a
 // worker's evaluation context or installs mutable process-wide state.
@@ -66,6 +80,7 @@ public:
 	Dictionary visual_guide(int p_term, const PackedFloat32Array &p_heights, Vector2i p_size) const;
 	Dictionary inspect(Vector2 p_point, double p_height, double p_slope, double p_parent_distance) const;
 	bool needs_slope() const;
+	bool has_inside_falloff() const;
 	double selected(int p_term, Vector2 p_point, double p_height, double p_slope) const;
 
 	~CrimsonRegionConditionPlan();

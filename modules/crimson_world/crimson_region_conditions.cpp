@@ -41,6 +41,23 @@
 
 #include <algorithm>
 
+bool CrimsonRegionFalloff::parse_mode(const Variant &p_value, Mode &r_mode) {
+	if (p_value.get_type() != Variant::STRING) {
+		return false;
+	}
+	const String mode = p_value;
+	if (mode == "centered") {
+		r_mode = CENTERED;
+	} else if (mode == "inside") {
+		r_mode = INSIDE;
+	} else if (mode == "outside") {
+		r_mode = OUTSIDE;
+	} else {
+		return false;
+	}
+	return true;
+}
+
 namespace {
 using CrimsonRegionNoise::noise;
 
@@ -297,12 +314,24 @@ struct Term {
 	double low = 0.0;
 	double high = 0.0;
 	double strength = 1.0;
+	double falloff = 0.0;
+	CrimsonRegionFalloff::Mode falloff_mode = CrimsonRegionFalloff::CENTERED;
 	bool invert = false;
 	bool smooth = false;
 
 	double factor(double p_raw) const {
 		if (!Math::is_finite(p_raw)) {
 			return op == INFLUENCE ? 1.0 - strength : double(invert);
+		}
+		if (falloff > 0.0) {
+			// A negated comparison reverses the eligible side before placing the ramp.
+			double distance = p_raw - low;
+			if (op == LT || op == LE) {
+				distance = -distance;
+			} else if (op == BETWEEN) {
+				distance = MIN(distance, high - p_raw);
+			}
+			return CrimsonRegionFalloff::ramp(invert ? -distance : distance, falloff, falloff_mode);
 		}
 		bool pass = false;
 		switch (op) {
@@ -450,6 +479,7 @@ struct CrimsonRegionConditionPlan::Data {
 	double strength = 0.0;
 	double irregularity = 0.5;
 	bool slope = false;
+	bool inside_falloff = false;
 
 	String argument(Term &r_term, const Dictionary &p_args, Inputs &r_inputs) {
 		switch (r_term.getter) {
@@ -592,6 +622,15 @@ struct CrimsonRegionConditionPlan::Data {
 			const bool active = p_active && bool(item.get("enabled", true));
 			Term term;
 			term.invert = item.get(p_influence ? "descending" : "not", false);
+			if (item.has("falloff") || item.has("falloff_mode")) {
+				if (p_influence || item.has("group")) {
+					return "Falloff is only available on numeric comparisons.";
+				}
+				term.falloff = number(item, "falloff", 0.0);
+				if (!(term.falloff >= 0.0) || !CrimsonRegionFalloff::parse_mode(item.get("falloff_mode", "centered"), term.falloff_mode)) {
+					return "Use a finite non-negative falloff and Inside, Centered or Outside mode.";
+				}
+			}
 			if (item.has("group")) {
 				const String group = item["group"];
 				const Variant items = item.get("items", Variant());
@@ -653,6 +692,13 @@ struct CrimsonRegionConditionPlan::Data {
 					term.low = number(item, "value");
 					term.high = term.op == BETWEEN ? number(item, "high") : term.low;
 				}
+				if (term.falloff > 0.0 && (term.op == EQ || term.op == NE)) {
+					return "Falloff requires a numeric limit or Between interval.";
+				}
+				if (term.falloff > (getter == HEIGHT ? 2000000.0 : 1000000.0) ||
+						(getter == SLOPE && term.falloff > 90.0) || ((getter == NOISE || getter == WEIGHT) && term.falloff > 1.0)) {
+					return vformat("%s: falloff exceeds the function's range.", name);
+				}
 				if (!(term.low <= term.high) || term.low < (getter == HEIGHT ? -1000000.0 : 0.0) || term.high > 1000000.0 ||
 						(getter == SLOPE && term.high > 90.0) || ((getter == NOISE || getter == WEIGHT) && term.high > 1.0)) {
 					return vformat("%s: check the value and upper limit.", name);
@@ -662,6 +708,7 @@ struct CrimsonRegionConditionPlan::Data {
 					references.push_back(params.get(getter == OBJECT ? "source" : (getter == WEIGHT ? "texture" : "region"), ""));
 					leaves.push_back(program.size());
 					slope |= getter == SLOPE;
+					inside_falloff |= term.falloff > 0.0 && term.falloff_mode == CrimsonRegionFalloff::INSIDE;
 				}
 			}
 			if (active) {
@@ -742,17 +789,19 @@ struct CrimsonRegionConditionPlan::Data {
 			}
 			return -1;
 		}
-		bool stack[MAX_TERMS];
+		double stack[MAX_TERMS];
 		int top = 0;
 		double factor = 1.0;
 		for (const Term &term : program) {
 			if (term.op == ALL || term.op == ANY) {
-				bool result = term.op == ALL;
+				// All multiplies restrictions. Any takes the strongest match, so
+				// overlapping alternatives never double a rule's contribution.
+				double result = term.op == ALL ? 1.0 : 0.0;
 				for (int i = 0; i < term.count; ++i) {
-					const bool pass = stack[--top];
-					result = term.op == ALL ? result && pass : result || pass;
+					const double pass = stack[--top];
+					result = term.op == ALL ? result * pass : MAX(result, pass);
 				}
-				stack[top++] = result != term.invert;
+				stack[top++] = term.invert ? 1.0 - result : result;
 				continue;
 			}
 			const double value = raw(term, p_point, p_height, p_slope, p_parent);
@@ -780,13 +829,14 @@ struct CrimsonRegionConditionPlan::Data {
 			if (term.op == INFLUENCE) {
 				factor *= weight;
 			} else {
-				stack[top++] = weight != 0.0;
+				stack[top++] = weight;
 			}
 		}
-		bool allowed = true;
+		double conditions = 1.0;
 		for (int i = 0; i < top; ++i) {
-			allowed &= stack[i];
+			conditions *= stack[i];
 		}
+		const bool allowed = conditions > 0.0;
 		if (!allowed && !r_trace && !r_selected) {
 			return -1;
 		}
@@ -798,9 +848,9 @@ struct CrimsonRegionConditionPlan::Data {
 			(*r_trace)["allowed"] = allowed;
 			(*r_trace)["influence"] = factor;
 			(*r_trace)["distribution"] = distribution;
-			(*r_trace)["factor"] = factor * distribution;
+			(*r_trace)["factor"] = conditions * factor * distribution;
 		}
-		return allowed ? factor * distribution : -1;
+		return allowed ? conditions * factor * distribution : -1;
 	}
 };
 
@@ -918,6 +968,8 @@ Dictionary CrimsonRegionConditionPlan::visual_guide(int p_term, const PackedFloa
 	guide["invert"] = term.invert;
 	guide["strength"] = term.strength;
 	guide["smooth"] = term.smooth;
+	guide["falloff"] = term.falloff;
+	guide["falloff_mode"] = term.falloff_mode == CrimsonRegionFalloff::INSIDE ? "inside" : (term.falloff_mode == CrimsonRegionFalloff::OUTSIDE ? "outside" : "centered");
 	guide["arg"] = term.arg;
 	const Rect2 box = data->bounds;
 	const SpatialIndex *index = nullptr;
@@ -1029,6 +1081,10 @@ Dictionary CrimsonRegionConditionPlan::inspect(Vector2 p_point, double p_height,
 
 bool CrimsonRegionConditionPlan::needs_slope() const {
 	return data->slope;
+}
+
+bool CrimsonRegionConditionPlan::has_inside_falloff() const {
+	return data->inside_falloff;
 }
 
 double CrimsonRegionConditionPlan::selected(int p_term, Vector2 p_point, double p_height, double p_slope) const {

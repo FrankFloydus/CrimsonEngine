@@ -282,7 +282,7 @@ SkyWeatherStateNative::ProfileWeights SkyWeatherStateNative::resolve_profile_wei
 		if (!zone) {
 			continue;
 		}
-		const double weight = zone->call("get_weather_weight", p_position);
+		const double weight = zone_influence * double(zone->call("get_weather_weight", p_position));
 		if (weight <= 0.0) {
 			continue;
 		}
@@ -484,9 +484,26 @@ void SkyWeatherStateNative::refresh_collected_view(Camera3D *camera, bool preser
 	view_modifier_weights = camera && !zone_ids.empty() ? sample_modifier_weights_native(camera->get_global_position()) : current_modifier_weights;
 }
 
+void SkyWeatherStateNative::advance_play_preset(double p_delta) {
+	// Ease regional weather back in after a preset starts the global simulation.
+	constexpr double RETURN_SECONDS = 5.0;
+	zone_influence = Math::min(1.0, zone_influence + p_delta / RETURN_SECONDS);
+}
+
+void SkyWeatherStateNative::lock_play_weather_at(Vector3 p_position) {
+	// Preserve the complete boundary blend, including its material/sky modifiers.
+	clear_transition();
+	current_profile_weights = resolve_profile_weights(p_position);
+	current_modifier_weights = sample_modifier_weights_native(p_position);
+	current = sample_at(p_position, false, false, false);
+	zone_influence = 0.0;
+	zone_ids.clear();
+	reset_starting_conditions();
+}
+
 void SkyWeatherStateNative::collect_zones(const Ref<World3D> &world, SceneTree *tree) {
 	zone_ids.clear();
-	if (!tree) {
+	if (!tree || zone_influence == 0.0) {
 		return;
 	}
 	const Array nodes = tree->get_nodes_in_group(ZONE_GROUP);
@@ -532,7 +549,7 @@ Dictionary SkyWeatherStateNative::sample_modifier_weights_native(Vector3 positio
 		if (!zone) {
 			continue;
 		}
-		const double weight = zone->call("get_weather_weight", position);
+		const double weight = zone_influence * double(zone->call("get_weather_weight", position));
 		if (weight <= 0.0) {
 			continue;
 		}
@@ -573,7 +590,7 @@ Channels SkyWeatherStateNative::sample_at_internal(Vector3 position, bool preser
 		if (exclude_radial_storms && radial) {
 			continue;
 		}
-		const double weight = zone->call("get_weather_weight", position);
+		const double weight = zone_influence * double(zone->call("get_weather_weight", position));
 		if (weight <= 0.0) {
 			continue;
 		}
