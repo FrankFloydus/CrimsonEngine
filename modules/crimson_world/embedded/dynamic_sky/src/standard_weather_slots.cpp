@@ -57,7 +57,8 @@ void MultiSlots::refresh(MultiMeshInstance3D *p_geometry, const Ref<Resource> &p
 	const uint64_t id = p_geometry->get_instance_id();
 	const Ref<MultiMesh> multimesh = p_geometry->get_multimesh();
 	const Ref<Mesh> source = multimesh.is_valid() ? multimesh->get_mesh() : Ref<Mesh>();
-	if (!bool(p_geometry->get_meta(BATCH, false)) || p_geometry->get_material_override().is_valid() || source.is_null()) {
+	const bool managed = bool(p_geometry->get_meta(BATCH, false)) || bool(p_geometry->get_meta("_crimson_directional_batch", false));
+	if (!managed || p_geometry->get_material_override().is_valid() || source.is_null()) {
 		release_geometry(id);
 		return;
 	}

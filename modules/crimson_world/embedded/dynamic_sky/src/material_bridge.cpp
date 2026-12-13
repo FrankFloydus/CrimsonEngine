@@ -351,6 +351,7 @@ void sync_authored_snow(const Ref<ShaderMaterial> &p_material, const Ref<Resourc
 	const Ref<Texture2D> normal = p_projection->get("normal_texture");
 	const Ref<Texture2D> detail = p_projection->get("detail_normal_texture");
 	Bridge::set_parameter(p_material, "authored_snow_direction", p_projection->get("direction"));
+	Bridge::set_parameter(p_material, "authored_snow_roughness_channel", p_projection->get_meta("_directional_roughness_channel", 0));
 	Bridge::set_parameter(p_material, "authored_snow_coverage", Vector4(
 			p_projection->get("coverage"), std::cos(Math::deg_to_rad(double(p_projection->get("maximum_slope_degrees")))),
 			p_projection->get("edge_softness"), p_projection->get("base_fade_metres")));

@@ -50,7 +50,7 @@
 #include "crimson_water_profile.h"
 #include "crimson_water_surface_material.h"
 #include "player_character.h"
-#include "snow_projection.h"
+#include "directional_material.h"
 #include "streaming_world.h"
 #include "streaming_world_landmark.h"
 
@@ -93,6 +93,7 @@ void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_CLASS(WaterProfile);
 		GDREGISTER_CLASS(FoliageType);
 		GDREGISTER_CLASS(SnowProjection);
+		GDREGISTER_CLASS(DirectionalMaterial);
 		GDREGISTER_CLASS(MountainGenerator);
 		GDREGISTER_CLASS(RockFormation);
 		GDREGISTER_CLASS(CliffScree);

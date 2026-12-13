@@ -32,6 +32,7 @@
 
 #ifdef TOOLS_ENABLED
 #include "../crimson_region_conditions.h"
+#include "../directional_material.h"
 #include "test_region_conditions.h"
 #include "../crimson_region_generation.h"
 #include "../streaming_world.h"
@@ -40,6 +41,26 @@
 #include "tests/test_macros.h"
 
 namespace TestRegionGeneration {
+TEST_CASE("[CrimsonWorld][DirectionalMaterial] Projection preserves shared bases and uses texture set scale") {
+	Ref<StandardMaterial3D> surface;
+	surface.instantiate();
+	surface->set_uv1_scale(Vector3(0.5, 0.5, 0.5));
+	surface->set_albedo(Color(0.25, 0.5, 0.75));
+	Ref<DirectionalMaterial> projection;
+	projection.instantiate();
+	projection->use_texture_set(surface);
+	CHECK(projection->get_albedo_color() == surface->get_albedo());
+	CHECK(projection->get_texture_repeat_metres() == 2.0f);
+	Ref<WeatherMaterial3D> base;
+	base.instantiate();
+	const Ref<WeatherMaterial3D> coated = projection->project_onto(base);
+	CHECK(coated != base);
+	CHECK(coated->get_authored_snow_projection().ptr() == projection.ptr());
+	CHECK_FALSE(coated->is_weather_enabled());
+	CHECK(base->is_weather_enabled());
+	CHECK(base->get_authored_snow_projection().is_null());
+}
+
 static Array rectangle(int p_left, int p_right) {
 	return { Array{ p_left, -64 }, Array{ p_right, -64 }, Array{ p_right, 64 }, Array{ p_left, 64 } };
 }
