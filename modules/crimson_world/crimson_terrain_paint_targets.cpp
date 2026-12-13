@@ -168,7 +168,7 @@ PackedStringArray Terrain::get_paint_target_keys() const {
 	PackedStringArray custom;
 	for (const KeyValue<Variant, Variant> &entry : paint_target_maps) {
 		const StringName key = entry.key;
-		if (material_slot(key) < 0) {
+		if (material_slot(key) < 0 && !_is_generated_cut(key)) {
 			custom.push_back(key);
 		}
 	}
@@ -612,7 +612,7 @@ bool Terrain::configure_named_paint_material(const Ref<ShaderMaterial> &p_materi
 }
 
 void Terrain::load_streaming_paint_targets(const Ref<Image> &p_distant_heightfield) {
-	if (_has_height_data() || paint_target_materials.is_empty() || p_distant_heightfield.is_null() ||
+	if (_has_height_data() || p_distant_heightfield.is_null() ||
 			!p_distant_heightfield->has_meta(SNAME("terrain_paint_target_state"))) {
 		return;
 	}
@@ -920,7 +920,7 @@ PackedByteArray Terrain::_compose_paint_layer_block(Vector2i p_block, const Stri
 		if (use_advanced && !subtractive) {
 			for (const KeyValue<Variant, Variant> &target : targets) {
 				// Subtraction applies to the peer's own output. Its authored coverage still weights the group.
-				if (StringName(target.key) != p_target && !is_deleted_paint_target(target.key) && _paint_blend_group_key(target.key) == group) {
+				if (StringName(target.key) != p_target && !_is_generated_cut(target.key) && !is_deleted_paint_target(target.key) && _paint_blend_group_key(target.key) == group) {
 					const PackedByteArray samples = Dictionary(target.value).get(p_block, PackedByteArray());
 					if (!samples.is_empty()) {
 						peers.push_back(samples);
@@ -1309,6 +1309,7 @@ void Terrain::_refresh_paint_target_cells(const Rect2i &p_target_region, bool p_
 			_refresh_paint_edit_layers(p_target_region);
 			return;
 		}
+		_refresh_generated_cuts(p_target_region);
 		const real_t fine_scale = real_t(PAINT_SEGMENTS_PER_CELL) / get_paint_segments_per_cell();
 		const Vector2i limit = cell_count * PAINT_SEGMENTS_PER_CELL;
 		const Vector2i first = Vector2i((Vector2(p_target_region.position - Vector2i(1, 1)) * fine_scale).floor()).max(Vector2i());
@@ -1796,7 +1797,7 @@ Rect2i Terrain::_edit_paint_samples(const StringName &p_layer, const Rect2i &p_t
 			(!legacy_paint_weights.is_empty() || !fine_paint_weights.is_empty());
 	// Missing blocks of an independent RGB layer start at zero. Legacy
 	// coverage and the implicit base still need their authored defaults.
-	const bool zero_default = material_slot(p_layer) > 0 && !legacy_source;
+	const bool zero_default = _is_generated_cut(p_layer) || (material_slot(p_layer) > 0 && !legacy_source);
 	if (p_allocated_only && blocks.is_empty() && !legacy_source) {
 		return Rect2i();
 	}
@@ -2306,16 +2307,35 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 	const bool exclusive = p_exclusive_mode == 2 || (p_exclusive_mode == 0 && p_alternate) || (p_exclusive_mode == 1 && !p_alternate);
 	const StringName group = _paint_blend_group_key(target);
 	Vector<StringName> affected;
-	if (restore_automatic) {
+	// Restore affects only this active edit layer. Explicit base hides the
+	// generated result without destroying any underlying eraser masks.
+	const bool kit = sculpt_session && editor_paint_stroke_active;
+	const bool base_cover = kit && sculpt_session->cover_base;
+	const StringName cut = kit ? sculpt_session->cut_key : StringName();
+	if (restore_automatic || (base_cover && !p_inverted)) {
 		for (const String &key : get_paint_target_keys()) {
 			if (key != "base" && !is_deleted_paint_target(key)) {
 				affected.push_back(StringName(key));
 			}
 		}
-	} else {
-		affected.push_back(target);
 	}
-	if (!restore_automatic && !p_inverted && exclusive && !group.is_empty()) {
+	if (restore_automatic && kit) {
+		for (const KeyValue<Variant, Variant> &entry : sculpt_session->paint_pass_sources) {
+			if (_is_generated_cut(entry.key)) {
+				affected.push_back(entry.key);
+			}
+		}
+	} else if (base_cover) {
+		affected.push_back(SNAME("__region_cut_base"));
+	} else if (!restore_automatic) {
+		if (p_layer != 0 || !kit) {
+			affected.push_back(target);
+		}
+		if (p_inverted && !cut.is_empty() && _generated_source().is_valid()) {
+			affected.push_back(cut);
+		}
+	}
+	if (!restore_automatic && !base_cover && !p_inverted && exclusive && !group.is_empty()) {
 		for (const String &key : get_paint_target_keys()) {
 			const StringName peer(key);
 			if (peer != target && !is_deleted_paint_target(peer) && _paint_blend_group_key(peer) == group) {
@@ -2333,13 +2353,44 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 	const bool inherits_legacy = paint_edit_layer_base == 0 || height_edit_layers.get_selected_layer() == paint_edit_layer_base;
 	// Exclusive peers lose only incremental gains, including at full opacity.
 	PackedByteArray additions;
-	if (!restore_automatic && (stroke_limited || cap < MAX_WEIGHT) && affected.size() > 1) {
+	if (!restore_automatic && !base_cover && !p_inverted && (stroke_limited || cap < MAX_WEIGHT) && affected.size() > 1) {
 		ERR_FAIL_COND(additions.resize_initialized(brush.size()) != OK);
 	}
 	uint8_t *gains = additions.ptrw();
 	Rect2i dirty;
 	for (const StringName &layer : affected) {
-		const bool inverted = restore_automatic || p_inverted || layer != target;
+		const bool correction = _is_generated_cut(layer);
+		// Subtraction only owns texels in the selected material's footprint.
+		// A sweep over empty ground must not hide a future stamp there.
+		PackedByteArray footprint;
+		Vector2i extent;
+		Vector2 step_uv;
+		Vector2 origin_uv;
+		if (correction && !restore_automatic && !base_cover) {
+			const Ref<Resource> generated = _generated_source();
+			const Array weights = generated->get_meta(SNAME("weights"), Array());
+			const PackedStringArray paths = generated->get_meta(SNAME("surface_paths"), PackedStringArray());
+			const Array materials = generated->get_meta(SNAME("materials"), Array());
+			const Vector4 uv = generated->get_meta(SNAME("uv"), Vector4());
+			for (int i = 0; i < MIN(weights.size(), materials.size()); ++i) {
+				const Ref<Material> material = materials[i];
+				const String path = i < paths.size() ? paths[i] : (material.is_valid() ? material->get_path() : String());
+				const Ref<Image> image = weights[i];
+				if (path == sculpt_session->paint_path && image.is_valid() && !image->is_empty()) {
+					extent = image->get_size();
+					footprint = image->get_data();
+					step_uv = Vector2(uv.x, uv.y) * Vector2(extent) * cell_size / pitch;
+					origin_uv = Vector2(uv.z, uv.w) * Vector2(extent) - Vector2(0.5, 0.5);
+					break;
+				}
+			}
+			if (footprint.is_empty()) {
+				continue;
+			}
+		}
+		const StringName permission_target = correction ? target : layer;
+		const bool inverted = correction ? (restore_automatic || (base_cover && p_inverted)) :
+				(restore_automatic || p_inverted || base_cover || layer != target);
 		HashMap<Vector2i, PaintStrokeSample> *originals = !stroke_limited && paint_stroke_startup_slowdown && !p_use_target_value && !restore_automatic ? &paint_stroke_originals[layer] : nullptr;
 		const bool use_source = stroke_limited && !(gains && inverted);
 		const Dictionary pass_blocks = use_source ? Dictionary(sculpt_session->paint_pass_sources.get(layer, Dictionary())) : Dictionary();
@@ -2354,6 +2405,16 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 			const float weight = coverage[local.y * bounds.size.x + local.x];
 			if (weight <= 0.0 || !_has_component_at_sample(p_position, get_paint_segments_per_cell())) {
 				return p_previous;
+			}
+			if (!footprint.is_empty()) {
+				const Vector2i last = extent - Vector2i(1, 1);
+				const Vector2i a = Vector2i((Vector2(p_position) * step_uv + origin_uv).floor()).clamp(Vector2i(), last);
+				const Vector2i b = (a + Vector2i(1, 1)).min(last);
+				const uint8_t *pixels = footprint.ptr();
+				if (!(pixels[a.y * extent.x + a.x] || pixels[a.y * extent.x + b.x] ||
+							pixels[b.y * extent.x + a.x] || pixels[b.y * extent.x + b.x])) {
+					return p_previous;
+				}
 			}
 			int source = p_previous;
 			if (use_source) {
@@ -2387,7 +2448,7 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 						const Vector2i component(x, y);
 						bool *can_paint = allowed.getptr(component);
 						if (!can_paint) {
-							const bool editable = is_editor_terrain_component_loaded(component) && _paint_target_can_edit_component(layer, component, p_restriction, p_max_layers);
+							const bool editable = is_editor_terrain_component_loaded(component) && (correction || _paint_target_can_edit_component(permission_target, component, p_restriction, p_max_layers));
 							can_paint = &allowed.insert(component, editable)->value;
 						}
 						can_edit = *can_paint;
@@ -2399,7 +2460,7 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 			}
 			const int index = local.y * bounds.size.x + local.x;
 			uint8_t edited;
-			if (!inverted && p_use_target_value) {
+			if (!inverted && !correction && p_use_target_value) {
 				const float amount = weight * strength / MAX_WEIGHT;
 				const float value = Math::lerp(float(source), float(target_weight), amount);
 				if (stroke_limited) {
@@ -2414,7 +2475,7 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 				edited = uint8_t(CLAMP(next, 0, MAX_WEIGHT));
 			}
 			if (p_restriction == 3) {
-				edited = restrict_paint_allow_list_weight(*this, layer, p_position, p_previous, edited, allow_list);
+				edited = restrict_paint_allow_list_weight(*this, permission_target, p_position, p_previous, edited, allow_list);
 			}
 			if (gains && !inverted) {
 				gains[index] = MAX(0, int(edited) - p_previous);
@@ -2422,6 +2483,9 @@ void Terrain::apply_editor_paint_tick(const Vector<Vector3> &p_points, real_t p_
 			return edited;
 		});
 		if (changed.has_area()) {
+			if (correction && kit) {
+				sculpt_session->edited_cuts.insert(layer);
+			}
 			dirty = dirty.has_area() ? dirty.merge(changed) : changed;
 		}
 	}

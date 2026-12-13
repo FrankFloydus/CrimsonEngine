@@ -31,6 +31,8 @@
 #pragma once
 
 #ifdef TOOLS_ENABLED
+#include "../crimson_region_conditions.h"
+#include "../crimson_region_generation.h"
 #include "../streaming_world.h"
 
 #include "core/io/image.h"
@@ -183,6 +185,275 @@ TEST_CASE("[CrimsonWorld][Terrain] Region generation handles empty coverage and 
 	CHECK_FALSE(bool(StreamingWorld::generate_region_textures({}, Rect2(0, 0, 1, 1), { 0, 0, 0 }, Vector2i(2, 2), Vector2i(2, 2))["ok"]));
 	CHECK_FALSE(bool(flat({}, Rect2(0, 0, 1, 1), Vector2i(1, 2))["ok"]));
 	CHECK_FALSE(bool(flat({}, Rect2())["ok"]));
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation diagnostic slope is reversible before material aggregation") {
+	Dictionary child = texture("sand", 0);
+	Dictionary threshold{ { "function", "GetSlope" }, { "op", "<=" }, { "value", 15.0 } };
+	child["conditions"] = Array{ threshold };
+	Dictionary row = region({ texture("sand"), child });
+	row["_inspect_texture"] = 1;
+	row["_inspect_term"] = 0;
+	const auto ramp = [&]() {
+		return StreamingWorld::generate_region_textures({ row }, Rect2(-2, 0, 4, 2), { 0, 2, 0, 2 }, Vector2i(2, 2), Vector2i(9, 3));
+	};
+	const Dictionary a = ramp();
+	REQUIRE(bool(a["ok"]));
+	const Dictionary first = a["diagnostic"];
+	const Ref<Image> rejected = first["selected"];
+	const Ref<Image> available = first["available"];
+	REQUIRE(rejected.is_valid());
+	CHECK(rejected->get_pixel(4, 1).get_r8() == 0);
+	CHECK(available->get_pixel(4, 1).get_r8() == 255);
+	threshold["value"] = 35.0;
+	const Dictionary b = ramp();
+	const Dictionary second = b["diagnostic"];
+	const Ref<Image> accepted = second["result"];
+	CHECK(accepted->get_pixel(4, 1).get_r8() == 255);
+	CHECK(channel(a, "sand")->get_data() == channel(b, "sand")->get_data());
+	threshold["value"] = 15.0;
+	const Dictionary third = ramp()["diagnostic"];
+	const Ref<Image> restored = third["selected"];
+	CHECK(rejected->get_data() == restored->get_data());
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation shares typed geometry and rejects invalid groups and contexts") {
+	const Array descriptors = CrimsonRegionConditionPlan::catalog();
+	REQUIRE(descriptors.size() == 9);
+	int geometry = 0;
+	for (const Dictionary descriptor : descriptors) {
+		const Array contexts = descriptor["contexts"];
+		CHECK(contexts.has("Terrain Generation"));
+		geometry += contexts.has("World Geometry");
+	}
+	CHECK(geometry == 5);
+	Dictionary steep{ { "function", "GetSlope" }, { "op", ">" }, { "value", 25 } };
+	Dictionary disabled{ { "function", "GetTerrainHeight" }, { "op", "<" }, { "value", 200 }, { "enabled", false } };
+	Dictionary group{ { "group", "any" }, { "not", true }, { "items", Array{ steep, disabled } } };
+	Dictionary rule = texture("grass");
+	rule["conditions"] = Array{ group };
+	const Array rows = { region({ rule }) };
+	const Dictionary compiled = CrimsonRegionConditionPlan::prepare(rows, 0, 0, false, {}, {}, {});
+	REQUIRE(bool(compiled["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = compiled["plan"];
+	CHECK(plan->sample({}, -10, 25, -1) == 1.0);
+	CHECK(plan->sample({}, -10, 26, -1) < 0);
+	steep["enabled"] = false;
+	CHECK(channel(flat(rows), "grass").is_valid());
+	group["items"] = Array();
+	CHECK_FALSE(bool(flat(rows)["ok"]));
+	group["items"] = Array{ Dictionary{ { "function", "GetDistanceToParent" }, { "op", "<" }, { "value", 4 } } };
+	CHECK_FALSE(bool(flat(rows)["ok"]));
+	CHECK(plan->sample({}, -10, 26, -1) < 0);
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Visual guides sample the saved height grid and both contour levels") {
+	Dictionary rule = texture("grass");
+	rule["conditions"] = Array{ Dictionary{ { "function", "GetTerrainHeight" }, { "op", "between" }, { "value", 2 }, { "high", 6 } } };
+	const Dictionary compiled = CrimsonRegionConditionPlan::prepare({ region({ rule }) }, 0, 0, false, Rect2(-8, 0, 8, 8), {}, {});
+	REQUIRE(bool(compiled["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = compiled["plan"];
+	const Dictionary guide = plan->visual_guide(0, { 0, 8, 0, 8 }, Vector2i(2, 2));
+	const PackedFloat32Array start = guide["start_lines"];
+	const PackedFloat32Array end = guide["end_lines"];
+	REQUIRE(start.size() == 64 * 4);
+	REQUIRE(end.size() == start.size());
+	CHECK(start[0] == -6);
+	CHECK(end[0] == -2);
+	CHECK(PackedFloat32Array(guide["samples"])[32] == 4);
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation resolves merged boundaries corners and influence factors") {
+	Dictionary curve{ { "function", "GetDistanceToRegionBoundary" }, { "low", 2 }, { "high", 10 }, { "descending", true } };
+	Dictionary rule = texture("grass");
+	rule["influences"] = Array{ curve };
+	Dictionary row = region({ rule });
+	row["points"] = PackedVector2Array{ Vector2(0, 0), Vector2(10, 0), Vector2(12, 0), Vector2(12, 20), Vector2(0, 20) };
+	row["areas"] = Array{ PackedVector2Array{ Vector2(8, 0), Vector2(8, 20), Vector2(20, 20), Vector2(20, 0) } };
+	const auto compile = [&]() {
+		return CrimsonRegionConditionPlan::prepare({ row }, 0, 0, false, {}, {}, {});
+	};
+	const Dictionary prepared = compile();
+	REQUIRE(bool(prepared["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = prepared["plan"];
+	CHECK(plan->sample(Vector2(2, 10), 0, 0, -1) == 1.0);
+	CHECK(plan->sample(Vector2(6, 10), 0, 0, -1) == 0.5);
+	CHECK(plan->sample(Vector2(10, 10), 0, 0, -1) == 0.0);
+	curve["strength"] = 0.5;
+	curve["curve"] = "smooth";
+	const Ref<CrimsonRegionConditionPlan> half = compile()["plan"];
+	CHECK(half->sample(Vector2(6, 10), 0, 0, -1) == 0.75);
+	CHECK(half->sample(Vector2(10, 10), 0, 0, -1) == 0.5);
+	curve["function"] = "GetDistanceToRegionCorner";
+	const Ref<CrimsonRegionConditionPlan> corner = compile()["plan"];
+	const Dictionary guide = corner->visual_guide(0, {}, {});
+	CHECK(PackedFloat32Array(guide["refs"]).size() == 16);
+	const PackedFloat32Array perimeter = guide["outline"];
+	REQUIRE(perimeter.size() >= 16);
+	for (int i = 0; i < perimeter.size(); i += 4) {
+		const float x = (perimeter[i] + perimeter[i + 2]) * 0.5f;
+		const float z = (perimeter[i + 1] + perimeter[i + 3]) * 0.5f;
+		CHECK((x == 0 || x == 20 || z == 0 || z == 20));
+	}
+	CHECK(double(guide["low"]) == 2.0);
+	CHECK(double(guide["high"]) == 10.0);
+	CHECK(corner->visual_guide(1, {}, {}).is_empty());
+	CHECK(corner->sample(Vector2(10, 0), 0, 0, -1) == 0.5);
+	CHECK(corner->sample(Vector2(20, 0), 0, 0, -1) == 1.0);
+	curve["args"] = Dictionary{ { "corner", Array{ 0.0, 0.0 } } };
+	curve["strength"] = 1.0;
+	curve["high"] = 20;
+	const Ref<CrimsonRegionConditionPlan> fixed = compile()["plan"];
+	REQUIRE(fixed.is_valid());
+	CHECK(Array(fixed->visual_guide(0, {}, {})["origin"]).size() == 2);
+	double previous = 1;
+	for (int x = 0; x <= 20; ++x) {
+		const double value = fixed->sample(Vector2(x, 0), 0, 0, -1);
+		CHECK(value <= previous);
+		previous = value;
+	}
+	CHECK(previous == 0.0);
+	curve["args"] = Dictionary{ { "corner", Array{ 8, 0 } } };
+	CHECK_FALSE(bool(compile()["ok"]));
+	curve["high"] = 1;
+	CHECK_FALSE(bool(compile()["ok"]));
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation indexes resolved sources and treats missing neighbours separately") {
+	Dictionary args{ { "source", "tree" }, { "radius", 5 } };
+	Dictionary nearby{ { "function", "GetDistanceToObject" }, { "args", args }, { "op", "<=" }, { "value", 5 } };
+	Dictionary first{ { "rule_id", "tree" } };
+	Dictionary second{ { "rule_id", "flower" }, { "conditions", Array{ nearby } } };
+	Dictionary row{ { "objects", Array{ first, second } } };
+	PackedVector2Array positions{ Vector2(-2, 0), Vector2(2, 0) };
+	for (int i = 0; i < 32; ++i) {
+		positions.push_back(Vector2(80 + i, 12));
+	}
+	const Dictionary sources{ { "tree", positions } };
+	const auto compile = [&]() {
+		return CrimsonRegionConditionPlan::prepare({ row }, 0, 1, true, Rect2(-10, -10, 20, 20), {}, sources);
+	};
+	const Dictionary compiled = compile();
+	REQUIRE(bool(compiled["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = compiled["plan"];
+	CHECK(PackedFloat32Array(plan->visual_guide(0, {}, {})["refs"]).size() == 8);
+	const PackedFloat32Array result = plan->sample_batch({ Vector2(-7, 0), Vector2(7, 0), Vector2(8, 0) }, { 0, 0, 0 }, { 0, 0, 0 }, {});
+	REQUIRE(result.size() == 3);
+	CHECK(result[0] == 1);
+	CHECK(result[1] == 1);
+	CHECK(result[2] == -1);
+	const Array details = plan->inspect(Vector2(8, 0), 0, 0, -1)["terms"];
+	REQUIRE(details.size() == 1);
+	const Dictionary item = details[0];
+	CHECK_FALSE(bool(item["match"]));
+	CHECK(item["raw"].get_type() == Variant::NIL);
+	args["source"] = "flower";
+	CHECK_FALSE(bool(compile()["ok"]));
+	args["source"] = "removed";
+	CHECK_FALSE(bool(compile()["ok"]));
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation applies patches at full density and preserves parent coverage") {
+	Dictionary child = texture("grass", 0);
+	Dictionary distribution{ { "mode", "patches" }, { "scale", 4.0 }, { "strength", 1.0 } };
+	child["distribution"] = distribution;
+	const Array rows = { region({ texture("base"), child }) };
+	const Dictionary output = flat(rows, Rect2(-32, -32, 64, 64), Vector2i(65, 65));
+	const Ref<Image> base = channel(output, "base");
+	const Ref<Image> grass = channel(output, "grass");
+	REQUIRE(base.is_valid());
+	REQUIRE(grass.is_valid());
+	for (int i = 0; i < 65 * 65; ++i) {
+		CHECK(base->ptr()[i] + grass->ptr()[i] == 255);
+	}
+	const Ref<Image> left = channel(flat(rows, Rect2(-32, -32, 32, 64), Vector2i(33, 65)), "grass");
+	REQUIRE(left.is_valid());
+	for (int i = 0; i < 65; ++i) {
+		CHECK(left->ptr()[i * 33 + 32] == grass->ptr()[i * 65 + 32]);
+	}
+	distribution["strength"] = 0.0;
+	CHECK(channel(flat(rows), "base").is_null());
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation registers an independent consumer and isolates preview terms in batches") {
+	CrimsonRegionConditionRegistry registry;
+	CHECK_FALSE(registry.register_context("Survey", { "GetSlope", "Unknown" }));
+	CHECK(registry.register_context("Survey", { "GetSlope", "GetTerrainHeight" }));
+	CHECK_FALSE(registry.register_context("Survey", { "GetSlope" }));
+	int registered = 0;
+	for (const Dictionary descriptor : registry.catalog()) {
+		registered += Array(descriptor["contexts"]).has("Survey");
+	}
+	CHECK(registered == 2);
+	for (const Dictionary descriptor : CrimsonRegionConditionPlan::catalog()) {
+		CHECK_FALSE(Array(descriptor["contexts"]).has("Survey"));
+	}
+
+	Dictionary condition{ { "function", "GetSlope" }, { "op", "<=" }, { "value", 15 } };
+	Dictionary influence{ { "function", "GetDistanceToParent" }, { "low", 2 }, { "high", 10 }, { "descending", true } };
+	Dictionary child{ { "parent", 0 }, { "conditions", Array{ condition } }, { "influences", Array{ influence } } };
+	Dictionary row{ { "objects", Array{ Dictionary(), child } } };
+	const Dictionary compiled = CrimsonRegionConditionPlan::prepare({ row }, 0, 1, true, {}, {}, {});
+	REQUIRE(bool(compiled["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = compiled["plan"];
+	const PackedVector2Array points{ Vector2(), Vector2(1, 0), Vector2(2, 0) };
+	const PackedVector2Array preview = plan->preview_batch(points, { 0, 0, 0 }, { 15, 16, 15 }, { 2, 6, 10 }, 1);
+	REQUIRE(preview.size() == 3);
+	CHECK(preview[0] == Vector2(1, 1));
+	CHECK(preview[1] == Vector2(-1, 0.5));
+	CHECK(preview[2] == Vector2(0, 0));
+	CHECK(plan->sample({}, 0, 15, -1) == -1);
+	CHECK(plan->preview_batch(points, {}, {}, {}, -2).is_empty());
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Region generation snapshots generated masks and rejects invalid values") {
+	const Ref<Image> image = Image::create_from_data(2, 2, false, Image::FORMAT_R8, { 0, 255, 0, 255 });
+	const Dictionary masks{ { "sand", image } };
+	Dictionary condition{ { "function", "GetLandscapeTextureWeight" }, { "args", Dictionary{ { "texture", "sand" } } }, { "op", ">=" }, { "value", 0.5 } };
+	Dictionary rule{ { "conditions", Array{ condition } } };
+	const Dictionary row{ { "objects", Array{ rule } } };
+	const auto compile = [&]() {
+		return CrimsonRegionConditionPlan::prepare({ row }, 0, 0, true, Rect2(-2, -2, 4, 4), masks, {});
+	};
+	const Dictionary compiled = compile();
+	REQUIRE(bool(compiled["ok"]));
+	const Ref<CrimsonRegionConditionPlan> plan = compiled["plan"];
+	image->fill(Color(0, 0, 0));
+	CHECK(plan->sample(Vector2(), 0, 0, 0) == 1.0);
+	CHECK(plan->sample(Vector2(-1, 0), 0, 0, 0) == -1.0);
+	condition["value"] = 50;
+	CHECK_FALSE(bool(compile()["ok"]));
+	condition["value"] = Math::NaN;
+	CHECK_FALSE(bool(compile()["ok"]));
+	condition["value"] = "0.5";
+	CHECK_FALSE(bool(compile()["ok"]));
+}
+
+TEST_CASE("[CrimsonWorld][Terrain] Joint footprints include both samples of a shared edge") {
+	const Vector2i size(65, 65);
+	PackedByteArray west;
+	for (int side = 0; side < 2; side++) {
+		const int edge = side == 0 ? 64 : 0;
+		const Rect2 bounds(side == 0 ? -16 : 0, 0, 16, 16);
+		Dictionary stamp{ { "index", 0 }, { "center", Vector2(0.25 * edge, 8) }, { "radius", 2 },
+			{ "first", Vector2i(MAX(0, edge - 8), 24) }, { "last", Vector2i(MIN(64, edge + 8), 40) } };
+		CHECK_FALSE(bool(paint_crimson_region_footprints(Array{ stamp }, bounds, size, Array(), 1)["ok"]));
+		stamp["shared_border"] = true;
+		Dictionary result = paint_crimson_region_footprints(Array{ stamp }, bounds, size, Array(), 1);
+		REQUIRE(bool(result["ok"]));
+		REQUIRE(result.has("weights"));
+		Ref<Image> mask = Array(result["weights"])[0];
+		REQUIRE(mask.is_valid());
+		const PackedByteArray pixels = mask->get_data();
+		CHECK(pixels[32 * 65 + edge] == 255);
+		if (side == 0) {
+			west = pixels;
+		} else {
+			for (int z = 0; z < 65; z++) {
+				CHECK(west[z * 65 + 64] == pixels[z * 65]);
+			}
+		}
+	}
 }
 } // namespace TestRegionGeneration
 #endif

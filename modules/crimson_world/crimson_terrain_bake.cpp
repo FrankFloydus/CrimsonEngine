@@ -322,7 +322,7 @@ Error Terrain::_save_distant_heightfield(const String &p_path, ResourceUID::ID p
 	if (!paint_weights.is_empty()) {
 		image->set_meta(SNAME("terrain_paint_weights"), paint_weights);
 	}
-	if (!paint_target_materials.is_empty() && !paint_target_maps.is_empty()) {
+	if ((!paint_target_materials.is_empty() || _has_generated_cuts()) && !paint_target_maps.is_empty()) {
 		_write_paint_target_state(image);
 		if (!fine_paint_weights.is_empty()) {
 			image->set_meta(SNAME("terrain_fine_paint_weights"), fine_paint_weights);
@@ -567,7 +567,7 @@ Error Terrain::_save_terrain(bool p_distant_only, bool p_foliage_only, TerrainSc
 	const bool save_ground = !p_foliage_only && !p_distant_only && (save_detailed || paint_palette_dirty);
 	// Material bindings live in the scene and ground material. Only terrain or
 	// paint data changes invalidate the distant heightfield's paint payload.
-	const bool save_streaming_paint = !paint_target_materials.is_empty() && save_heightfield;
+	const bool save_streaming_paint = (!paint_target_materials.is_empty() || _has_generated_cuts() || paint_target_state_dirty) && save_heightfield;
 	const bool save_distant = !p_foliage_only && (p_distant_only || save_detailed || save_streaming_paint || !FileAccess::exists(get_distant_heightfield_path()));
 	const bool save_foliage_data = !p_distant_only && (copy || foliage_dirty);
 	if (!save_ground && !save_heightfield && !save_distant && !save_foliage_data) {

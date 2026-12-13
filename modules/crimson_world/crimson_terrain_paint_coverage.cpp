@@ -564,6 +564,7 @@ Error Terrain::_load_paint_weights(const Ref<Image> &p_heightfield) {
 	paint_target_groups = validated_groups;
 	paint_component_allow_list = validated_allow_list;
 	paint_target_state_dirty = false;
+	_refresh_generated_cuts();
 	return OK;
 }
 
@@ -689,6 +690,9 @@ void Terrain::set_paint_weights(const Dictionary &p_weights) {
 	paint_target_groups = next_groups;
 	paint_component_allow_list = next_allow_list;
 	paint_target_state_dirty |= target_maps_changed || target_rules_changed;
+	if (target_maps_changed) {
+		_refresh_generated_cuts();
+	}
 	_update_painted_cells(changed);
 	if (target_rules_changed) {
 		emit_signal(SNAME("paint_layers_changed"));

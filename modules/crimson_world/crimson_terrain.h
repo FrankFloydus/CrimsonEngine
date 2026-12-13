@@ -250,6 +250,14 @@ private:
 	Dictionary fine_paint_weights;
 	Dictionary legacy_paint_weights;
 	Dictionary paint_target_maps;
+	// Persistent retouches share the sparse paint blocks and edit-layer history.
+	// Keep them out of material palettes and legacy RGB projections.
+	static StringName _generated_cut_key(const String &p_path);
+	static bool _is_generated_cut(const StringName &p_key);
+	bool _has_generated_cuts() const;
+	void _refresh_generated_cuts(const Rect2i &p_area = Rect2i()) const;
+	Ref<Resource> _generated_source() const;
+	PackedFloat32Array _generated_weights_at(Vector2 p_cell_position) const;
 	PackedStringArray imported_paint_target_keys;
 	PackedStringArray deleted_paint_target_keys;
 	Dictionary paint_edit_layer_maps;
@@ -749,6 +757,11 @@ private:
 		Dictionary paint_pass_sources;
 		bool paint_pass_inverted = false;
 		int paint_slot = -1;
+		String paint_path;
+		StringName cut_key;
+		HashSet<StringName> edited_cuts;
+		bool cover_base = false;
+		Dictionary stroke_palette;
 		bool paint_changed = false;
 		StringName tool;
 		Dictionary settings;
@@ -1104,6 +1117,7 @@ public:
 	void configure_automatic_profiles(const Ref<ShaderMaterial> &p_ground) const;
 #ifdef TOOLS_ENABLED
 	bool preview_auto_material(const String &p_path, const Ref<TerrainAutoMaterial> &p_draft);
+	Dictionary kit_generated_targets() const;
 	bool preview_generated_paint(const Ref<Resource> &p_data);
 	bool preview_region_materials(const Array &p_weights, const Array &p_profiles, const Vector4 &p_uv, const Ref<TerrainAutoMaterial> &p_world_default, bool p_active);
 	Ref<ShaderMaterial> get_auto_material_sample(const Ref<TerrainAutoMaterial> &p_profile);
@@ -1153,6 +1167,8 @@ public:
 	Variant sculpt_hit(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius) const;
 	bool sculpt_sample(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius, real_t p_strength, bool p_lower, real_t p_delta, bool p_begin, real_t p_falloff = 0.5, const StringName &p_tool = StringName(), const Dictionary &p_settings = Dictionary());
 	bool paint_sample(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius, real_t p_strength, bool p_erase, real_t p_delta, bool p_begin, const StringName &p_target, real_t p_falloff = 0.5, real_t p_opacity = 1.0, const StringName &p_tool = StringName(), const Dictionary &p_settings = Dictionary());
+	real_t kit_manual_coverage_at(Vector2 p_at) const;
+	real_t manual_paint_weights(const Vector2 &p_at, const Color &p_projected, const PackedStringArray &p_keys, StringName &r_picked, real_t &r_strongest) const;
 	StringName pick_paint_target(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius) const;
 	bool supports_live_height_texture() const { return landscape_quad_diagonal && inactive_terrain_components.is_empty() && height_visibility.is_empty(); }
 	bool update_live_height_texture(Vector2i p_cell, const Ref<ShaderMaterial> &p_ground) const;

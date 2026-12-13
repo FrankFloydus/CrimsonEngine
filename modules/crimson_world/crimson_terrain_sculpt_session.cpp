@@ -397,18 +397,16 @@ void Terrain::apply_landscape_sculpt_tick(const Vector<Vector3> &p_points, real_
 	apply_landscape_editor_sculpt(p_points, p_radius, p_lower ? -distance : distance, p_falloff, p_clay);
 }
 
-StringName Terrain::pick_paint_target(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius) const {
-	const Variant contact = sculpt_hit(p_origin, p_direction, p_radius);
-	if (contact.get_type() != Variant::VECTOR3) {
-		return StringName();
-	}
-	const Vector3 local = to_local(Vector3(contact) + sculpt_origin_offset(*this));
-	const Vector2 at = Vector2(local.x, local.z) / cell_size;
-	const Color projected = _project_paint_targets(at);
+real_t Terrain::kit_manual_coverage_at(Vector2 p_at) const {
+	StringName picked;
+	real_t strongest;
+	return MIN(real_t(1), manual_paint_weights(p_at, _project_paint_targets(p_at), get_visible_paint_target_keys(), picked, strongest));
+}
+
+real_t Terrain::manual_paint_weights(const Vector2 &at, const Color &projected, const PackedStringArray &keys, StringName &picked, real_t &strongest) const {
 	real_t sum = 0;
-	real_t strongest = 0;
-	StringName picked = SNAME("base");
-	const PackedStringArray keys = get_visible_paint_target_keys();
+	strongest = 0;
+	picked = SNAME("base");
 	for (int i = 1; i < keys.size(); ++i) {
 		const StringName key = keys[i];
 		if (is_deleted_paint_target(key) || get_paint_target_material(key).is_null()) {
@@ -421,7 +419,50 @@ StringName Terrain::pick_paint_target(const Vector3 &p_origin, const Vector3 &p_
 			picked = key;
 		}
 	}
-	return strongest > 1 - sum ? picked : SNAME("base");
+	return sum;
+}
+
+StringName Terrain::pick_paint_target(const Vector3 &p_origin, const Vector3 &p_direction, real_t p_radius) const {
+	const Variant contact = sculpt_hit(p_origin, p_direction, p_radius);
+	if (contact.get_type() != Variant::VECTOR3) {
+		return StringName();
+	}
+	const Vector3 local = to_local(Vector3(contact) + sculpt_origin_offset(*this));
+	const Vector2 at = Vector2(local.x, local.z) / cell_size;
+	const Color projected = _project_paint_targets(at);
+	real_t strongest;
+	StringName picked;
+	const PackedStringArray keys = get_visible_paint_target_keys();
+	const real_t sum = manual_paint_weights(at, projected, keys, picked, strongest);
+	const real_t available = MAX(real_t(0), 1 - sum);
+	real_t base = available;
+	const PackedFloat32Array generated = _generated_weights_at(at);
+	if (!generated.is_empty()) {
+		const Array paths = kit_generated_targets().keys();
+		for (int i = 0; i < MIN(paths.size(), generated.size()); ++i) {
+			const String path = paths[i];
+			const real_t amount = available * generated[i];
+			base -= amount;
+			if (amount <= 0) {
+				continue;
+			}
+			StringName key("@generated:" + path);
+			real_t contribution = amount;
+			for (int j = 1; j < keys.size(); ++j) {
+				const Ref<Material> material = get_paint_target_material(keys[j]);
+				if (material.is_valid() && material->get_path() == path && !is_deleted_paint_target(keys[j])) {
+					key = keys[j];
+					contribution += j < PAINT_LAYER_COUNT ? projected[j - 1] : _sample_paint_target(key, at);
+					break;
+				}
+			}
+			if (contribution > strongest) {
+				strongest = contribution;
+				picked = key;
+			}
+		}
+	}
+	return strongest > base ? picked : SNAME("base");
 }
 
 PackedVector3Array Terrain::sculpt_selection_points(int p_limit) const {
@@ -486,9 +527,37 @@ bool Terrain::_sample_terrain_brush(const Vector3 &p_origin, const Vector3 &p_di
 	SculptSession &session = *sculpt_session;
 	if (painting && !mask && p_begin) {
 		// Record selection is keyed by name, never by row in the Kit's sorted list.
-		const int slot = get_visible_paint_target_keys().find(String(p_target));
-		if (slot < 0 || is_deleted_paint_target(p_target) || (slot != 0 && get_paint_target_material(p_target).is_null())) {
+		const String requested = p_target;
+		const bool generated = requested.begins_with("@generated:") && p_tool == SNAME("paint");
+		session.cover_base = requested == "@base" && p_tool == SNAME("paint");
+		session.paint_path = String();
+		session.cut_key = StringName();
+		session.edited_cuts.clear();
+		session.stroke_palette = Dictionary();
+		const PackedStringArray keys = get_visible_paint_target_keys();
+		int slot = session.cover_base ? 0 : keys.find(requested);
+		if (generated) {
+			session.paint_path = requested.trim_prefix("@generated:");
+			if (!session.paint_path.begins_with("res://") || session.paint_path != session.paint_path.simplify_path()) {
+				return false;
+			}
+			// A negative dab needs no palette entry. A positive dab registers
+			// the material as part of this same undoable stroke below.
+			slot = 0;
+			for (int i = 1; i < keys.size(); ++i) {
+				const Ref<Material> material = get_paint_target_material(keys[i]);
+				if (material.is_valid() && material->get_path() == session.paint_path && !is_deleted_paint_target(keys[i])) {
+					slot = i;
+					break;
+				}
+			}
+		} else if (slot < 0 || is_deleted_paint_target(p_target) || (slot != 0 && get_paint_target_material(p_target).is_null())) {
 			return false;
+		} else if (slot != 0 && p_tool == SNAME("paint")) {
+			session.paint_path = get_paint_target_material(p_target)->get_path();
+		}
+		if (!session.paint_path.is_empty() && (generated || kit_generated_targets().has(session.paint_path))) {
+			session.cut_key = _generated_cut_key(session.paint_path);
 		}
 		session.paint_slot = slot;
 	}
@@ -503,8 +572,8 @@ bool Terrain::_sample_terrain_brush(const Vector3 &p_origin, const Vector3 &p_di
 	const bool component = landscape_editor_brush.shape == SCULPT_BRUSH_COMPONENT;
 	const int restriction = int(brush_option(settings, SNAME("restriction"), 0, 0, 3));
 	const int max_layers = int(brush_option(settings, SNAME("max_layers"), 0, 0, 64));
-	const bool restore = p_tool == SNAME("paint") && session.paint_slot == 0;
-	const int allow_action = !restore && p_tool == SNAME("paint") && restriction == 3 ? int(brush_option(settings, SNAME("allow_list_action"), 0, -1, 1)) : 0;
+	const bool restore = p_tool == SNAME("paint") && session.paint_slot == 0 && !session.cover_base && session.cut_key.is_empty();
+	const int allow_action = !restore && session.paint_slot > 0 && p_tool == SNAME("paint") && restriction == 3 ? int(brush_option(settings, SNAME("allow_list_action"), 0, -1, 1)) : 0;
 	if (component && allow_action != 0) {
 		return false;
 	}
@@ -577,6 +646,44 @@ bool Terrain::_sample_terrain_brush(const Vector3 &p_origin, const Vector3 &p_di
 	const bool slope = direction < 3 && !settings.has(SNAME("target_height")) && bool(settings.get(SNAME("match_slope"), false));
 	if (repick && !p_begin && !sample_landscape_flatten_target(points[0], slope, height_edit_layers_combined, session.path.write[0], session.path.write[1])) {
 		return false;
+	}
+	if (paint_pass && new_pass && session.paint_slot == 0 && !session.cut_key.is_empty()) {
+		// If Shift was held on press a manual slot may only become necessary
+		// now. Keep the original stroke snapshot, including the first pass.
+		const Ref<Material> base = get_paint_target_material(SNAME("base"));
+		session.cover_base = !p_invert && base.is_valid() && base->get_path() == session.paint_path;
+		if (!p_invert && !session.cover_base) {
+			Dictionary add;
+			add["op"] = "add";
+			add["material"] = session.paint_path;
+			session.stroke_palette = capture_kit_palette();
+			if (!p_begin) {
+				end_editor_paint_stroke();
+			}
+			const String error = edit_kit_palette(add);
+			if (error.is_empty()) {
+				const PackedStringArray keys = get_visible_paint_target_keys();
+				for (int i = 1; i < keys.size(); ++i) {
+					const Ref<Material> material = get_paint_target_material(keys[i]);
+					if (material.is_valid() && material->get_path() == session.paint_path) {
+						session.paint_slot = i;
+						break;
+					}
+				}
+				if (session.paint_slot == 0) {
+					restore_kit_palette(session.stroke_palette);
+				}
+			}
+			if (!p_begin) {
+				begin_editor_paint_stroke();
+				paint_stroke_gamma = brush_option(settings, SNAME("gamma"), 1.0, 0.1, 5);
+				session.stroke_palette["weights"] = session.paint_before;
+			}
+			if (session.paint_slot == 0) {
+				session.stroke_palette = Dictionary();
+				return false;
+			}
+		}
 	}
 	if (p_begin) {
 		session.tool = p_tool;
@@ -746,13 +853,37 @@ void Terrain::_copy_partition_edge(const Terrain &p_source, const Rect2i &p_area
 		const int pitch = get_paint_segments_per_cell();
 		Rect2i changed;
 		// Restore Automatic and exclusive blend groups may touch more than one target.
-		for (const String &target : p_source.get_paint_targets_in_material_order()) {
-			const StringName key(target);
+		PackedStringArray targets = p_source.get_paint_targets_in_material_order();
+		// Do not overwrite another material's local corrections on this edge.
+		for (const Terrain *owner : { &p_source, static_cast<const Terrain *>(this) }) {
+			if (owner->sculpt_session) {
+				for (const StringName &cut : owner->sculpt_session->edited_cuts) {
+					if (!targets.has(String(cut))) {
+						targets.push_back(String(cut));
+					}
+				}
+			}
+		}
+		for (const String &target : targets) {
+			StringName key(target);
+			const Ref<Material> source = p_source.get_paint_target_material(key);
+			if (source.is_valid() && key != SNAME("base") && source != get_paint_target_material(key)) {
+				key = StringName();
+				for (const String &other : get_visible_paint_target_keys()) {
+					if (other != "base" && get_paint_target_material(other) == source) {
+						key = other;
+						break;
+					}
+				}
+				if (key.is_empty()) {
+					continue;
+				}
+			}
 			if (sculpt_session->tool != SNAME("paint") && key != _editor_paint_target_key(sculpt_session->paint_slot)) {
 				continue;
 			}
 			const Rect2i edited = _edit_paint_samples(key, p_area, [&](const Vector2i &p_at, uint8_t) -> uint8_t {
-				const real_t weight = p_source._sample_active_paint_edit_layer(key, Vector2(p_at + p_source_delta) / pitch);
+				const real_t weight = p_source._sample_active_paint_edit_layer(target, Vector2(p_at + p_source_delta) / pitch);
 				return uint8_t(Math::round(CLAMP(weight, real_t(0), real_t(1)) * 255));
 			});
 			if (edited.has_area()) {
@@ -978,6 +1109,13 @@ Dictionary Terrain::sculpt_command(const StringName &p_action) {
 			session.paint_pass_sources = Dictionary();
 			stroke.after.paint = get_paint_weights();
 			changed = session.paint_changed && stroke.before.paint != stroke.after.paint;
+			if (!session.stroke_palette.is_empty()) {
+				stroke.before.palette = session.stroke_palette;
+				stroke.after.palette = capture_kit_palette();
+				session.stroke_palette = Dictionary();
+				stroke.before.paint = Variant();
+				stroke.after.paint = Variant();
+			}
 		} else {
 			end_height_stroke(stroke.before.height, stroke.after.height);
 			end_foliage_stroke(stroke.before.foliage, stroke.after.foliage);

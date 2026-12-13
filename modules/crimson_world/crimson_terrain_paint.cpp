@@ -121,6 +121,9 @@ void Terrain::_bind_terrain_paint_methods() {
 	ClassDB::bind_method(D_METHOD("get_auto_terrain_material"), &Terrain::get_auto_terrain_material);
 #ifdef TOOLS_ENABLED
 	ClassDB::bind_method(D_METHOD("preview_auto_material", "path", "draft"), &Terrain::preview_auto_material);
+	ClassDB::bind_method(D_METHOD("kit_manual_coverage_at", "cell_position"), &Terrain::kit_manual_coverage_at);
+	ClassDB::bind_method(D_METHOD("kit_generated_weights_at", "cell_position"), &Terrain::_generated_weights_at);
+	ClassDB::bind_method(D_METHOD("kit_generated_targets"), &Terrain::kit_generated_targets);
 	ClassDB::bind_method(D_METHOD("preview_generated_paint", "data"), &Terrain::preview_generated_paint);
 	ClassDB::bind_method(D_METHOD("preview_region_materials", "weights", "profiles", "uv", "world_default", "active"), &Terrain::preview_region_materials);
 	ClassDB::bind_method(D_METHOD("get_auto_material_sample", "profile"), &Terrain::get_auto_material_sample);

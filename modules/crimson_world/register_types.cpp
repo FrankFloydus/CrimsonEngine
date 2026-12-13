@@ -58,6 +58,7 @@
 #include "crimson_landscape_spline_editor.h"
 #include "crimson_mountain_generator_editor.h"
 #include "crimson_plant_variations_editor.h"
+#include "crimson_region_conditions.h"
 #include "crimson_terrain_editor.h"
 #include "crimson_terrain_navigation.h"
 #include "post_processing_preview.h"
@@ -113,6 +114,9 @@ void initialize_crimson_world_module(ModuleInitializationLevel p_level) {
 		GDREGISTER_ABSTRACT_CLASS(StreamingWorldDistantScene);
 		GDREGISTER_CLASS(StreamingWorldLandmark);
 		GDREGISTER_CLASS(StreamingWorldVegetation);
+#ifdef TOOLS_ENABLED
+		GDREGISTER_ABSTRACT_CLASS(CrimsonRegionConditionPlan);
+#endif
 		GDREGISTER_CLASS(StreamingWorld);
 		GDREGISTER_CLASS(PlayerCharacter);
 

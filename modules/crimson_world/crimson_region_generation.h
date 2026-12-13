@@ -33,6 +33,8 @@
 #ifdef TOOLS_ENABLED
 #include "core/variant/variant.h"
 
+Dictionary paint_crimson_region_footprints(const Array &p_stamps, const Rect2 &p_bounds, Vector2i p_size, const Array &p_images, int p_channels);
+
 // World-space sample bounds include the first and last grid point. A one-sample
 // halo may surround the height grid for central differences on streaming seams.
 Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 &p_bounds, const PackedFloat32Array &p_heights, Vector2i p_size, Vector2i p_resolution);

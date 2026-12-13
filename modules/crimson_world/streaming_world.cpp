@@ -68,6 +68,7 @@
 #endif
 
 #ifdef TOOLS_ENABLED
+#include "crimson_region_conditions.h"
 #include "crimson_region_generation.h"
 #include "crimson_region_scanline.h"
 #include "core/math/geometry_2d.h"
@@ -134,6 +135,9 @@ void StreamingWorld::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_diagnostics"), &StreamingWorld::get_diagnostics);
 #ifdef TOOLS_ENABLED
 	ClassDB::bind_static_method(get_class_static(), D_METHOD("rasterize_kit_regions", "records", "bounds"), &StreamingWorld::rasterize_kit_regions);
+	ClassDB::bind_static_method(get_class_static(), D_METHOD("paint_region_footprints", "stamps", "bounds", "size", "images", "channel_count"), &paint_crimson_region_footprints);
+	ClassDB::bind_static_method(get_class_static(), D_METHOD("region_condition_catalog"), &CrimsonRegionConditionPlan::catalog);
+	ClassDB::bind_static_method(get_class_static(), D_METHOD("region_condition_plan", "regions", "region_index", "rule_index", "objects", "bounds", "masks", "sources"), &CrimsonRegionConditionPlan::prepare);
 	ClassDB::bind_static_method(get_class_static(), D_METHOD("generate_region_textures", "regions", "bounds", "heights", "size", "resolution"), &StreamingWorld::generate_region_textures);
 	ClassDB::bind_method(D_METHOD("set_kit_region_overlay", "texture", "uv"), &StreamingWorld::set_kit_region_overlay);
 #endif
@@ -542,6 +546,7 @@ void StreamingWorld::_bind_kit_region_overlay(const Ref<ShaderMaterial> &p_groun
 		p_ground->set_shader_parameter(SNAME("kit_region_overlay"), kit_region_overlay.is_valid() ? Variant(kit_region_overlay) : Variant());
 		p_ground->set_shader_parameter(SNAME("kit_region_uv"), kit_region_uv);
 		p_ground->set_shader_parameter(SNAME("kit_region_overlay_enabled"), kit_region_overlay.is_valid());
+		p_ground->set_shader_parameter(SNAME("kit_rule_diagnostic"), kit_region_overlay.is_valid() && kit_region_overlay->has_meta(SNAME("rule_diagnostic")));
 	}
 }
 

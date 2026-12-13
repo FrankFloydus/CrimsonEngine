@@ -31,6 +31,9 @@
 #include "crimson_region_generation.h"
 
 #ifdef TOOLS_ENABLED
+#include "crimson_region_conditions.h"
+#include "crimson_region_field.h"
+#include "crimson_region_noise.h"
 #include "crimson_region_scanline.h"
 
 #include "core/io/image.h"
@@ -38,6 +41,7 @@
 #include "core/variant/typed_array.h"
 
 namespace {
+using CrimsonRegionNoise::noise;
 using CrimsonRegionScanline::Axis;
 
 struct Area {
@@ -45,65 +49,8 @@ struct Area {
 	int left, right, top, bottom;
 };
 
-struct TerrainSample {
-	double height = 0.0;
-	double grade_squared = 0.0;
-};
-
-struct HeightField {
-	const float *heights;
-	int width, depth;
-	int padding;
-	double samples_per_metre_x, samples_per_metre_z;
-
-	double sample(double p_x, double p_z) const {
-		const int x = int(p_x);
-		const int z = int(p_z);
-		const int next = MIN(x + 1, width - 1);
-		const float *a = heights + z * width;
-		const float *b = heights + MIN(z + 1, depth - 1) * width;
-		const double front = Math::lerp(double(a[x]), double(a[next]), p_x - x);
-		const double back = Math::lerp(double(b[x]), double(b[next]), p_x - x);
-		return Math::lerp(front, back, p_z - z);
-	}
-
-	TerrainSample evaluate(int p_x, int p_z, Vector2i p_resolution, bool p_slope) const {
-		const double x = padding + double(p_x) * (width - 1 - padding * 2) / (p_resolution.x - 1);
-		const double z = padding + double(p_z) * (depth - 1 - padding * 2) / (p_resolution.y - 1);
-		TerrainSample result;
-		result.height = sample(x, z);
-		if (p_slope) {
-			// Differentiate in metres on the source heightfield, independently
-			// of the chosen paint resolution. Only outer world edges need a
-			// one-sided derivative when the caller provides a neighbour halo.
-			const double left = MAX(0.0, x - 1.0);
-			const double right = MIN(double(width - 1), x + 1.0);
-			const double top = MAX(0.0, z - 1.0);
-			const double bottom = MIN(double(depth - 1), z + 1.0);
-			const double dx = (sample(right, z) - sample(left, z)) * samples_per_metre_x / (right - left);
-			const double dz = (sample(x, bottom) - sample(x, top)) * samples_per_metre_z / (bottom - top);
-			result.grade_squared = dx * dx + dz * dz;
-		}
-		return result;
-	}
-};
-
-// The same integer lattice is sampled on both sides of a partition. No RNG
-// state depends on traversal order, polygon clipping or output dimensions.
-inline float lattice(uint32_t p_x, uint32_t p_z, uint32_t p_seed) {
-	return float(hash_fmix32(p_x * 0x9e3779b9U + p_z * 0x85ebca6bU + p_seed) >> 8) * (1.0f / 16777216.0f);
-}
-
-float noise(double p_x, double p_z, uint32_t p_seed) {
-	const double ix = Math::floor(p_x);
-	const double iz = Math::floor(p_z);
-	const uint32_t x = uint32_t(int64_t(ix));
-	const uint32_t z = uint32_t(int64_t(iz));
-	const float u = Math::smoothstep(0.0f, 1.0f, float(p_x - ix));
-	const float v = Math::smoothstep(0.0f, 1.0f, float(p_z - iz));
-	return Math::lerp(Math::lerp(lattice(x, z, p_seed), lattice(x + 1, z, p_seed), u),
-			Math::lerp(lattice(x, z + 1, p_seed), lattice(x + 1, z + 1, p_seed), u), v);
-}
+using CrimsonRegionField::HeightField;
+using CrimsonRegionField::TerrainSample;
 
 struct TextureRule {
 	int layer;
@@ -113,11 +60,37 @@ struct TextureRule {
 	float density;
 	double frequency;
 	uint32_t seed;
+	Ref<CrimsonRegionConditionPlan> conditions;
+	bool explicit_distribution = false;
+
+	double slope(const TerrainSample &p_sample) const {
+		return conditions.is_valid() && conditions->needs_slope() ? Math::rad_to_deg(Math::atan(Math::sqrt(p_sample.grade_squared))) : 0.0;
+	}
+
+	double selected(int p_term, const TerrainSample &p_sample, double p_x, double p_z) const {
+		if (p_term == -1) {
+			return p_sample.grade_squared >= grade_min && p_sample.grade_squared <= grade_max;
+		}
+		if (p_term == -3) {
+			return p_sample.height >= height_min && p_sample.height <= height_max;
+		}
+		return conditions.is_valid() ? conditions->selected(p_term, Vector2(p_x, p_z), p_sample.height, slope(p_sample)) : 1.0;
+	}
 
 	int take(int p_available, const TerrainSample &p_sample, double p_x, double p_z, bool p_base) const {
 		if (!p_available || density == 0 || p_sample.height < height_min || p_sample.height > height_max ||
 				p_sample.grade_squared < grade_min || p_sample.grade_squared > grade_max) {
 			return 0;
+		}
+		if (conditions.is_valid()) {
+			const double factor = conditions->sample(Vector2(p_x, p_z), p_sample.height, slope(p_sample), -1.0);
+			if (factor <= 0.0) {
+				return 0;
+			}
+			if (explicit_distribution) {
+				return int(p_available * factor * (p_base ? 1.0 : density) + 0.5);
+			}
+			p_available = int(p_available * factor + 0.5);
 		}
 		if (p_base || density == 1) {
 			return p_available;
@@ -141,6 +114,8 @@ struct GenerationRegion {
 	double falloff;
 	int priority, order;
 	bool needs_slope = false;
+	int inspected_rule = -1;
+	int inspected_term = -1;
 
 	bool operator<(const GenerationRegion &p_other) const {
 		return priority != p_other.priority ? priority > p_other.priority : order > p_other.order;
@@ -150,6 +125,40 @@ struct GenerationRegion {
 struct Output {
 	PackedByteArray data;
 	uint8_t *pixels = nullptr;
+};
+
+// Allocated only for the requested rule. Keep provenance here before
+// contributions to an identical material path are merged into one channel.
+struct Diagnostic {
+	enum Channel { SELECTED, COMBINED, RESULT, AVAILABLE, COUNT };
+	Output channels[COUNT];
+
+	bool allocate(int p_pixels) {
+		for (Output &channel : channels) {
+			if (channel.data.resize_initialized(p_pixels) != OK) {
+				return false;
+			}
+			channel.pixels = channel.data.ptrw();
+		}
+		return true;
+	}
+
+	Dictionary images(Vector2i p_resolution) const {
+		const char *names[] = { "selected", "combined", "result", "available" };
+		Dictionary result;
+		for (int i = 0; i < COUNT; ++i) {
+			result[names[i]] = Image::create_from_data(p_resolution.x, p_resolution.y, false, Image::FORMAT_R8, channels[i].data);
+		}
+		// The combined channel already contains the amount transferred
+		// before descendants. Share the immutable image at full resolution.
+		result["transferred"] = result["combined"];
+		return result;
+	}
+
+	void transfer(int p_index, int p_available, int p_amount) {
+		channels[AVAILABLE].pixels[p_index] = p_available;
+		channels[COMBINED].pixels[p_index] = p_amount;
+	}
 };
 
 bool read_polygon(const Variant &p_input, PackedVector2Array &r_polygon) {
@@ -226,7 +235,7 @@ bool parse_rule(const Dictionary &p_row, GenerationRegion &r_region, uint32_t p_
 	return true;
 }
 
-String parse_region(const Dictionary &p_row, int p_order, const Axis &p_x, const Axis &p_z, Vector<GenerationRegion> &r_regions, PackedStringArray &r_paths) {
+String parse_region(const Array &p_rows, const Dictionary &p_row, int p_order, const Axis &p_x, const Axis &p_z, Vector<GenerationRegion> &r_regions, PackedStringArray &r_paths) {
 	if (!bool(p_row.get("enabled", true)) || !bool(p_row.get("terrain_enabled", true))) {
 		return String();
 	}
@@ -241,6 +250,11 @@ String parse_region(const Dictionary &p_row, int p_order, const Axis &p_x, const
 	}
 	GenerationRegion region;
 	region.order = p_order;
+	region.inspected_rule = p_row.get("_inspect_texture", -1);
+	region.inspected_term = p_row.get("_inspect_term", -1);
+	if (region.inspected_rule < -1 || region.inspected_rule >= rules.size()) {
+		return "Invalid diagnostic texture index.";
+	}
 	const double priority = read_number(p_row, "priority", 0);
 	const double seed = read_number(p_row, "seed", 0);
 	region.falloff = read_number(p_row, "falloff", 0);
@@ -281,15 +295,26 @@ String parse_region(const Dictionary &p_row, int p_order, const Axis &p_x, const
 		if (rules[i].get_type() != Variant::DICTIONARY || !parse_rule(rules[i], region, region_seed, r_paths)) {
 			return vformat("Texture %d has an invalid material, range or parent.", i + 1);
 		}
+		const Dictionary row = rules[i];
+		if (row.has("conditions") || row.has("influences") || row.has("distribution")) {
+			const Dictionary plan = CrimsonRegionConditionPlan::prepare(p_rows, p_order, i, false, Rect2(), Dictionary(), Dictionary());
+			if (!bool(plan["ok"])) {
+				return vformat("Texture %d: %s", i + 1, plan["error"]);
+			}
+			TextureRule &rule = region.rules.write[i];
+			rule.conditions = plan["plan"];
+			rule.explicit_distribution = row.has("distribution");
+			region.needs_slope |= rule.conditions->needs_slope();
+		}
 		active |= region.rules[i].parent == -1 && region.rules[i].density > 0;
 	}
-	if (active && !region.areas.is_empty()) {
+	if ((active && !region.areas.is_empty()) || region.inspected_rule >= 0) {
 		r_regions.push_back(region);
 	}
 	return String();
 }
 
-bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sample, double p_x, double p_z, int p_budget, int p_index, int p_pixels, int *r_amounts, Output *r_outputs) {
+bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sample, double p_x, double p_z, int p_budget, int p_index, int p_pixels, int *r_amounts, Output *r_outputs, Diagnostic &r_diagnostic) {
 	const TextureRule *rules = p_region.rules.ptr();
 	const int count = p_region.rules.size();
 	// Later matching parents take precedence. An eligible first parent
@@ -297,6 +322,9 @@ bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sampl
 	for (int i = count - 1; i >= 0; --i) {
 		if (rules[i].parent < 0) {
 			r_amounts[i] = rules[i].take(p_budget, p_sample, p_x, p_z, i == 0);
+			if (i == p_region.inspected_rule) {
+				r_diagnostic.transfer(p_index, p_budget, r_amounts[i]);
+			}
 			p_budget -= r_amounts[i];
 		}
 	}
@@ -306,8 +334,14 @@ bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sampl
 		const int parent = rules[i].parent;
 		if (parent >= 0) {
 			r_amounts[i] = rules[i].take(r_amounts[parent], p_sample, p_x, p_z, false);
+			if (i == p_region.inspected_rule) {
+				r_diagnostic.transfer(p_index, r_amounts[parent], r_amounts[i]);
+			}
 			r_amounts[parent] -= r_amounts[i];
 		}
+	}
+	if (p_region.inspected_rule >= 0) {
+		r_diagnostic.channels[Diagnostic::RESULT].pixels[p_index] = r_amounts[p_region.inspected_rule];
 	}
 	for (int i = 0; i < count; ++i) {
 		if (r_amounts[i] == 0) {
@@ -325,7 +359,7 @@ bool write_sample(const GenerationRegion &p_region, const TerrainSample &p_sampl
 	return true;
 }
 
-bool generate(const Vector<GenerationRegion> &p_regions, const Axis &p_x, const Axis &p_z, const HeightField &p_field, Output *r_outputs) {
+bool generate(const Vector<GenerationRegion> &p_regions, const Axis &p_x, const Axis &p_z, const HeightField &p_field, Output *r_outputs, Diagnostic &r_diagnostic) {
 	if (p_regions.is_empty()) {
 		return true;
 	}
@@ -333,6 +367,22 @@ bool generate(const Vector<GenerationRegion> &p_regions, const Axis &p_x, const 
 	int max_rules = 0;
 	for (const GenerationRegion &region : p_regions) {
 		max_rules = MAX(max_rules, region.rules.size());
+		if (region.inspected_rule >= 0) {
+			if (!r_diagnostic.allocate(p_x.count * p_z.count)) {
+				return false;
+			}
+			// A continuous getter is meaningful outside the region too, and
+			// even under a higher-priority region that consumes all coverage.
+			const TextureRule &rule = region.rules[region.inspected_rule];
+			const Vector2i size(p_x.count, p_z.count);
+			uint8_t *selected = r_diagnostic.channels[Diagnostic::SELECTED].pixels;
+			for (int z = 0; z < size.y; ++z) {
+				for (int x = 0; x < size.x; ++x) {
+					const TerrainSample sample = p_field.evaluate(x, z, size, region.needs_slope);
+					selected[z * size.x + x] = uint8_t(255 * rule.selected(region.inspected_term, sample, p_x.position(x), p_z.position(z)) + 0.5);
+				}
+			}
+		}
 		for (const Area &area : region.areas) {
 			max_points = MAX(max_points, area.polygon.size());
 		}
@@ -384,7 +434,7 @@ bool generate(const Vector<GenerationRegion> &p_regions, const Axis &p_x, const 
 					continue;
 				}
 				const TerrainSample sample = p_field.evaluate(x, z, resolution, region.needs_slope);
-				if (!write_sample(region, sample, p_x.position(x), world_z, coverage, z * p_x.count + x, p_x.count * p_z.count, shares, r_outputs)) {
+				if (!write_sample(region, sample, p_x.position(x), world_z, coverage, z * p_x.count + x, p_x.count * p_z.count, shares, r_outputs, r_diagnostic)) {
 					return false;
 				}
 				remaining[x] -= coverage;
@@ -438,7 +488,7 @@ Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 
 		if (p_regions[i].get_type() != Variant::DICTIONARY) {
 			return failure(vformat("Expected a dictionary for region %d.", i + 1));
 		}
-		const String error = parse_region(p_regions[i], i, x, z, regions, paths);
+		const String error = parse_region(p_regions, p_regions[i], i, x, z, regions, paths);
 		if (!error.is_empty()) {
 			return failure(vformat("Region %d: %s", i + 1, error));
 		}
@@ -447,7 +497,8 @@ Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 
 	const HeightField field{ p_heights.ptr(), p_size.x + 2 * padded, p_size.y + 2 * padded, int(padded),
 		double(p_size.x - 1) / p_bounds.size.x, double(p_size.y - 1) / p_bounds.size.y };
 	Vector<Output> outputs;
-	if (outputs.resize(paths.size()) != OK || !generate(regions, x, z, field, outputs.ptrw())) {
+	Diagnostic diagnostic;
+	if (outputs.resize(paths.size()) != OK || !generate(regions, x, z, field, outputs.ptrw(), diagnostic)) {
 		return failure("Could not allocate generated texture weights.");
 	}
 	TypedArray<Image> weights;
@@ -459,6 +510,9 @@ Dictionary generate_crimson_region_textures(const Array &p_regions, const Rect2 
 		}
 	}
 	Dictionary result;
+	if (diagnostic.channels[Diagnostic::SELECTED].pixels) {
+		result["diagnostic"] = diagnostic.images(p_resolution);
+	}
 	result["ok"] = true;
 	result["error"] = String();
 	result["weights"] = weights;

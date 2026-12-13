@@ -185,6 +185,7 @@ uniform float kit_cell_border_size = 0.0;
 uniform sampler2D kit_region_overlay : source_color, filter_linear, repeat_disable;
 uniform vec4 kit_region_uv;
 uniform bool kit_region_overlay_enabled = false;
+uniform bool kit_rule_diagnostic = false;
 #endif
 uniform bool paint_base_enabled = false;
 uniform vec3 paint_layers_enabled = vec3(0.0);
@@ -814,8 +815,17 @@ void fragment() {
 		vec4 kit_tint = texture(kit_region_overlay, UV * kit_region_uv.xy + kit_region_uv.zw);
 		// Borders are rasterized from the editable polygons. A colour or
 		// falloff gradient alone must never create a white line.
-		ALBEDO = mix(ALBEDO, kit_tint.rgb, kit_tint.a);
-		EMISSION += kit_tint.rgb * (0.55 * kit_tint.a);
+		if (kit_rule_diagnostic) {
+			// At full opacity the measurement is independent of underlying
+			// paint, snow and direct light. Ordinary region tints stay lit.
+			ALBEDO *= 1.0 - kit_tint.a;
+			SPECULAR *= 1.0 - kit_tint.a;
+			METALLIC *= 1.0 - kit_tint.a;
+			EMISSION = mix(EMISSION, kit_tint.rgb, kit_tint.a);
+		} else {
+			ALBEDO = mix(ALBEDO, kit_tint.rgb, kit_tint.a);
+			EMISSION += kit_tint.rgb * (0.55 * kit_tint.a);
+		}
 	}
 	// UVs are partition-local metres. Integer dash counts keep the pattern
 	// continuous across streaming partitions and floating-origin changes.

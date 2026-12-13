@@ -34,6 +34,8 @@ struct ProfileBinding : RefCounted {
 	Vector2 origin;
 	int count = 0;
 	bool generated = false;
+	Ref<Resource> paint;
+	Vector<Ref<Image>> adjusted;
 	ObjectID source;
 	ObjectID region_node;
 #ifdef TOOLS_ENABLED
@@ -129,6 +131,13 @@ bool load_generated_paint(ProfileBinding &r_binding, const Ref<Resource> &p_data
 	if (weights.get_type() != Variant::ARRAY || materials.get_type() != Variant::ARRAY || uv.get_type() != Variant::VECTOR4) {
 		return false;
 	}
+	const Variant source_paths = p_data->get_meta(SNAME("surface_paths"), PackedStringArray());
+	const Variant original = p_data->get_meta(SNAME("underpaint"), Array());
+	if (source_paths.get_type() != Variant::PACKED_STRING_ARRAY || original.get_type() != Variant::ARRAY ||
+			(p_data->has_meta(SNAME("surface_paths")) && PackedStringArray(source_paths).size() != Array(weights).size()) ||
+			Array(original).size() > Array(weights).size()) {
+		return false;
+	}
 	const Array images = weights;
 	const Array layers = materials;
 	const Vector4 transform = uv;
@@ -148,6 +157,12 @@ bool load_generated_paint(ProfileBinding &r_binding, const Ref<Resource> &p_data
 				(i > 0 && (image->get_size() != masks[0]->get_size() || image->has_mipmaps() != masks[0]->has_mipmaps()))) {
 			return false;
 		}
+		if (i < Array(original).size()) {
+			const Ref<Image> under = Array(original)[i];
+			if (under.is_null() || under->get_size() != image->get_size() || under->get_format() != Image::FORMAT_R8 || under->has_mipmaps()) {
+				return false;
+			}
+		}
 		masks.push_back(image);
 		write_surface(table, i, 0, material, surfaces);
 	}
@@ -156,6 +171,7 @@ bool load_generated_paint(ProfileBinding &r_binding, const Ref<Resource> &p_data
 	if (texture->create_from_images(masks) != OK || !upload_surface_table(r_binding, table, surfaces)) {
 		return false;
 	}
+	r_binding.paint = p_data;
 	r_binding.mask.weights = texture;
 	r_binding.mask.uv = transform;
 	return true;
@@ -209,6 +225,274 @@ bool update_kit_profiles(ProfileBinding &r_binding, const Ref<TerrainAutoMateria
 }
 #endif
 } // namespace
+
+// Paths, never palette slots, own corrections. Regeneration is free to reorder
+// masks, replace the immutable Resource and omit a zero-coverage surface.
+StringName Terrain::_generated_cut_key(const String &p_path) {
+	return StringName("__region_cut_" + p_path.sha256_text());
+}
+
+bool Terrain::_is_generated_cut(const StringName &p_key) {
+	return String(p_key).begins_with("__region_cut_");
+}
+
+bool Terrain::_has_generated_cuts() const {
+	for (const KeyValue<Variant, Variant> &entry : paint_target_maps) {
+		if (_is_generated_cut(entry.key)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+Ref<Resource> Terrain::_generated_source() const {
+#ifdef TOOLS_ENABLED
+	const ProfileBinding *preview = static_cast<ProfileBinding *>(kit_region_surfaces.ptr());
+	if (preview && preview->generated) {
+		return preview->paint;
+	}
+#endif
+	const Node *map = crimson_terrain_region_map(*this);
+	if (!map || !map->has_meta(SNAME("terrain_generated_paint"))) {
+		return Ref<Resource>();
+	}
+	const Variant saved = map->get_meta(SNAME("terrain_generated_paint"));
+	return saved.get_type() == Variant::DICTIONARY ? Ref<Resource>(Dictionary(saved).get(storage_path, Variant())) : Ref<Resource>();
+}
+
+namespace {
+String surface_path(const Ref<Resource> &p_data, const Array &p_layers, int p_index) {
+	const PackedStringArray paths = p_data->get_meta(SNAME("surface_paths"), PackedStringArray());
+	if (p_index < paths.size() && !paths[p_index].is_empty()) {
+		return paths[p_index];
+	}
+	const Ref<Material> material = p_layers[p_index];
+	return material.is_valid() ? material->get_path() : String();
+}
+
+// A stamp displaces the landscape instead of adding a new layer on top of
+// an already normalized sum. Return only the displaced share to the previous
+// surfaces. Unassigned weight (including on old maps) belongs to the base.
+struct RegionSample {
+	float weight = 0;
+	float below = 0;
+	float cut = 0;
+};
+
+void resolve_region_sample(RegionSample *p_layers, int p_count, float p_base) {
+	float displaced = 0;
+	float removed = 0;
+	for (int i = 0; i < p_count; ++i) {
+		const RegionSample &s = p_layers[i];
+		const float extra = MAX(0.0f, s.weight - s.below);
+		displaced += extra;
+		removed += extra * s.cut;
+	}
+	const float restore = displaced > 0 ? removed / displaced : 0;
+	for (int i = 0; i < p_count; ++i) {
+		RegionSample &s = p_layers[i];
+		s.weight = (s.weight + MAX(0.0f, s.below - s.weight) * restore) * (1.0f - s.cut) * (1.0f - p_base);
+	}
+}
+
+float sample_channel(const Ref<Image> &p_image, const Vector2 &p_uv) {
+	if (p_image.is_null() || p_image->is_empty()) {
+		return 0;
+	}
+	const Vector2i limit = p_image->get_size() - Vector2i(1, 1);
+	const Vector2 pixel = (p_uv * Vector2(p_image->get_size()) - Vector2(0.5, 0.5)).clamp(Vector2(), Vector2(limit));
+	const Vector2i a = pixel.floor();
+	const Vector2i b = (a + Vector2i(1, 1)).min(limit);
+	const Vector2 f = pixel - Vector2(a);
+	return Math::lerp(Math::lerp(p_image->get_pixel(a.x, a.y).r, p_image->get_pixel(b.x, a.y).r, float(f.x)),
+			Math::lerp(p_image->get_pixel(a.x, b.y).r, p_image->get_pixel(b.x, b.y).r, float(f.x)), float(f.y));
+}
+} // namespace
+
+#ifdef TOOLS_ENABLED
+Dictionary Terrain::kit_generated_targets() const {
+	Dictionary result;
+	const Ref<Resource> data = _generated_source();
+	if (data.is_valid()) {
+		const Array layers = data->get_meta(SNAME("materials"), Array());
+		for (int i = 0; i < layers.size(); ++i) {
+			const String path = surface_path(data, layers, i);
+			if (!path.is_empty()) {
+				result[path] = layers[i];
+			}
+		}
+	}
+	return result;
+}
+#endif
+
+PackedFloat32Array Terrain::_generated_weights_at(Vector2 p_at) const {
+	PackedFloat32Array result;
+	const Ref<Resource> data = _generated_source();
+	if (data.is_null() || !p_at.is_finite()) {
+		return result;
+	}
+	const Array layers = data->get_meta(SNAME("materials"), Array());
+	const Array weights = data->get_meta(SNAME("weights"), Array());
+	const Array below = data->get_meta(SNAME("underpaint"), Array());
+	const Vector4 uv = data->get_meta(SNAME("uv"), Vector4());
+	if (layers.size() != weights.size() || layers.is_empty() || !uv.is_finite()) {
+		return result;
+	}
+	const Vector2 sample = p_at * cell_size * Vector2(uv.x, uv.y) + Vector2(uv.z, uv.w);
+	// Resolve per texel before interpolation, just as the bound material does.
+	const ProfileBinding *bound = static_cast<ProfileBinding *>(automatic_surfaces.ptr());
+#ifdef TOOLS_ENABLED
+	const ProfileBinding *draft = static_cast<ProfileBinding *>(kit_region_surfaces.ptr());
+	if (draft && draft->generated) {
+		bound = draft;
+	}
+#endif
+	if (bound && bound->paint == data && bound->mask.weights.is_valid()) {
+		result.resize(weights.size());
+		for (int i = 0; i < weights.size(); ++i) {
+			const Ref<Image> channel = i < bound->adjusted.size() && bound->adjusted[i].is_valid() ? bound->adjusted[i] : Ref<Image>(weights[i]);
+			result.set(i, sample_channel(channel, sample));
+		}
+		return result;
+	}
+	Vector<RegionSample> values;
+	values.resize(weights.size());
+	RegionSample *s = values.ptrw();
+	for (int i = 0; i < weights.size(); ++i) {
+		s[i].weight = sample_channel(weights[i], sample);
+		s[i].below = i < below.size() ? sample_channel(below[i], sample) : 0;
+		s[i].cut = _sample_paint_target(_generated_cut_key(surface_path(data, layers, i)), p_at);
+	}
+	resolve_region_sample(s, weights.size(), _sample_paint_target(SNAME("__region_cut_base"), p_at));
+	result.resize(weights.size());
+	for (int i = 0; i < weights.size(); ++i) {
+		result.set(i, s[i].weight);
+	}
+	return result;
+}
+
+void Terrain::_refresh_generated_cuts(const Rect2i &p_area) const {
+	const bool masked = _has_generated_cuts();
+	auto refresh = [&](ProfileBinding *binding) {
+		if (!binding || !binding->generated || binding->paint.is_null() || binding->mask.weights.is_null() ||
+				(!masked && binding->adjusted.is_empty())) {
+			return;
+		}
+		const Ref<Resource> &data = binding->paint;
+		const Array weights = data->get_meta(SNAME("weights"));
+		const Array below = data->get_meta(SNAME("underpaint"), Array());
+		const Array layers = data->get_meta(SNAME("materials"));
+		const int count = weights.size();
+		const Ref<Image> first = weights[0];
+		const Vector2i size = first->get_size();
+		const Vector4 uv = binding->mask.uv;
+		const int pitch = paint_target_segments;
+		if (!p_area.has_area() || !masked || pitch <= 0) {
+			// New generation, Undo, layer changes or removal of the final block.
+			for (int i = 0; i < binding->adjusted.size(); ++i) {
+				if (binding->adjusted[i].is_valid()) {
+					binding->mask.weights->update_layer(weights[i], i);
+				}
+			}
+			binding->adjusted.clear();
+			if (!masked || pitch <= 0) {
+				return;
+			}
+		}
+		if (uv.x <= 0 || uv.y <= 0) {
+			return;
+		}
+		const Vector2 scale = Vector2(uv.x, uv.y) * Vector2(size) * cell_size / pitch;
+		const Vector2 bias = Vector2(uv.z, uv.w) * Vector2(size) - Vector2(0.5, 0.5);
+		struct Channel {
+			PackedByteArray source;
+			PackedByteArray original;
+			PackedByteArray output;
+			uint8_t *destination = nullptr;
+			StringName key;
+			bool active = false;
+		};
+		Vector<Channel> channels;
+		channels.resize(count);
+		Channel *c = channels.ptrw();
+		binding->adjusted.resize(count);
+		HashSet<Vector2i> blocks;
+		auto collect = [&](StringName key) {
+			const Dictionary map = paint_target_maps.get(key, Dictionary());
+			if (!p_area.has_area()) {
+				for (const KeyValue<Variant, Variant> &entry : map) {
+					blocks.insert(entry.key);
+				}
+			}
+			return !map.is_empty();
+		};
+		const bool cover = collect(SNAME("__region_cut_base"));
+		for (int i = 0; i < count; ++i) {
+			c[i].source = Ref<Image>(weights[i])->get_data();
+			c[i].output = binding->adjusted[i].is_valid() ? binding->adjusted[i]->get_data() : c[i].source;
+			if (i < below.size()) {
+				const Ref<Image> original = below[i];
+				if (original.is_valid() && original->get_size() == size && original->get_format() == Image::FORMAT_R8) {
+					c[i].original = original->get_data();
+				}
+			}
+			c[i].key = _generated_cut_key(surface_path(data, layers, i));
+			c[i].active = collect(c[i].key);
+		}
+		Vector<RegionSample> values;
+		values.resize(count);
+		RegionSample *samples = values.ptrw();
+		auto compose = [&](Rect2i area) {
+			const Vector2i lo = (Vector2(area.position - Vector2i(1, 1)) * scale + bias).floor().max(Vector2());
+			const Vector2i end = Vector2i((Vector2(area.get_end()) * scale + bias).ceil() + Vector2(1, 1)).min(size);
+			for (int y = lo.y; y < end.y; ++y) {
+				for (int x = lo.x; x < end.x; ++x) {
+					const int index = y * size.x + x;
+					const Vector2 cell = (Vector2(x, y) - bias) / scale / pitch;
+					for (int i = 0; i < count; ++i) {
+						samples[i].weight = c[i].source[index];
+						samples[i].below = c[i].original.is_empty() ? 0 : c[i].original[index];
+						samples[i].cut = c[i].active ? _sample_paint_target(c[i].key, cell) : 0;
+					}
+					resolve_region_sample(samples, count, cover ? _sample_paint_target(SNAME("__region_cut_base"), cell) : 0);
+					float total = 0;
+					int used = 0;
+					for (int i = 0; i < count; ++i) {
+						total += samples[i].weight;
+						const int next = MIN(255, int(Math::round(total)));
+						const uint8_t value = uint8_t(next - used);
+						used = next;
+						if (!c[i].destination) {
+							if (value == c[i].output[index]) {
+								continue;
+							}
+							c[i].destination = c[i].output.ptrw();
+						}
+						c[i].destination[index] = value;
+					}
+				}
+			}
+		};
+		if (p_area.has_area()) {
+			compose(p_area);
+		} else {
+			for (const Vector2i &block : blocks) {
+				compose(Rect2i(block * 64, Vector2i(64, 64)));
+			}
+		}
+		for (int i = 0; i < count; ++i) {
+			if (c[i].destination) {
+				binding->adjusted.write[i] = Image::create_from_data(size.x, size.y, false, Image::FORMAT_R8, c[i].output);
+				binding->mask.weights->update_layer(binding->adjusted[i], i);
+			}
+		}
+	};
+#ifdef TOOLS_ENABLED
+	refresh(static_cast<ProfileBinding *>(kit_region_surfaces.ptr()));
+#endif
+	refresh(static_cast<ProfileBinding *>(automatic_surfaces.ptr()));
+}
 
 bool Terrain::_uses_generated_paint(const Ref<ShaderMaterial> &p_ground) const {
 #ifdef TOOLS_ENABLED
@@ -268,6 +552,7 @@ void Terrain::configure_automatic_profiles(const Ref<ShaderMaterial> &p_ground) 
 			}
 			automatic_surfaces = next;
 			binding = next.ptr();
+			_refresh_generated_cuts();
 		}
 		binding->origin = origin;
 		bind_profile_table(p_ground, *binding);
@@ -335,6 +620,7 @@ bool Terrain::preview_generated_paint(const Ref<Resource> &p_data) {
 		return false;
 	}
 	kit_region_surfaces = next;
+	_refresh_generated_cuts();
 	for (const Ref<ShaderMaterial> &ground : world->get_kit_ground_materials()) {
 		configure_automatic_profiles(ground);
 	}
