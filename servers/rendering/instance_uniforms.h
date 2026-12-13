@@ -61,6 +61,7 @@ private:
 		PropertyInfo info;
 
 		inline bool is_valid() const { return index != -1; }
+		const Variant &get_value() const { return value.get_type() == Variant::NIL ? default_value : value; }
 	};
 	int32_t _location = -1;
 	HashMap<StringName, Item> _parameters;

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherZone" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Spatial weather or climate override with an editable region and a continuous falloff outside it.
+	</brief_description>
+	<methods>
+		<method name="get_weather_weight" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns the influence of this zone at the given world position.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="climate" type="DynamicSkyClimate" setter="set_climate" getter="get_climate">
+			Optional climate for this region. Its own weather schedule and seasonal temperature replace the world's climate where the zone has full influence. Use a higher priority for a subregion.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enable the zone for local weather sampling.
+		</member>
+		<member name="falloff" type="float" setter="set_falloff" getter="get_falloff" default="20.0">
+			Width in meters of the smooth falloff beyond the region boundary.
+		</member>
+		<member name="priority" type="int" setter="set_priority" getter="get_priority" default="0">
+			Higher priorities are applied later and override lower-priority zones where they overlap.
+		</member>
+		<member name="region" type="Shape3D" setter="set_region" getter="get_region">
+			Local-space [BoxShape3D] or [SphereShape3D] that receives the full weather override.
+		</member>
+		<member name="region_mode" type="int" setter="set_region_mode" getter="get_region_mode" enum="DynamicSkyWeatherZone.RegionMode" default="0">
+			Choose a primitive shape or an editable closed spline footprint for the full-weight region.
+		</member>
+		<member name="spline_height_range" type="Vector2" setter="set_spline_height_range" getter="get_spline_height_range" default="Vector2(-6, 6)">
+			Floor and ceiling heights in the zone's local meters. The ceiling must be above the floor.
+		</member>
+		<member name="spline_path" type="Path3D" setter="set_spline_path" getter="get_spline_path">
+			Path whose closed curve defines the footprint in the zone's local X/Z plane.
+		</member>
+		<member name="weather" type="DynamicSkyWeather" setter="set_weather" getter="get_weather">
+			Fixed weather inside the region. When a climate is assigned, this profile is used when the climate does not select a weather.
+		</member>
+	</members>
+	<constants>
+		<constant name="SHAPE" value="0" enum="RegionMode">
+			Uses the assigned local [BoxShape3D] or [SphereShape3D].
+		</constant>
+		<constant name="SPLINE" value="1" enum="RegionMode">
+			Extrudes a closed [Path3D] footprint between local floor and ceiling heights.
+		</constant>
+	</constants>
+</class>

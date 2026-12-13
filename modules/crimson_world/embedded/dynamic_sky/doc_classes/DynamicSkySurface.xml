@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySurface" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="geometry" type="Object">
+			Geometry instance that receives this explicit weather material response.
+		</member>
+		<member name="exposure" type="float">
+			Scales or overrides access to weather at this surface.
+		</member>
+		<member name="wetting_seconds" type="float">
+			Time in seconds for rain to raise wetness toward its target.
+		</member>
+		<member name="drying_seconds" type="float">
+			Time in seconds for moisture to evaporate under reference conditions.
+		</member>
+		<member name="drying_temperature_influence" type="float">
+			Controls the contribution of temperature to drying speed.
+		</member>
+		<member name="snow_seconds" type="float">
+			Time in seconds for snow coverage to build on this surface.
+		</member>
+		<member name="thaw_seconds" type="float">
+			Time in seconds for snow to melt on this surface.
+		</member>
+		<member name="dust_seconds" type="float">
+			Time in seconds for airborne dust to accumulate on this surface.
+		</member>
+		<member name="wash_seconds" type="float">
+			Time in seconds for rainfall to wash away settled dust.
+		</member>
+		<member name="clear_dust_seconds" type="float">
+			Time in seconds for settled dust to clear without rain when dry clearing is enabled.
+		</member>
+		<member name="preview_seconds" type="int">
+			Time simulated when previewing this surface's material response in the editor.
+		</member>
+		<member name="preview_starting_coating" type="Vector3">
+			Initial wetness, snow, and dust amounts used by the editor preview.
+		</member>
+	</members>
+</class>

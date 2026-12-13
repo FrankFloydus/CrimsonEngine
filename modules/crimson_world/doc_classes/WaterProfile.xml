@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WaterProfile" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Controls light transmission, reflections, ripples, and glints on a water surface.
+	</brief_description>
+	<members>
+		<member name="deep_color" type="Color">
+			Tint of water where the longer optical path blocks the underlying scenery more strongly.
+		</member>
+		<member name="fresnel_f0" type="float">
+			Fraction of light reflected when looking directly down the surface normal. Grazing views reflect more.
+		</member>
+		<member name="normal_depth_weight" type="float">
+			Controls how strongly depth modulates the normal and visible wave response.
+		</member>
+		<member name="optical_fog_exponent" type="float">
+			Shapes the attenuation between the near and far optical limits. Larger values reduce transmission more quickly.
+		</member>
+		<member name="optical_fog_far" type="float">
+			Optical path length in meters where the water reaches its full depth tint.
+		</member>
+		<member name="optical_fog_near" type="float">
+			Optical path length in meters at which above-water depth tint begins.
+		</member>
+		<member name="reflection_depth_weight" type="float">
+			Controls how strongly water depth modulates reflected light.
+		</member>
+		<member name="reflection_normal_strength" type="float">
+			Strength of the surface normal's distortion on the reflected image.
+		</member>
+		<member name="reflection_tint" type="Color">
+			Color multiplier applied to the reflected scene and sky.
+		</member>
+		<member name="reflectivity" type="float">
+			Overall contribution of water reflections.
+		</member>
+		<member name="refraction_depth_weight" type="float">
+			Controls how strongly water depth modulates the view through the surface.
+		</member>
+		<member name="refraction_displacement" type="float">
+			Amount by which the surface normal offsets the sampled background in the refracted view.
+		</member>
+		<member name="shallow_color" type="Color">
+			Tint of water close to the visible bottom or shore where its optical path is short.
+		</member>
+		<member name="sparkle_magnitude" type="float">
+			Strength of the fine specular sparkles.
+		</member>
+		<member name="sparkle_power" type="float">
+			Concentration of the fine specular sparkles. Higher values produce sharper glints.
+		</member>
+		<member name="specular_depth_weight" type="float">
+			Controls how strongly depth modulates the direct specular highlight.
+		</member>
+		<member name="sun_specular_magnitude" type="float">
+			Strength of the broad sun glint across the water surface.
+		</member>
+		<member name="sun_specular_power" type="float">
+			Concentration of the broad sun glint. Higher values make the highlight narrower.
+		</member>
+	</members>
+</class>

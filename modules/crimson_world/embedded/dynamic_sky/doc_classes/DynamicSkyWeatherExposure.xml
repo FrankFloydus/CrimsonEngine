@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherExposure" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Filters observer weather while keeping global weather and surface accumulation independent.
+	</brief_description>
+	<members>
+		<member name="settings" type="DynamicSkyExposureSettings" setter="set_settings" getter="get_settings">
+			Sole authoring resource for cloud-height, water-surface, and camera exposure.
+		</member>
+	</members>
+</class>

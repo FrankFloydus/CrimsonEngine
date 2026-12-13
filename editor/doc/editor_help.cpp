@@ -3025,8 +3025,9 @@ void EditorHelp::_wait_for_thread(Thread &p_thread) {
 }
 
 void EditorHelp::_compute_doc_version_hash() {
+	constexpr int doc_cache_format = 2;
 	uint32_t version_hash = Engine::get_singleton()->get_version_info().hash();
-	doc_version_hash = vformat("%d/%d/%d/%s", version_hash, ClassDB::get_api_hash(ClassDB::API_CORE), ClassDB::get_api_hash(ClassDB::API_EDITOR), _doc_data_hash);
+	doc_version_hash = vformat("%d/%d/%d/%d/%s", doc_cache_format, version_hash, ClassDB::get_api_hash(ClassDB::API_CORE), ClassDB::get_api_hash(ClassDB::API_EDITOR), _doc_data_hash);
 }
 
 String EditorHelp::get_cache_full_path() {
@@ -3109,11 +3110,11 @@ void EditorHelp::_load_doc_thread(void *p_udata) {
 		for (int i = 0; i < classes.size(); i++) {
 			doc->add_doc(DocData::ClassDoc::from_dict(classes[i]));
 		}
+		// Refresh extension APIs before loading project script documentation.
+		callable_mp_static(&EditorHelp::_gen_extensions_docs).call_deferred();
 		if (use_script_cache) {
 			callable_mp_static(&EditorHelp::load_script_doc_cache).call_deferred();
 		}
-		// Extensions' docs are not cached. Generate them now (on the main thread).
-		callable_mp_static(&EditorHelp::_gen_extensions_docs).call_deferred();
 	} else {
 		// We have to go back to the main thread to start from scratch, bypassing any possibly existing cache.
 		callable_mp_static(&EditorHelp::generate_doc).call_deferred(false, use_script_cache);
@@ -3134,7 +3135,7 @@ void EditorHelp::_gen_doc_thread(void *p_udata) {
 	for (const KeyValue<String, DocData::ClassDoc> &E : doc->class_list) {
 		if (ClassDB::class_exists(E.value.name)) {
 			ClassDB::APIType api = ClassDB::get_api_type(E.value.name);
-			if (api == ClassDB::API_EXTENSION || api == ClassDB::API_EDITOR_EXTENSION) {
+			if ((api == ClassDB::API_EXTENSION || api == ClassDB::API_EDITOR_EXTENSION) && !compdoc.has_doc(E.value.name)) {
 				continue;
 			}
 		}
@@ -3156,7 +3157,21 @@ void EditorHelp::_gen_doc_thread(void *p_udata) {
 }
 
 void EditorHelp::_gen_extensions_docs() {
+	_wait_for_thread();
+
+	// An engine module can supply baked documentation for classes using the extension API.
+	// Keep those descriptions while regenerating the current extension class signatures.
+	DocTools compiled_extension_docs;
+	LocalVector<StringName> extension_classes;
+	ClassDB::get_extensions_class_list(extension_classes);
+	for (const StringName &class_name : extension_classes) {
+		const DocData::ClassDoc *cached_class = doc->class_list.getptr(class_name);
+		if (cached_class) {
+			compiled_extension_docs.add_doc(*cached_class);
+		}
+	}
 	doc->generate((DocTools::GENERATE_FLAG_SKIP_BASIC_TYPES | DocTools::GENERATE_FLAG_EXTENSION_CLASSES_ONLY));
+	doc->merge_from(compiled_extension_docs);
 
 	// Append extra doc data, as it gets overridden by the generation step.
 	if (ext_doc) {

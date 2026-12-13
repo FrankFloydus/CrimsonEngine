@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyMaterialTimeStyle" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="enabled" type="bool">
+			Applies the assigned time-of-day material bands.
+		</member>
+		<member name="bands" type="Array">
+			List of material adjustments and the clock ranges in which they apply.
+		</member>
+	</members>
+</class>

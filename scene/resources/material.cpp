@@ -2229,8 +2229,12 @@ void BaseMaterial3D::_material_set_param(const StringName &p_name, const Variant
 }
 
 void BaseMaterial3D::set_albedo(const Color &p_albedo) {
+	const bool changed = albedo != p_albedo;
 	albedo = p_albedo;
 	_material_set_param(shader_names->albedo, p_albedo);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 Color BaseMaterial3D::get_albedo() const {
@@ -2238,8 +2242,12 @@ Color BaseMaterial3D::get_albedo() const {
 }
 
 void BaseMaterial3D::set_specular(float p_specular) {
+	const bool changed = specular != p_specular;
 	specular = p_specular;
 	_material_set_param(shader_names->specular, p_specular);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 float BaseMaterial3D::get_specular() const {
@@ -2247,8 +2255,12 @@ float BaseMaterial3D::get_specular() const {
 }
 
 void BaseMaterial3D::set_roughness(float p_roughness) {
+	const bool changed = roughness != p_roughness;
 	roughness = p_roughness;
 	_material_set_param(shader_names->roughness, p_roughness);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 float BaseMaterial3D::get_roughness() const {
@@ -2256,8 +2268,12 @@ float BaseMaterial3D::get_roughness() const {
 }
 
 void BaseMaterial3D::set_metallic(float p_metallic) {
+	const bool changed = metallic != p_metallic;
 	metallic = p_metallic;
 	_material_set_param(shader_names->metallic, p_metallic);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 float BaseMaterial3D::get_metallic() const {
@@ -2298,8 +2314,12 @@ float BaseMaterial3D::get_emission_intensity() const {
 }
 
 void BaseMaterial3D::set_normal_scale(float p_normal_scale) {
+	const bool changed = normal_scale != p_normal_scale;
 	normal_scale = p_normal_scale;
 	_material_set_param(shader_names->normal_scale, p_normal_scale);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 float BaseMaterial3D::get_normal_scale() const {
@@ -2325,8 +2345,12 @@ float BaseMaterial3D::get_rim_tint() const {
 }
 
 void BaseMaterial3D::set_ao_light_affect(float p_ao_light_affect) {
+	const bool changed = ao_light_affect != p_ao_light_affect;
 	ao_light_affect = p_ao_light_affect;
 	_material_set_param(shader_names->ao_light_affect, p_ao_light_affect);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 float BaseMaterial3D::get_ao_light_affect() const {
@@ -2553,12 +2577,12 @@ BaseMaterial3D::DiffuseMode BaseMaterial3D::get_diffuse_mode() const {
 }
 
 void BaseMaterial3D::set_specular_mode(SpecularMode p_mode) {
-	if (specular_mode == p_mode) {
-		return;
-	}
-
+	const bool changed = specular_mode != p_mode;
 	specular_mode = p_mode;
 	_queue_shader_change();
+	if (changed) {
+		emit_changed();
+	}
 }
 
 BaseMaterial3D::SpecularMode BaseMaterial3D::get_specular_mode() const {
@@ -2592,6 +2616,7 @@ void BaseMaterial3D::set_flag(Flags p_flag, bool p_enabled) {
 	}
 
 	_queue_shader_change();
+	emit_changed();
 }
 
 bool BaseMaterial3D::get_flag(Flags p_flag) const {
@@ -2607,6 +2632,7 @@ void BaseMaterial3D::set_feature(Feature p_feature, bool p_enabled) {
 
 	features[p_feature] = p_enabled;
 	_queue_shader_change();
+	emit_changed();
 }
 
 bool BaseMaterial3D::get_feature(Feature p_feature) const {
@@ -2617,6 +2643,7 @@ bool BaseMaterial3D::get_feature(Feature p_feature) const {
 void BaseMaterial3D::set_texture(TextureParam p_param, const Ref<Texture2D> &p_texture) {
 	ERR_FAIL_INDEX(p_param, TEXTURE_MAX);
 
+	const bool changed = textures[p_param] != p_texture;
 	textures[p_param] = p_texture;
 	Variant rid = p_texture.is_valid() ? Variant(p_texture->get_rid()) : Variant();
 	_material_set_param(shader_names->texture_names[p_param], rid);
@@ -2627,6 +2654,9 @@ void BaseMaterial3D::set_texture(TextureParam p_param, const Ref<Texture2D> &p_t
 
 	notify_property_list_changed();
 	_queue_shader_change();
+	if (changed) {
+		emit_changed();
+	}
 }
 
 Ref<Texture2D> BaseMaterial3D::get_texture(TextureParam p_param) const {
@@ -2851,8 +2881,12 @@ float BaseMaterial3D::get_point_size() const {
 }
 
 void BaseMaterial3D::set_uv1_scale(const Vector3 &p_scale) {
+	const bool changed = uv1_scale != p_scale;
 	uv1_scale = p_scale;
 	_material_set_param(shader_names->uv1_scale, p_scale);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 Vector3 BaseMaterial3D::get_uv1_scale() const {
@@ -2860,8 +2894,12 @@ Vector3 BaseMaterial3D::get_uv1_scale() const {
 }
 
 void BaseMaterial3D::set_uv1_offset(const Vector3 &p_offset) {
+	const bool changed = uv1_offset != p_offset;
 	uv1_offset = p_offset;
 	_material_set_param(shader_names->uv1_offset, p_offset);
+	if (changed) {
+		emit_changed();
+	}
 }
 
 Vector3 BaseMaterial3D::get_uv1_offset() const {
@@ -3071,8 +3109,12 @@ static Vector4 _get_texture_mask(BaseMaterial3D::TextureChannel p_channel) {
 
 void BaseMaterial3D::set_metallic_texture_channel(TextureChannel p_channel) {
 	ERR_FAIL_INDEX(p_channel, 5);
+	const bool changed = metallic_texture_channel != p_channel;
 	metallic_texture_channel = p_channel;
 	_material_set_param(shader_names->metallic_texture_channel, _get_texture_mask(p_channel));
+	if (changed) {
+		emit_changed();
+	}
 }
 
 BaseMaterial3D::TextureChannel BaseMaterial3D::get_metallic_texture_channel() const {
@@ -3081,8 +3123,12 @@ BaseMaterial3D::TextureChannel BaseMaterial3D::get_metallic_texture_channel() co
 
 void BaseMaterial3D::set_roughness_texture_channel(TextureChannel p_channel) {
 	ERR_FAIL_INDEX(p_channel, 5);
+	const bool changed = roughness_texture_channel != p_channel;
 	roughness_texture_channel = p_channel;
 	_queue_shader_change();
+	if (changed) {
+		emit_changed();
+	}
 }
 
 BaseMaterial3D::TextureChannel BaseMaterial3D::get_roughness_texture_channel() const {
@@ -3091,8 +3137,12 @@ BaseMaterial3D::TextureChannel BaseMaterial3D::get_roughness_texture_channel() c
 
 void BaseMaterial3D::set_ao_texture_channel(TextureChannel p_channel) {
 	ERR_FAIL_INDEX(p_channel, 5);
+	const bool changed = ao_texture_channel != p_channel;
 	ao_texture_channel = p_channel;
 	_material_set_param(shader_names->ao_texture_channel, _get_texture_mask(p_channel));
+	if (changed) {
+		emit_changed();
+	}
 }
 
 BaseMaterial3D::TextureChannel BaseMaterial3D::get_ao_texture_channel() const {

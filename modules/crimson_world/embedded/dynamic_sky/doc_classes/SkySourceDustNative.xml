@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkySourceDustNative" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Renders coarse dust and fine spots along finite wind-driven paths.
+	</brief_description>
+	<members>
+		<member name="density_scale" type="float" setter="set_density_scale" getter="get_density_scale" default="1.0">
+			Scales dust particle births independently of local and distance fog.
+		</member>
+	</members>
+</class>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="WeatherMaterial3D" inherits="StandardMaterial3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../class.xsd">
 	<brief_description>
-		A standard 3D material that can receive weather deposits.
+		A standard 3D material that can receive weather deposits and bend in wind.
 	</brief_description>
 	<description>
 		[WeatherMaterial3D] exposes settings for weather systems while retaining the lighting and material controls of [StandardMaterial3D]. A weather system can use [method make_weather_shader] to apply its effects to the generated material shader.
@@ -11,15 +11,25 @@
 			<return type="Shader" />
 			<param index="0" name="library_code" type="String" />
 			<param index="1" name="fragment_code" type="String" />
+			<param index="2" name="vertex_code" type="String" default="&quot;&quot;" />
 			<description>
-				Returns a [Shader] built from this material's generated shader, with global declarations and helpers from [param library_code] before the fragment function, and statements from [param fragment_code] at the end of the function.
+				Returns a [Shader] built from this material's generated shader. Adds statements from [param vertex_code] at the start of the vertex function and statements from [param fragment_code] at the end of the fragment function. Inserts global declarations and helpers from [param library_code] before the first function being modified.
 				Use the returned shader on a [ShaderMaterial]. Copy material parameter values and texture resources from this material to that shader material as needed. Returns [code]null[/code] when the renderer cannot provide the base shader code.
 			</description>
 		</method>
 	</methods>
 	<members>
+		<member name="authored_snow_projection" type="Resource" setter="set_authored_snow_projection" getter="get_authored_snow_projection">
+			A permanent snow layer with its own slope, texture and coverage settings. When a compatible weather material renderer is active, this layer is independent of changing weather deposits.
+		</member>
 		<member name="dust_override" type="Resource" setter="set_dust_override" getter="get_dust_override">
 			Per-material dust settings. Leave this empty to use the active weather system's dust settings.
+		</member>
+		<member name="foliage_wind" type="Vector4" setter="set_foliage_wind" getter="get_foliage_wind" default="Vector4(0, 0, 0, 0)">
+			Foliage bend settings. X anchors the roots at a local Y coordinate. Y sets the distance to full bend in local metres. A negative Y bends hanging plants down from their attachment. Z sets lateral displacement in world metres per metre per second of wind. W sets the flutter fraction. A zero value in Y or Z disables wind deformation.
+		</member>
+		<member name="foliage_wind_speed" type="float" setter="set_foliage_wind_speed" getter="get_foliage_wind_speed" default="1.0">
+			Multiplier for the sway and flutter animation speed.
 		</member>
 		<member name="puddles_override" type="Resource" setter="set_puddles_override" getter="get_puddles_override">
 			Per-material puddle settings. Leave this empty to use the active weather system's puddle settings.

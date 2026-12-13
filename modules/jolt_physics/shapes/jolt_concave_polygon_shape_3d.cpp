@@ -30,28 +30,27 @@
 
 #include "jolt_concave_polygon_shape_3d.h"
 
+#include "jolt_terrain_shape_prebuild.h"
+
+#include "../jolt_physics_server_3d.h"
 #include "../jolt_project_settings.h"
 #include "../misc/jolt_type_conversions.h"
 
+#include "core/object/worker_thread_pool.h"
+#include "core/string/print_string.h"
+#include "scene/resources/3d/concave_polygon_shape_3d.h"
+#include "servers/physics_3d/physics_server_3d.h"
+
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 
-JPH::ShapeRefC JoltConcavePolygonShape3D::_build() const {
-	const int vertex_count = (int)faces.size();
-	const int face_count = vertex_count / 3;
-	const int excess_vertex_count = vertex_count % 3;
+namespace {
 
-	if (unlikely(vertex_count == 0)) {
-		return nullptr;
-	}
-
-	ERR_FAIL_COND_V_MSG(vertex_count < 3, nullptr, vformat("Failed to build Jolt Physics concave polygon shape with %s. It must have a vertex count of at least 3. This shape belongs to %s.", to_string(), _owners_to_string()));
-	ERR_FAIL_COND_V_MSG(excess_vertex_count != 0, nullptr, vformat("Failed to build Jolt Physics concave polygon shape with %s. It must have a vertex count that is divisible by 3. This shape belongs to %s.", to_string(), _owners_to_string()));
-
+JPH::ShapeSettings::ShapeResult build_concave_faces(const PackedVector3Array &p_faces) {
 	JPH::TriangleList jolt_faces;
-	jolt_faces.reserve((size_t)face_count);
+	jolt_faces.reserve(size_t(p_faces.size() / 3));
 
-	const Vector3 *faces_begin = &faces[0];
-	const Vector3 *faces_end = faces_begin + vertex_count;
+	const Vector3 *faces_begin = p_faces.ptr();
+	const Vector3 *faces_end = faces_begin + p_faces.size();
 	JPH::uint32 triangle_index = 0;
 
 	for (const Vector3 *vertex = faces_begin; vertex != faces_end; vertex += 3) {
@@ -71,11 +70,98 @@ JPH::ShapeRefC JoltConcavePolygonShape3D::_build() const {
 	JPH::MeshShapeSettings shape_settings(jolt_faces);
 	shape_settings.mActiveEdgeCosThresholdAngle = JoltProjectSettings::active_edge_threshold_cos;
 	shape_settings.mPerTriangleUserData = JoltProjectSettings::enable_ray_cast_face_index;
+	return shape_settings.Create();
+}
 
-	const JPH::ShapeSettings::ShapeResult shape_result = shape_settings.Create();
+} // namespace
+
+JPH::ShapeRefC JoltConcavePolygonShape3D::_build() const {
+	const int vertex_count = (int)faces.size();
+	if (unlikely(vertex_count == 0)) {
+		return nullptr;
+	}
+	ERR_FAIL_COND_V_MSG(vertex_count < 3, nullptr, vformat("Failed to build Jolt Physics concave polygon shape with %s. It must have a vertex count of at least 3. This shape belongs to %s.", to_string(), _owners_to_string()));
+	ERR_FAIL_COND_V_MSG(vertex_count % 3 != 0, nullptr, vformat("Failed to build Jolt Physics concave polygon shape with %s. It must have a vertex count that is divisible by 3. This shape belongs to %s.", to_string(), _owners_to_string()));
+
+	const JPH::ShapeSettings::ShapeResult shape_result = build_concave_faces(faces);
 	ERR_FAIL_COND_V_MSG(shape_result.HasError(), nullptr, vformat("Failed to build Jolt Physics concave polygon shape with %s. It returned the following error: '%s'. This shape belongs to %s.", to_string(), to_godot(shape_result.GetError()), _owners_to_string()));
 
 	return shape_result.Get();
+}
+
+bool JoltConcavePolygonShape3D::cache_prebuilt(const PackedVector3Array &p_faces, const JPH::ShapeRefC &p_shape) {
+	MutexLock lock(jolt_ref_mutex);
+	if (jolt_ref != nullptr) {
+		return true;
+	}
+	if (faces.ptr() != p_faces.ptr() && faces != p_faces) {
+		return false;
+	}
+	jolt_ref = p_shape;
+	return true;
+}
+
+struct JoltTerrainShapePrebuild {
+	Ref<ConcavePolygonShape3D> resource;
+	PackedVector3Array faces;
+	JPH::ShapeRefC built;
+	WorkerThreadPool::TaskID task = WorkerThreadPool::INVALID_TASK_ID;
+
+	static void build(void *p_data) {
+		JoltTerrainShapePrebuild &prebuild = *static_cast<JoltTerrainShapePrebuild *>(p_data);
+		const JPH::ShapeSettings::ShapeResult result = build_concave_faces(prebuild.faces);
+		if (!result.HasError()) {
+			prebuild.built = result.Get();
+		}
+	}
+};
+
+bool jolt_can_prebuild_terrain_shape() {
+	const JoltPhysicsServer3D *server = JoltPhysicsServer3D::get_singleton();
+	return server && !server->is_on_separate_thread();
+}
+
+JoltTerrainShapePrebuild *jolt_begin_terrain_shape_prebuild(const Ref<ConcavePolygonShape3D> &p_shape) {
+	if (!jolt_can_prebuild_terrain_shape() || p_shape.is_null() || p_shape->is_local_to_scene()) {
+		return nullptr;
+	}
+	const PackedVector3Array faces = p_shape->get_faces();
+	constexpr int MAX_PREFETCHED_FACE_VERTICES = 6 * 128 * 128;
+	if (faces.size() < 3 || faces.size() > MAX_PREFETCHED_FACE_VERTICES || faces.size() % 3 != 0) {
+		return nullptr;
+	}
+	auto *prebuild = memnew(JoltTerrainShapePrebuild);
+	prebuild->resource = p_shape;
+	prebuild->faces = faces;
+	// Only the immutable vertex snapshot leaves the main thread.
+	prebuild->task = WorkerThreadPool::get_singleton()->add_native_task(JoltTerrainShapePrebuild::build, prebuild, false, "Jolt terrain collision");
+	return prebuild;
+}
+
+bool jolt_finish_terrain_shape_prebuild(JoltTerrainShapePrebuild *&r_prebuild, bool p_discard, bool *r_cached) {
+	if (!r_prebuild) {
+		return true;
+	}
+	WorkerThreadPool *pool = WorkerThreadPool::get_singleton();
+	if (!p_discard && !pool->is_task_completed(r_prebuild->task)) {
+		return false;
+	}
+	const Error task_result = pool->wait_for_task_completion(r_prebuild->task);
+	bool cached = false;
+	if (!p_discard && task_result == OK && r_prebuild->built != nullptr && jolt_can_prebuild_terrain_shape()) {
+		const RID rid = r_prebuild->resource->get_rid();
+		// Flush queued shape data from the background resource load before inspecting its cache.
+		PhysicsServer3D::get_singleton()->shape_get_type(rid);
+		auto *shape = static_cast<JoltConcavePolygonShape3D *>(JoltPhysicsServer3D::get_singleton()->get_shape(rid));
+		cached = shape && shape->cache_prebuilt(r_prebuild->faces, r_prebuild->built);
+		print_verbose(vformat("Terrain collision prebuild %s for %s", cached ? "cached" : "discarded", r_prebuild->resource->get_path()));
+	}
+	if (r_cached) {
+		*r_cached = cached;
+	}
+	memdelete(r_prebuild);
+	r_prebuild = nullptr;
+	return true;
 }
 
 AABB JoltConcavePolygonShape3D::_calculate_aabb() const {
@@ -112,8 +198,15 @@ void JoltConcavePolygonShape3D::set_data(const Variant &p_data) {
 	const Variant maybe_back_face_collision = data.get("backface_collision", Variant());
 	ERR_FAIL_COND(maybe_back_face_collision.get_type() != Variant::BOOL);
 
-	faces = maybe_faces;
-	back_face_collision = maybe_back_face_collision;
+	const PackedVector3Array next_faces = maybe_faces;
+	const bool next_back_face_collision = maybe_back_face_collision;
+	// Debug visualization changes can resend shape data during scene instantiation.
+	if (back_face_collision == next_back_face_collision && (faces.ptr() == next_faces.ptr() || faces == next_faces)) {
+		return;
+	}
+
+	faces = next_faces;
+	back_face_collision = next_back_face_collision;
 
 	aabb = _calculate_aabb();
 

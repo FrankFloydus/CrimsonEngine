@@ -455,6 +455,11 @@ public:
 	bool is_gizmo_visible() const;
 
 	ToolMode get_tool_mode() const { return tool_mode; }
+	void ensure_transform_tool() {
+		if (tool_mode == TOOL_MODE_SELECT || tool_mode == TOOL_MODE_LIST_SELECT) {
+			_menu_item_pressed(MENU_TOOL_MOVE);
+		}
+	}
 	bool are_local_coords_enabled() const;
 	void set_local_coords_enabled(bool on) const;
 	bool is_preserve_children_transform_enabled() const;

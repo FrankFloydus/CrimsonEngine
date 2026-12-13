@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyAirborneWeather" inherits="SkyAirborneNative" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Moves a world-space volume of rain mist, drifting snow, or airborne sand with the wind.
+	</brief_description>
+	<members>
+		<member name="dry_wind_density" type="float" setter="set_dry_wind_density" getter="get_dry_wind_density" default="0.008">
+			Maximum low haze stirred up by strong dry wind.
+		</member>
+		<member name="dust_ambient_scattering" type="float" setter="set_dust_ambient_scattering" getter="get_dust_ambient_scattering" default="0.26">
+			Scattered ambient sky energy in airborne dust. Higher values soften dark dust pockets.
+		</member>
+		<member name="dust_card_size" type="float" setter="set_dust_card_size" getter="get_dust_card_size" default="1.0">
+			Scales the width and height of broad dust swirls. One keeps the original size.
+		</member>
+		<member name="dust_color" type="Color" setter="set_dust_color" getter="get_dust_color" default="Color(0.67, 0.56, 0.43)">
+			Warm mineral tint for airborne dust.
+		</member>
+		<member name="dust_density" type="float" setter="set_dust_density" getter="get_dust_density" default="0.052">
+			Peak near-ground haze density from moving sand and dust.
+		</member>
+		<member name="dust_grain_size" type="float" setter="set_dust_grain_size" getter="get_dust_grain_size" default="1.0">
+			Scales suspended grains and fine spots. One keeps the original size.
+		</member>
+		<member name="dust_particle_alpha" type="float" setter="set_dust_particle_alpha" getter="get_dust_particle_alpha" default="0.60">
+			Opacity of airborne dust particles, with the source preset strength at 0.60.
+		</member>
+		<member name="dust_particle_time_scale" type="float" setter="set_dust_particle_time_scale" getter="get_dust_particle_time_scale" default="1.0">
+			Scales the lifetime clock and motion of dust particles. One runs at normal speed and leaves fog motion independent.
+		</member>
+		<member name="dust_particle_tint" type="Color" setter="set_dust_particle_tint" getter="get_dust_particle_tint" default="Color.WHITE">
+			Tint multiplied into the light scattered by dust sprites. White keeps the resolved scene color.
+		</member>
+		<member name="dust_particles_enabled" type="bool" setter="set_dust_particles_enabled" getter="get_dust_particles_enabled" default="true">
+			Enables airborne dust cards and grains. Fog, wind and settled dust keep their normal behavior.
+		</member>
+		<member name="dust_velocity_randomization" type="float" setter="set_dust_velocity_randomization" getter="get_dust_velocity_randomization" default="1.0">
+			Controls variation around the mean dust path. Zero makes drift more uniform without changing the shared wind gusts.
+		</member>
+		<member name="dust_wind_velocity" type="float" setter="set_dust_wind_velocity" getter="get_dust_wind_velocity" default="14.0">
+			Nominal dust travel speed at the strongest wind, before gusts. Other dust rendering modes scale relative to 14 m/s.
+		</member>
+		<member name="ground_probe_depth" type="float" setter="set_ground_probe_depth" getter="get_ground_probe_depth" default="35.0">
+			Distance to search below the camera for the ground, in meters.
+		</member>
+		<member name="night_billow_opacity" type="float" setter="set_night_billow_opacity" getter="get_night_billow_opacity" default="0.35">
+			Additional opacity for broad dust swirls after dusk.
+		</member>
+		<member name="rain_color" type="Color" setter="set_rain_color" getter="get_rain_color" default="Color(0.76, 0.82, 0.88)">
+			Neutral mist tint in rain.
+		</member>
+		<member name="rain_density" type="float" setter="set_rain_density" getter="get_rain_density" default="0.019">
+			Peak near-ground mist density in heavy rain.
+		</member>
+		<member name="roof_probe_height" type="float" setter="set_roof_probe_height" getter="get_roof_probe_height" default="12.0">
+			Distance to check above the camera for a roof, in meters.
+		</member>
+		<member name="shelter_mask" type="int" setter="set_shelter_mask" getter="get_shelter_mask" default="1">
+			Surfaces on these physics layers place the layer at ground level and shelter the camera.
+		</member>
+		<member name="snow_color" type="Color" setter="set_snow_color" getter="get_snow_color" default="Color(0.84, 0.88, 0.93)">
+			Tint of wind-driven snow under an overcast sky.
+		</member>
+		<member name="snow_density" type="float" setter="set_snow_density" getter="get_snow_density" default="0.033">
+			Peak near-ground mist density from blowing snow.
+		</member>
+		<member name="wind_fog_settings" type="DynamicSkyWindFogSettings" setter="set_wind_fog_settings" getter="get_wind_fog_settings" default="null">
+			Chooses the local fog path and owns the post-process wind fog's source-scale controls.
+		</member>
+	</members>
+</class>

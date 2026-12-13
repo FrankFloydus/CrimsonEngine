@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyDemoForestPatch" inherits="MultiMeshInstance3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="nearby_mesh" type="Mesh">
+			Tree mesh used at the nearest range.
+		</member>
+		<member name="middle_mesh" type="Mesh">
+			Simplified tree mesh used between the near and far ranges.
+		</member>
+		<member name="distant_mesh" type="Mesh">
+			Tree representation used in the far field.
+		</member>
+		<member name="nearby_distance" type="float">
+			Distance at which the forest changes from the near to the middle representation.
+		</member>
+		<member name="distant_distance" type="float">
+			Distance at which the forest changes to the distant representation.
+		</member>
+		<member name="patch_radius" type="float">
+			Radius of the demo forest patch.
+		</member>
+	</members>
+</class>

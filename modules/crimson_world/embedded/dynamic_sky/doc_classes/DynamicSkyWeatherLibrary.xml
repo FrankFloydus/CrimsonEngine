@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherLibrary" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Stores reusable authored weather presets for sky rigs and their selection interfaces.
+	</brief_description>
+	<members>
+		<member name="presets" type="DynamicSkyWeather[]" setter="set_presets" getter="get_presets" default="[]">
+			Ordered weather presets available to scenes that use this library.
+		</member>
+	</members>
+</class>

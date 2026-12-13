@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkySnowfallNative" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Coordinates source-style cached trajectories, sprite attributes, and impact effects.
+	</brief_description>
+	<members>
+		<member name="settings" type="DynamicSkySnowSettings" setter="set_settings" getter="get_settings">
+			Spawn volume, trajectory cache, wind units, and flake appearance.
+		</member>
+	</members>
+</class>

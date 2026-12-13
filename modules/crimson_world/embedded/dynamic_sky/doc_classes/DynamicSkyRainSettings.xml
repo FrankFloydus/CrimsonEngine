@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRainSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Visible rain layers and contact optics, independent of the global rain weather channel.
+	</brief_description>
+	<members>
+		<member name="bounce_launch_speed_range" type="Vector2" setter="set_bounce_launch_speed_range" getter="get_bounce_launch_speed_range" default="Vector2(0.48, 0.99)">
+			Minimum and maximum vertical launch speeds in meters per second.
+		</member>
+		<member name="bounce_outward_speed_range" type="Vector2" setter="set_bounce_outward_speed_range" getter="get_bounce_outward_speed_range" default="Vector2(0.14, 0.48)">
+			Minimum and maximum horizontal bounce speeds in meters per second.
+		</member>
+		<member name="bounce_size" type="Vector2" setter="set_bounce_size" getter="get_bounce_size" default="Vector2(0.0065, 0.010)">
+			Unscaled bounce-droplet dimensions in meters.
+		</member>
+		<member name="bounce_tint" type="Color" setter="set_bounce_tint" getter="get_bounce_tint" default="Color(0.72, 0.80, 0.89, 0.45)">
+			Bounce-droplet color and peak alpha.
+		</member>
+		<member name="bounce_visible_fraction" type="float" setter="set_bounce_visible_fraction" getter="get_bounce_visible_fraction" default="0.86">
+			Fraction of surface contacts that launch a rebound droplet.
+		</member>
+		<member name="contact_normal_strength" type="float" setter="set_contact_normal_strength" getter="get_contact_normal_strength" default="0.0">
+			Strength of real impact normals on nearby weather materials in Forward+ Falling Drop Contact mode. Zero disables the field.
+		</member>
+		<member name="contact_tint" type="Color" setter="set_contact_tint" getter="get_contact_tint" default="Color(0.18, 0.23, 0.28, 0.18)">
+			Dark contact-center color and alpha inside the ripple.
+		</member>
+		<member name="crown_size" type="Vector2" setter="set_crown_size" getter="get_crown_size" default="Vector2(0.075, 0.034)">
+			Unscaled crown sprite dimensions in meters.
+		</member>
+		<member name="crown_tint" type="Color" setter="set_crown_tint" getter="get_crown_tint" default="Color(0.77, 0.82, 0.88, 0.38)">
+			Crown sprite color and peak alpha through its existing atlas.
+		</member>
+		<member name="crown_visible_fraction" type="float" setter="set_crown_visible_fraction" getter="get_crown_visible_fraction" default="0.86">
+			Fraction of surface contacts that display an animated crown.
+		</member>
+		<member name="distant_layer" type="DynamicSkyRainLayerSettings" setter="set_distant_layer" getter="get_distant_layer">
+			Distant distance layer. Empty preserves that emitter's authored native values.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables rain particles and their contacts without changing weather, sky, wetness, or audio.
+		</member>
+		<member name="extra_ambient_light" type="float" setter="set_extra_ambient_light" getter="get_extra_ambient_light" default="0.0">
+			Adds emissive fill to the falling streaks, tinted by the layer color. Zero uses the regular lighting and transmission.
+		</member>
+		<member name="fall_distribution" type="int" setter="set_fall_distribution" getter="get_fall_distribution" enum="DynamicSkyRainSettings.FallDistribution" default="0">
+			Distance Layers uses all three authored bands. Camera-Biased Volume uses the near band's optics and concentrates births ahead of the camera.
+		</member>
+		<member name="fall_volume_forward_bias" type="float" setter="set_fall_volume_forward_bias" getter="get_fall_volume_forward_bias" default="0.9">
+			Biases drop births toward the forward view. Overhead and downward views blend toward a full circle.
+		</member>
+		<member name="fall_volume_forward_offset" type="float" setter="set_fall_volume_forward_offset" getter="get_fall_volume_forward_offset" default="0.5">
+			Moves the center of the fall volume along the current camera forward axis.
+		</member>
+		<member name="fall_volume_height" type="float" setter="set_fall_volume_height" getter="get_fall_volume_height" default="6.0">
+			Vertical span of drop births. One quarter of the span sits below the spawn origin.
+		</member>
+		<member name="fall_volume_lifetime" type="float" setter="set_fall_volume_lifetime" getter="get_fall_volume_lifetime" default="1.0">
+			Maximum lifetime of a falling drop in seconds. Opaque collisions can end a drop earlier.
+		</member>
+		<member name="fall_volume_maximum_rate" type="int" setter="set_fall_volume_maximum_rate" getter="get_fall_volume_maximum_rate" default="20000">
+			Full-intensity births per second. The normalized rain amount still scales the rate to the power of 1.7.
+		</member>
+		<member name="fall_volume_minimum_view_distance" type="float" setter="set_fall_volume_minimum_view_distance" getter="get_fall_volume_minimum_view_distance" default="0.45">
+			Starts the near-view fade at this distance in meters, reducing clipped streaks next to the camera.
+		</member>
+		<member name="fall_volume_radial_distribution" type="float" setter="set_fall_volume_radial_distribution" getter="get_fall_volume_radial_distribution" default="1.0">
+			Larger values concentrate drop births closer to the spawn origin inside the same radius.
+		</member>
+		<member name="fall_volume_radius" type="float" setter="set_fall_volume_radius" getter="get_fall_volume_radius" default="20.0">
+			Horizontal spawn radius and particle retention distance from the camera or its offset spawn origin.
+		</member>
+		<member name="fall_volume_sprite_width" type="float" setter="set_fall_volume_sprite_width" getter="get_fall_volume_sprite_width" default="0.006">
+			Unscaled width of a drop in the camera-biased volume. The near layer's random size range still applies.
+		</member>
+		<member name="light_sparkle" type="float" setter="set_light_sparkle" getter="get_light_sparkle" default="0.0">
+			Strength of bright glints on occasional drop heads. The glints amplify existing light and transmission.
+		</member>
+		<member name="middle_layer" type="DynamicSkyRainLayerSettings" setter="set_middle_layer" getter="get_middle_layer">
+			Middle distance layer and source of Storm Spray contacts. Empty preserves that emitter's authored native values.
+		</member>
+		<member name="near_layer" type="DynamicSkyRainLayerSettings" setter="set_near_layer" getter="get_near_layer">
+			Near distance layer. Empty preserves that emitter's authored native values.
+		</member>
+		<member name="ripple_size" type="Vector2" setter="set_ripple_size" getter="get_ripple_size" default="Vector2(0.14, 0.14)">
+			Unscaled surface ripple width and depth in meters.
+		</member>
+		<member name="ripple_tint" type="Color" setter="set_ripple_tint" getter="get_ripple_tint" default="Color(0.70, 0.75, 0.78, 0.36)">
+			Color and peak alpha of the quiet ripple and wet flecks around a hit.
+		</member>
+		<member name="simulation_speed" type="float" setter="set_simulation_speed" getter="get_simulation_speed" default="1.0">
+			Plays falling rain, splashes, and storm spray in slow or fast motion. This does not change weather, wind, or audio.
+		</member>
+		<member name="splash_amount" type="int" setter="set_splash_amount" getter="get_splash_amount" default="2400">
+			Simultaneous splash slots. Heightfield also uses these slots during its surface search.
+		</member>
+		<member name="splash_cached_paths" type="int" setter="set_splash_cached_paths" getter="get_splash_cached_paths" default="2000">
+			Number of sampled impact paths retained for Trajectory Cache.
+		</member>
+		<member name="splash_ceiling_check" type="float" setter="set_splash_ceiling_check" getter="get_splash_ceiling_check" default="80.0">
+			Distance to check upstream of a trajectory start for roofs or other rain-blocking geometry.
+		</member>
+		<member name="splash_collision" type="int" setter="set_splash_collision" getter="get_splash_collision" enum="DynamicSkyRainSettings.SplashCollision" default="0">
+			Heightfield uses GPU surface probes. Trajectory Cache samples physics hits along camera-biased rain paths. Falling Drop Contact uses visible falling drops and visual collision in Camera-Biased Volume on Forward+ or Mobile, and uses Heightfield otherwise.
+		</member>
+		<member name="splash_collision_mask" type="int" setter="set_splash_collision_mask" getter="get_splash_collision_mask" default="1">
+			Physics layers that can stop trajectory-cache rain and supply splash receivers.
+		</member>
+		<member name="splash_duplicate_radius" type="float" setter="set_splash_duplicate_radius" getter="get_splash_duplicate_radius" default="0.22">
+			Base radial offset for repeated samples around a cached hit. The spread grows with view distance.
+		</member>
+		<member name="splash_frequency" type="float" setter="set_splash_frequency" getter="get_splash_frequency" default="1.0">
+			Fraction of the usual liquid splashes allowed in every collision mode. Zero disables splashes and their impact normals.
+		</member>
+		<member name="splash_lifetime" type="float" setter="set_splash_lifetime" getter="get_splash_lifetime" default="0.34">
+			Visual duration scale for ripples, crowns, and rebounds. Surface search time is separate.
+		</member>
+		<member name="splash_minimum_facing_normal" type="float" setter="set_splash_minimum_facing_normal" getter="get_splash_minimum_facing_normal" default="0.02">
+			Minimum alignment between a receiver normal and incoming rain for a cached hit to produce a splash.
+		</member>
+		<member name="splash_paths_per_second" type="int" setter="set_splash_paths_per_second" getter="get_splash_paths_per_second" default="2000">
+			Baseline physics paths sampled per second for Trajectory Cache. Camera motion can raise the replacement rate.
+		</member>
+		<member name="splashes_enabled" type="bool" setter="set_splashes_enabled" getter="get_splashes_enabled" default="true">
+			Shows opaque-surface rain contacts without changing falling rain or storm spray.
+		</member>
+		<member name="spray_amount" type="int" setter="set_spray_amount" getter="get_spray_amount" default="650">
+			Maximum simultaneous storm spray contacts.
+		</member>
+		<member name="spray_droplet_sizes" type="Vector3" setter="set_spray_droplet_sizes" getter="get_spray_droplet_sizes" default="Vector3(0.005, 0.004, 0.0045)">
+			Side lengths in meters of the first, second, and third storm-droplet draw passes.
+		</member>
+		<member name="spray_droplet_tint" type="Color" setter="set_spray_droplet_tint" getter="get_spray_droplet_tint" default="Color(0.77, 0.82, 0.86, 0.57)">
+			Color and peak alpha shared by the three ballistic storm droplets.
+		</member>
+		<member name="spray_enabled" type="bool" setter="set_spray_enabled" getter="get_spray_enabled" default="true">
+			Shows storm-contact spray independently of falling rain and its near splashes.
+		</member>
+		<member name="spray_lifetime" type="float" setter="set_spray_lifetime" getter="get_spray_lifetime" default="0.26">
+			Lifetime of storm spray and its ballistic droplets.
+		</member>
+		<member name="spray_size" type="Vector2" setter="set_spray_size" getter="get_spray_size" default="Vector2(0.12, 0.052)">
+			Unscaled storm spray plume dimensions in meters.
+		</member>
+		<member name="spray_tint" type="Color" setter="set_spray_tint" getter="get_spray_tint" default="Color(0.68, 0.72, 0.75, 0.065)">
+			Storm spray plume color and peak alpha.
+		</member>
+		<member name="velocity_randomization" type="float" setter="set_velocity_randomization" getter="get_velocity_randomization" default="1.0">
+			Scales how much strong wind scatters individual drop trajectories. Zero leaves only the slight calm-air variation.
+		</member>
+		<member name="wind_velocity_scale" type="float" setter="set_wind_velocity_scale" getter="get_wind_velocity_scale" default="1.0">
+			Multiplies the wind's sideways velocity on new drops. Zero removes the prevailing wind's lean.
+		</member>
+	</members>
+	<constants>
+		<constant name="DISTANCE_LAYERS" value="0" enum="FallDistribution">
+			Uses separate near, middle, and distant rain volumes.
+		</constant>
+		<constant name="CAMERA_BIASED_VOLUME" value="1" enum="FallDistribution">
+			Concentrates falling drops in the direction the camera faces.
+		</constant>
+		<constant name="HEIGHTFIELD" value="0" enum="SplashCollision">
+			Emits splashes using the visual collision field.
+		</constant>
+		<constant name="TRAJECTORY_CACHE" value="1" enum="SplashCollision">
+			Emits splashes at contacts found by static physics queries along cached trajectories.
+		</constant>
+		<constant name="FALLING_DROP_CONTACT" value="2" enum="SplashCollision">
+			Emits splashes where falling droplets strike the collision field.
+		</constant>
+	</constants>
+</class>

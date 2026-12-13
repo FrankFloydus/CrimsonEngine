@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveSculpt" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Adds or removes rock with an authored local shape.
+	</brief_description>
+	<members>
+		<member name="arch_rise" type="float">
+			Vertical reach of the curved cap above the arch spring line, in meters. Only used for an arched doorway.
+		</member>
+		<member name="blend_with_cave" type="bool">
+			Combines the boulder with the cave density surface. Disable to display it as a separate boulder.
+		</member>
+		<member name="boulder_negative" type="Vector3">
+			Per-axis size multipliers for the negative X, Y, and Z halves of the boulder.
+		</member>
+		<member name="boulder_positive" type="Vector3">
+			Per-axis size multipliers for the positive X, Y, and Z halves of the boulder.
+		</member>
+		<member name="boulder_resolution" type="int">
+			Resolution of the boulder surface generation. Higher values produce a finer shape and take longer to rebuild.
+		</member>
+		<member name="doorway_form" type="int">
+			The cross-section of a doorway, with arched, square, and rounded choices.
+		</member>
+		<member name="falloff" type="float">
+			Blending distance in meters between the shape and the existing cave. Zero applies the shape without blending.
+		</member>
+		<member name="lean" type="Vector2">
+			Horizontal offset of the top of the pillar from its base in local X and Z, in meters.
+		</member>
+		<member name="material" type="Material">
+			Optional surface material for the sculpted area. Leave it empty to inherit the cave rock appearance.
+		</member>
+		<member name="operation" type="int">
+			Chooses whether this shape removes rock or adds it to the cave.
+		</member>
+		<member name="pillar_profile" type="PackedVector2Array">
+			Radius multiplier samples along the height of the pillar. The horizontal component of each point is normalized height and the vertical component is its radius multiplier.
+		</member>
+		<member name="roughness" type="float">
+			Strength of the boulder's surface and silhouette irregularity. Zero produces a smoother rock.
+		</member>
+		<member name="shape" type="int">
+			The shape of the edit. Ellipsoid gives a smooth volume, Pillar uses a tapered profile, Boulder uses irregular rock geometry, and Doorway uses a shaped opening.
+		</member>
+		<member name="size" type="Vector3">
+			Full local width, height, and depth of the volume, in meters.
+		</member>
+		<member name="waist" type="float">
+			Minimum relative radius of the pillar when it uses its default profile. At 1, the default profile keeps a constant radius.
+		</member>
+	</members>
+</class>

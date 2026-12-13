@@ -702,6 +702,14 @@ Vector2 InputEventMouse::get_global_position() const {
 	return global_pos;
 }
 
+void InputEventMouse::set_pen_pressure(float p_pressure) {
+	pen_pressure = Math::is_finite(p_pressure) && p_pressure >= 0.0f ? MIN(p_pressure, 1.0f) : -1.0f;
+}
+
+float InputEventMouse::get_pen_pressure() const {
+	return pen_pressure;
+}
+
 void InputEventMouse::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_button_mask", "button_mask"), &InputEventMouse::set_button_mask);
 	ClassDB::bind_method(D_METHOD("get_button_mask"), &InputEventMouse::get_button_mask);
@@ -711,10 +719,13 @@ void InputEventMouse::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("set_global_position", "global_position"), &InputEventMouse::set_global_position);
 	ClassDB::bind_method(D_METHOD("get_global_position"), &InputEventMouse::get_global_position);
+	ClassDB::bind_method(D_METHOD("set_pen_pressure", "pressure"), &InputEventMouse::set_pen_pressure);
+	ClassDB::bind_method(D_METHOD("get_pen_pressure"), &InputEventMouse::get_pen_pressure);
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "button_mask"), "set_button_mask", "get_button_mask");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "position", PROPERTY_HINT_NONE, "suffix:px"), "set_position", "get_position");
 	ADD_PROPERTY(PropertyInfo(Variant::VECTOR2, "global_position", PROPERTY_HINT_NONE, "suffix:px"), "set_global_position", "get_global_position");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "pen_pressure", PROPERTY_HINT_RANGE, "-1,1,0.001"), "set_pen_pressure", "get_pen_pressure");
 }
 
 InputEventMouse::InputEventMouse() {
@@ -769,6 +780,7 @@ RequiredResult<InputEvent> InputEventMouseButton::xformed_by(const Transform2D &
 
 	mb->set_position(l);
 	mb->set_global_position(g);
+	mb->set_pen_pressure(get_pen_pressure());
 
 	mb->set_button_mask(get_button_mask());
 	mb->set_pressed(pressed);
@@ -989,6 +1001,7 @@ RequiredResult<InputEvent> InputEventMouseMotion::xformed_by(const Transform2D &
 
 	mm->set_position(p_xform.xform(get_position() + p_local_ofs));
 	mm->set_pressure(get_pressure());
+	mm->set_pen_pressure(get_pen_pressure());
 	mm->set_pen_inverted(get_pen_inverted());
 	mm->set_tilt(get_tilt());
 	mm->set_global_position(get_global_position());
@@ -1042,6 +1055,9 @@ bool InputEventMouseMotion::accumulate(const Ref<InputEvent> &p_event) {
 	if (get_window_id() != motion->get_window_id()) {
 		return false;
 	}
+	if ((get_pen_pressure() >= 0.0f) != (motion->get_pen_pressure() >= 0.0f)) {
+		return false;
+	}
 
 	if (is_canceled() != motion->is_canceled()) {
 		return false;
@@ -1075,6 +1091,12 @@ bool InputEventMouseMotion::accumulate(const Ref<InputEvent> &p_event) {
 	set_global_position(motion->get_global_position());
 	set_velocity(motion->get_velocity());
 	set_screen_velocity(motion->get_screen_velocity());
+	if (motion->get_pen_pressure() >= 0.0f) {
+		set_pen_pressure(motion->get_pen_pressure());
+		set_pressure(motion->get_pressure());
+		set_tilt(motion->get_tilt());
+		set_pen_inverted(motion->get_pen_inverted());
+	}
 	relative += motion->get_relative();
 	screen_relative += motion->get_relative_screen_position();
 

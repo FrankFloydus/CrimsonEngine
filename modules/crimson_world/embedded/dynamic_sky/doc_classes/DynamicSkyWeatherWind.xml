@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherWind" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Horizontal wind and local variation for a weather condition.
+	</brief_description>
+	<members>
+		<member name="wind" type="Vector2" setter="set_wind" getter="get_wind" default="Vector2(0, 0)">
+			Horizontal wind in meters per second along world X and Z.
+		</member>
+		<member name="gustiness" type="float" setter="set_gustiness" getter="get_gustiness" default="0.0">
+			Amount of local variation around the horizontal wind velocity.
+		</member>
+	</members>
+</class>

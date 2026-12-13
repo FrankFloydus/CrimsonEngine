@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SnowProjection" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Defines a permanent projected snow layer on a 3D surface.
+	</brief_description>
+	<members>
+		<member name="albedo_color" type="Color">
+			Tint of the projected snow layer.
+		</member>
+		<member name="albedo_texture" type="Texture2D">
+			Texture providing the snow's base color detail.
+		</member>
+		<member name="base_fade_metres" type="float">
+			Distance in meters over which the snow fades out toward the base of its receiver.
+		</member>
+		<member name="coverage" type="float">
+			Amount of snow in the projected layer. Zero removes it and larger values extend it farther across eligible faces.
+		</member>
+		<member name="detail_normal_strength" type="float">
+			Intensity of the secondary detail normal.
+		</member>
+		<member name="detail_normal_texture" type="Texture2D">
+			Secondary tangent-space normal map for fine snow detail.
+		</member>
+		<member name="detail_repeat_metres" type="float">
+			Distance in meters covered by one repeat of the detail normal map.
+		</member>
+		<member name="direction" type="Vector3">
+			Projection direction used to determine which faces collect the snow. A vertical projection covers exposed upward-facing slopes.
+		</member>
+		<member name="edge_softness" type="float">
+			Controls the smoothness of the transition between covered and uncovered faces.
+		</member>
+		<member name="maximum_slope_degrees" type="float">
+			Steepest angle from the projection-facing direction on which snow can remain.
+		</member>
+		<member name="noise_repeat_metres" type="float">
+			Distance in meters covered by one repeat of the coverage noise texture.
+		</member>
+		<member name="noise_strength" type="float">
+			Amount by which the noise texture perturbs the coverage.
+		</member>
+		<member name="noise_texture" type="Texture2D">
+			Texture that breaks up the boundary and pattern of the snow coverage.
+		</member>
+		<member name="normal_strength" type="float">
+			Intensity of the main snow normal map. Zero removes its effect.
+		</member>
+		<member name="normal_texture" type="Texture2D">
+			Tangent-space normal texture providing broad detail in the snow.
+		</member>
+		<member name="roughness" type="float">
+			Base roughness of the snow layer.
+		</member>
+		<member name="roughness_texture" type="Texture2D">
+			Texture that modulates snow roughness across the surface.
+		</member>
+		<member name="specular" type="float">
+			Strength of the snow layer's dielectric specular response.
+		</member>
+		<member name="texture_repeat_metres" type="float">
+			Distance in meters covered by one repeat of the main snow textures.
+		</member>
+	</members>
+</class>

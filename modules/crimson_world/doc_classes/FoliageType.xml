@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="FoliageType" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A paintable foliage model and its placement settings.
+	</brief_description>
+	<description>
+		Defines the model, allowed surfaces, variation, drawing distance, and collision of a foliage palette entry. The paint and erase density controls in the Foliage workspace multiply this type's [member density].
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="align_max_angle" type="float" setter="set_align_max_angle" getter="get_align_max_angle" default="45.0">
+			Limits the tilt toward the ground normal in degrees when [member align_to_normal] is enabled. Zero keeps the unaligned rotation.
+		</member>
+		<member name="align_to_normal" type="bool" setter="set_align_to_normal" getter="get_align_to_normal" default="true">
+			Tilts each model toward the surface normal after applying its yaw, pitch, and roll. [member align_max_angle] limits the tilt.
+		</member>
+		<member name="auto_ground_contact" type="bool" setter="set_auto_ground_contact" getter="get_auto_ground_contact" default="true">
+			Uses the bottom of the model geometry as its ground contact point. Disable to place the original model origin at the painted point.
+		</member>
+		<member name="cast_shadows" type="bool" setter="set_cast_shadows" getter="get_cast_shadows" default="true">
+			Allows the model to cast shadows. Individual meshes can still disable shadow casting in their source scene.
+		</member>
+		<member name="collision_height" type="float" setter="set_collision_height" getter="get_collision_height" default="2.0">
+			Height in meters of the optional runtime foliage capsule before applying per-instance scale. The full capsule must be at least twice its radius.
+		</member>
+		<member name="collision_radius" type="float" setter="set_collision_radius" getter="get_collision_radius" default="0.0">
+			Radius in meters of the optional static foliage capsule before applying per-instance scale. Zero disables the capsule.
+		</member>
+		<member name="cull_distance" type="float" setter="set_cull_distance" getter="get_cull_distance" default="180.0">
+			Distance in meters at which the painted foliage stops drawing. Zero disables this visibility limit.
+		</member>
+		<member name="density" type="float" setter="set_density" getter="get_density" default="50.0">
+			Base target instance count per 100 square meters. The Paint Density and Erase Density controls multiply this value. Placement filters and minimum spacing may reduce the count.
+		</member>
+		<member name="elevation_range" type="Vector2" setter="set_elevation_range" getter="get_elevation_range" default="Vector2(-1e+06, 1e+06)">
+			Minimum and maximum allowed elevation in meters relative to the terrain origin. The test uses the surface before applying [member height_offset].
+		</member>
+		<member name="erase_density" type="float" setter="set_erase_density" getter="get_erase_density" default="0.0">
+			Target to retain per 100 square meters when a script invokes the legacy [code]Terrain.apply_foliage_brush()[/code] erase mode. The Foliage workspace uses its Erase Density control with [member density].
+		</member>
+		<member name="excluded_paint_layer" type="int" setter="set_excluded_paint_layer" getter="get_excluded_paint_layer" default="-1">
+			Terrain paint layer to exclude, from 0 to 3. Use -1 to allow all layers. [member max_excluded_layer_weight] controls the exclusion threshold.
+		</member>
+		<member name="height_offset" type="Vector2" setter="set_height_offset" getter="get_height_offset" default="Vector2(0, 0)">
+			Range in meters for a random offset along the model's oriented up axis. Negative distances sink the model into the ground.
+		</member>
+		<member name="lod_bias" type="float" setter="set_lod_bias" getter="get_lod_bias" default="1.0">
+			Adjusts the distance at which Godot switches the source mesh's level of detail. Higher values hold detailed levels farther from the camera.
+		</member>
+		<member name="max_excluded_layer_weight" type="float" setter="set_max_excluded_layer_weight" getter="get_max_excluded_layer_weight" default="0.5">
+			Maximum weight allowed for [member excluded_paint_layer] at a terrain placement point, from 0 to 1.
+		</member>
+		<member name="min_layer_weight" type="float" setter="set_min_layer_weight" getter="get_min_layer_weight" default="0.5">
+			Minimum weight required for [member required_paint_layer] at a terrain placement point, from 0 to 1.
+		</member>
+		<member name="min_spacing" type="float" setter="set_min_spacing" getter="get_min_spacing" default="0.0">
+			Minimum distance in meters between painted instances of this type. Zero disables the spacing test.
+		</member>
+		<member name="pitch_range" type="Vector2" setter="set_pitch_range" getter="get_pitch_range" default="Vector2(0, 0)">
+			Range of random rotation around the model's X axis, in degrees. Equal endpoints apply one fixed pitch.
+		</member>
+		<member name="random_yaw_enabled" type="bool" setter="set_random_yaw_enabled" getter="get_random_yaw_enabled" default="true">
+			Uses [member yaw_range] for each placement. Disable to keep zero yaw while preserving the authored range.
+		</member>
+		<member name="required_paint_layer" type="int" setter="set_required_paint_layer" getter="get_required_paint_layer" default="-1">
+			Terrain paint layer to require, from 0 to 3. Use -1 to accept placement regardless of layer. [member min_layer_weight] controls the required weight.
+		</member>
+		<member name="roll_range" type="Vector2" setter="set_roll_range" getter="get_roll_range" default="Vector2(0, 0)">
+			Range of random rotation around the model's Z axis, in degrees. Equal endpoints apply one fixed roll.
+		</member>
+		<member name="scale_max" type="Vector3" setter="set_scale_max" getter="get_scale_max" default="Vector3(1, 1, 1)">
+			Upper end of the random model scale per axis. In Uniform mode only the X value is used.
+		</member>
+		<member name="scale_min" type="Vector3" setter="set_scale_min" getter="get_scale_min" default="Vector3(1, 1, 1)">
+			Lower end of the random model scale per axis. In Uniform mode only the X value is used.
+		</member>
+		<member name="scale_mode" type="int" setter="set_scale_mode" getter="get_scale_mode" enum="FoliageType.ScaleMode" default="0">
+			Selects how scale varies. Uniform uses one scale on all axes. Free samples each axis independently. A locked pair shares a random fraction across those axes' respective ranges.
+		</member>
+		<member name="slope_range" type="Vector2" setter="set_slope_range" getter="get_slope_range" default="Vector2(0, 90)">
+			Allowed angle between the surface normal and up. Zero degrees is level ground and 90 degrees is vertical.
+		</member>
+		<member name="source" type="Resource" setter="set_source" getter="get_source">
+			Mesh or packed scene used for each instance. Visible meshes, their relative transforms and materials are read from a scene.
+		</member>
+		<member name="support_max_drop" type="float" setter="set_support_max_drop" getter="get_support_max_drop" default="0.0">
+			Largest permitted drop in meters below the model's contact footprint. Set a positive value to reject unsupported placements at ledges. Zero disables the support test.
+		</member>
+		<member name="tags" type="PackedStringArray" setter="set_tags" getter="get_tags" default="PackedStringArray()">
+			Search terms for finding this foliage type in the asset browser. Tags do not change placement.
+		</member>
+		<member name="water_placement" type="int" setter="set_water_placement" getter="get_water_placement" enum="FoliageType.WaterPlacement" default="0">
+			Limits placement relative to the terrain water level. Below Water requires enabled terrain water.
+		</member>
+		<member name="yaw_range" type="Vector2" setter="set_yaw_range" getter="get_yaw_range" default="Vector2(0, 360)">
+			Range of rotation around the model's up axis, in degrees. Equal endpoints apply one fixed yaw when [member random_yaw_enabled] is enabled.
+		</member>
+	</members>
+</class>

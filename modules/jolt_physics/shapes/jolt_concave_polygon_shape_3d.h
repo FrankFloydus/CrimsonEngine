@@ -42,6 +42,8 @@ class JoltConcavePolygonShape3D final : public JoltShape3D {
 	AABB _calculate_aabb() const;
 
 public:
+	bool cache_prebuilt(const PackedVector3Array &p_faces, const JPH::ShapeRefC &p_shape);
+
 	virtual ShapeType get_type() const override { return ShapeType::SHAPE_CONCAVE_POLYGON; }
 	virtual bool is_convex() const override { return false; }
 	virtual bool has_back_face_collision() const override { return back_face_collision; }

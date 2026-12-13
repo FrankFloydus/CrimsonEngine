@@ -318,8 +318,9 @@ half sample_directional_pcf_shadow(texture2D shadow, vec2 shadow_pixel_size, vec
 		return half(textureProj(sampler2DShadow(shadow, shadow_sampler), vec4(pos, depth, 1.0)));
 	}
 
-	mat2 disk_rotation;
-	{
+	// Keep the tap pattern fixed in shadow-map space as a receiver moves across the screen.
+	mat2 disk_rotation = mat2(1.0);
+	if ((scene_data_block.data.flags & SCENE_DATA_FLAGS_STABLE_DIRECTIONAL_PCF) == 0) {
 		float r = quick_hash(gl_FragCoord.xy + vec2(taa_frame_count * 5.588238)) * 2.0 * M_PI;
 		float sr = sin(r);
 		float cr = cos(r);
@@ -407,7 +408,7 @@ half sample_omni_pcf_shadow(texture2D shadow, float blur_scale, vec2 coord, vec4
 	return half(avg * (1.0 / float(sc_soft_shadow_samples())));
 }
 
-half sample_directional_soft_shadow(texture2D shadow, vec3 pssm_coord, vec2 tex_scale, float taa_frame_count) {
+half sample_directional_soft_shadow(texture2D shadow, vec3 pssm_coord, vec2 search_radius, vec2 penumbra_per_depth, float taa_frame_count) {
 	//find blocker
 	float blocker_count = 0.0;
 	float blocker_average = 0.0;
@@ -422,7 +423,9 @@ half sample_directional_soft_shadow(texture2D shadow, vec3 pssm_coord, vec2 tex_
 
 	SPEC_CONSTANT_LOOP_ANNOTATION
 	for (uint i = 0; i < sc_directional_penumbra_shadow_samples(); i++) {
-		vec2 suv = pssm_coord.xy + (disk_rotation * scene_data_block.data.directional_penumbra_shadow_kernel[i].xy) * tex_scale;
+		// A thin caster can fall between every offset tap in the blocker search.
+		vec2 offset = i == 0 ? vec2(0.0) : disk_rotation * scene_data_block.data.directional_penumbra_shadow_kernel[i].xy;
+		vec2 suv = pssm_coord.xy + offset * search_radius;
 		float d = textureLod(sampler2D(shadow, SAMPLER_LINEAR_CLAMP), suv, 0.0).r;
 		if (d > pssm_coord.z) {
 			blocker_average += d;
@@ -433,22 +436,24 @@ half sample_directional_soft_shadow(texture2D shadow, vec3 pssm_coord, vec2 tex_
 	if (blocker_count > 0.0) {
 		//blockers found, do soft shadow
 		blocker_average /= blocker_count;
-		float penumbra = (-pssm_coord.z + blocker_average) / (1.0 - blocker_average);
-		tex_scale *= penumbra;
+		// An orthographic light widens the penumbra with the caster-to-receiver gap.
+		// Keep a small filtering footprint when that gap is below one atlas texel.
+		float depth_gap = max(blocker_average - pssm_coord.z, 0.0);
+		vec2 filter_radius = max(penumbra_per_depth * depth_gap, scene_data_block.data.directional_shadow_pixel_size);
 
 		float s = 0.0;
 
 		SPEC_CONSTANT_LOOP_ANNOTATION
 		for (uint i = 0; i < sc_directional_penumbra_shadow_samples(); i++) {
-			vec2 suv = pssm_coord.xy + (disk_rotation * scene_data_block.data.directional_penumbra_shadow_kernel[i].xy) * tex_scale;
+			vec2 suv = pssm_coord.xy + (disk_rotation * scene_data_block.data.directional_penumbra_shadow_kernel[i].xy) * filter_radius;
 			s += textureProj(sampler2DShadow(shadow, shadow_sampler), vec4(suv, pssm_coord.z, 1.0));
 		}
 
 		return half(s / float(sc_directional_penumbra_shadow_samples()));
 
 	} else {
-		//no blockers found, so no shadow
-		return half(1.0);
+		// Raw depth interpolation can miss subtexel coverage that hardware PCF retains.
+		return half(textureProj(sampler2DShadow(shadow, shadow_sampler), vec4(pssm_coord, 1.0)));
 	}
 }
 

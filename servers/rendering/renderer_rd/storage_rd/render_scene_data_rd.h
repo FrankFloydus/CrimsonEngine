@@ -52,6 +52,7 @@ public:
 
 	// For billboards to cast correct shadows.
 	Transform3D main_cam_transform;
+	Projection main_cam_projection;
 
 	// For stereo rendering
 	uint32_t view_count = 1;
@@ -113,6 +114,8 @@ private:
 		SCENE_DATA_FLAGS_USE_PANCAKE_SHADOWS = 1 << 7,
 		SCENE_DATA_FLAGS_IN_SHADOW_PASS = 1 << 8, // Only used by Forward+ renderer.
 		SCENE_DATA_FLAGS_ORTHOGONAL_CAMERA = 1 << 9,
+		SCENE_DATA_FLAGS_FIXED_DIRECTIONAL_MASK = 1 << 10,
+		SCENE_DATA_FLAGS_STABLE_DIRECTIONAL_PCF = 1 << 11,
 		SCENE_DATA_FLAGS_MAX
 	};
 
@@ -132,6 +135,7 @@ private:
 		float eye_offset[RendererSceneRender::MAX_RENDER_VIEWS][4];
 
 		float main_cam_inv_view_matrix[16];
+		float main_cam_projection_matrix[16];
 
 		float viewport_size[2];
 		float screen_pixel_size[2];

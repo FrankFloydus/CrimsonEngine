@@ -364,6 +364,11 @@ static VkPipelineStageFlags _rd_to_vk_pipeline_stages(BitField<RDD::PipelineStag
 		p_stages.clear_flag(RDD::PIPELINE_STAGE_CLEAR_STORAGE_BIT);
 	}
 
+	if (p_stages.has_flag(RDD::PIPELINE_STAGE_HOST_BIT)) {
+		vk_flags |= VK_PIPELINE_STAGE_HOST_BIT;
+		p_stages.clear_flag(RDD::PIPELINE_STAGE_HOST_BIT);
+	}
+
 	// The rest of the flags have compatible numeric values with Vulkan.
 	return VkPipelineStageFlags(p_stages) | vk_flags;
 }
@@ -3116,6 +3121,22 @@ RDD::FenceID RenderingDeviceDriverVulkan::fence_create() {
 	fence->queue_signaled_from = nullptr;
 	return FenceID(fence);
 }
+
+#ifdef TOOLS_ENABLED
+RenderingDeviceDriver::ReadbackFenceStatus RenderingDeviceDriverVulkan::readback_fence_status(FenceID p_fence, bool p_wait) const {
+	const Fence *fence = (const Fence *)p_fence.id;
+	// These dedicated fences are never reset and have no swapchain dependencies.
+	const VkResult result = p_wait ? vkWaitForFences(vk_device, 1, &fence->vk_fence, VK_TRUE, UINT64_MAX) : vkGetFenceStatus(vk_device, fence->vk_fence);
+	if (result == VK_SUCCESS) {
+		return ReadbackFenceStatus::SIGNALED;
+	}
+	if (result == VK_ERROR_DEVICE_LOST) {
+		return ReadbackFenceStatus::DEVICE_LOST;
+	}
+	ERR_FAIL_COND_V_MSG(result != VK_NOT_READY, ReadbackFenceStatus::PENDING, vformat("Couldn't check Vulkan readback fence status (VkResult error %d).", result));
+	return ReadbackFenceStatus::PENDING;
+}
+#endif
 
 Error RenderingDeviceDriverVulkan::fence_wait(FenceID p_fence) {
 	Fence *fence = (Fence *)(p_fence.id);

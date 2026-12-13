@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnowSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authored settings for snowfall emission, cached trajectories, and flake appearance.
+	</brief_description>
+	<members>
+		<member name="blizzard_daytime_opacity" type="float" setter="set_blizzard_daytime_opacity" getter="get_blizzard_daytime_opacity" default="1.0">
+			Airborne flake opacity during strong daylight blizzards. One keeps the authored flake opacity.
+		</member>
+		<member name="blizzard_distant_receiver_opacity" type="float" setter="set_blizzard_distant_receiver_opacity" getter="get_blizzard_distant_receiver_opacity" default="1.0">
+			Additional opacity multiplier over the distant veil, blended across opaque receiver depths from 7 to 42 meters.
+		</member>
+		<member name="blizzard_near_feather_end_meters" type="float" setter="set_blizzard_near_feather_end_meters" getter="get_blizzard_near_feather_end_meters" default="0.0">
+			Extends the near-field feather to this distance during strong daylight blizzards. Zero uses the regular near cutoff.
+		</member>
+		<member name="cached_path_count" type="int" setter="set_cached_path_count" getter="get_cached_path_count" default="2000">
+			Number of reusable world-space trajectories available to the visible snow emitter.
+		</member>
+		<member name="cached_paths_per_second" type="float" setter="set_cached_paths_per_second" getter="get_cached_paths_per_second" default="2000.0">
+			Cached trajectories refreshed per second before camera-motion compensation.
+		</member>
+		<member name="camera_forward_offset_meters" type="float" setter="set_camera_forward_offset_meters" getter="get_camera_forward_offset_meters" default="0.5">
+			Distance the disc origin leads the camera along its forward direction.
+		</member>
+		<member name="ceiling_check_meters" type="float" setter="set_ceiling_check_meters" getter="get_ceiling_check_meters" default="80.0">
+			Distance traced backward along a trajectory to reject spawn points sheltered by upstream geometry.
+		</member>
+		<member name="collision_mask" type="int" setter="set_collision_mask" getter="get_collision_mask" default="1">
+			Static world physics layers used to clip cached paths and reject covered spawn points.
+		</member>
+		<member name="dof_blur_pixels" type="float" setter="set_dof_blur_pixels" getter="get_dof_blur_pixels" default="0.0">
+			Blur strength in pixels for flakes well beyond the focus distance. Zero disables material blur.
+		</member>
+		<member name="dof_focus_distance_meters" type="float" setter="set_dof_focus_distance_meters" getter="get_dof_focus_distance_meters" default="10.0">
+			Distance at which airborne flakes stay sharp when particle depth of field is enabled.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Shows falling flakes and their impact particles independently of snow accumulation, fog, and audio.
+		</member>
+		<member name="extra_ambient_light" type="float" setter="set_extra_ambient_light" getter="get_extra_ambient_light" default="0.0">
+			Adds emissive fill to falling flakes using the active environment's fog light color and energy.
+		</member>
+		<member name="flake_opacity" type="float" setter="set_flake_opacity" getter="get_flake_opacity" default="1.0">
+			Opacity multiplier for falling flakes at all times and in every weather.
+		</member>
+		<member name="flake_tint" type="Color" setter="set_flake_tint" getter="get_flake_tint" default="Color.WHITE">
+			Color multiplier for falling flakes. Use Flake Opacity to change transparency.
+		</member>
+		<member name="forward_bias" type="float" setter="set_forward_bias" getter="get_forward_bias" default="0.9">
+			Exponent controlling how the source angular distribution favors the horizontal camera forward.
+		</member>
+		<member name="maximum_lifetime_seconds" type="float" setter="set_maximum_lifetime_seconds" getter="get_maximum_lifetime_seconds" default="3.0">
+			Longest lifetime of a cached falling trajectory before geometry clips its endpoint.
+		</member>
+		<member name="maximum_visual_stretch" type="float" setter="set_maximum_visual_stretch" getter="get_maximum_visual_stretch" default="0.0">
+			Maximum rendered flake height divided by its width. Zero uses the full velocity stretch.
+		</member>
+		<member name="near_feather_end_meters" type="float" setter="set_near_feather_end_meters" getter="get_near_feather_end_meters" default="0.0">
+			Distance in meters where close flakes reach their full opacity. Set to zero to use the hard near cutoff.
+		</member>
+		<member name="render_after_depth_of_field" type="bool" setter="set_render_after_depth_of_field" getter="get_render_after_depth_of_field" default="false">
+			Draws airborne flakes after temporal antialiasing and camera depth of field on supported Forward+ builds.
+			Defaults to ordinary transparency. The flake material keeps its own blur and opaque-depth rejection.
+		</member>
+		<member name="simulation_speed" type="float" setter="set_simulation_speed" getter="get_simulation_speed" default="1.0">
+			Playback speed of falling and stuck particles. One preserves the authored timing.
+		</member>
+		<member name="spawn_distribution" type="float" setter="set_spawn_distribution" getter="get_spawn_distribution" default="1.0">
+			Exponent controlling the source distribution between the inner and outer spawn radii.
+		</member>
+		<member name="spawn_height_meters" type="float" setter="set_spawn_height_meters" getter="get_spawn_height_meters" default="6.0">
+			Vertical span of the disc. One quarter lies below its origin and three quarters above it.
+		</member>
+		<member name="spawn_radius_meters" type="float" setter="set_spawn_radius_meters" getter="get_spawn_radius_meters" default="20.0">
+			Radius of the horizontal spawn disc and the camera/spawn-origin particle culling spheres.
+		</member>
+		<member name="spawn_rate" type="float" setter="set_spawn_rate" getter="get_spawn_rate" default="20000.0">
+			Falling particles emitted per second at full snow intensity before camera-motion compensation.
+		</member>
+		<member name="sprite_size_meters" type="float" setter="set_sprite_size_meters" getter="get_sprite_size_meters" default="0.01">
+			Unstretched sprite side length before the source random size multiplier from one to 2.4.
+		</member>
+		<member name="surface_stick_duration" type="float" setter="set_surface_stick_duration" getter="get_surface_stick_duration" default="1.5">
+			Lifetime of a stuck flake at normal simulation speed. The rig's Snow Contact Enabled switch controls its emission.
+		</member>
+		<member name="velocity_randomization" type="float" setter="set_velocity_randomization" getter="get_velocity_randomization" default="1.0">
+			Scales directional variation of new flakes. Zero removes the random direction while keeping some speed variation.
+		</member>
+		<member name="wind_velocity_scale" type="float" setter="set_wind_velocity_scale" getter="get_wind_velocity_scale" default="15.0">
+			Maximum horizontal wind speed used by snow trajectories. Zero makes the average trajectory vertical.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWindCameraShake" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Adds reversible view offsets from the local wind field without changing camera rotation.
+	</brief_description>
+	<members>
+		<member name="camera_override" type="Camera3D" setter="set_camera_override" getter="get_camera_override">
+			Camera to affect. Empty uses a Camera3D parent, then the active viewport camera.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Opts this camera into motion from strong wind. Disable to restore the view immediately.
+		</member>
+		<member name="settings" type="DynamicSkyWindShakeSettings" setter="set_settings" getter="get_settings">
+			Owns the amplitude, frequency, wind thresholds, and shelter tuning for this camera.
+		</member>
+		<member name="sky_rig" type="DynamicSky" setter="set_sky_rig" getter="get_sky_rig">
+			Optional source of wind. Empty uses the first DynamicSky in this World3D.
+		</member>
+	</members>
+</class>

@@ -282,14 +282,16 @@ void ResourceImporterStreamedTexture::update_imports() {
 		return; // Don't update when EditorFileSystem is doing something else.
 	}
 
-	MutexLock lock(mutex);
-	Vector<String> to_reimport;
-
-	if (make_flags.is_empty()) {
-		return;
+	HashMap<StringName, MakeInfo> pending;
+	{
+		MutexLock lock(mutex);
+		pending = std::move(make_flags);
 	}
 
-	for (const KeyValue<StringName, MakeInfo> &E : make_flags) {
+	// Import progress can redraw the editor and dispatch detection callbacks.
+	// Keep any requests made during that redraw for the next update.
+	Vector<String> to_reimport;
+	for (const KeyValue<StringName, MakeInfo> &E : pending) {
 		Ref<ConfigFile> cf;
 		cf.instantiate();
 		String src_path = String(E.key) + ".import";
@@ -323,8 +325,6 @@ void ResourceImporterStreamedTexture::update_imports() {
 			to_reimport.push_back(E.key);
 		}
 	}
-
-	make_flags.clear();
 
 	if (!to_reimport.is_empty()) {
 		EditorFileSystem::get_singleton()->reimport_files(to_reimport);

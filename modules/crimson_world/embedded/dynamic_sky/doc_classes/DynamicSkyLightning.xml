@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyLightning" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Generates distant cloud-to-cloud and cloud-to-ground lightning channels.
+	</brief_description>
+	<methods>
+		<method name="clear_flash">
+			<return type="void" />
+			<description>
+				Clears a pending strike or an active channel, and hides its transient effects.
+			</description>
+		</method>
+		<method name="get_flash_position" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Returns the world-space source of the current flash in the storm deck.
+			</description>
+		</method>
+		<method name="get_full_flash_intensity" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the active full-strike envelope for the sky and its surrounding haze.
+			</description>
+		</method>
+		<method name="get_intensity_scale">
+			<return type="float" />
+			<param index="0" name="sun_elevation" type="float" />
+			<param index="1" name="ambient_brightness" type="float" default="0.0" />
+			<description>
+				Resolves the authored brightness at this sun elevation and estimated ambient scene brightness.
+			</description>
+		</method>
+		<method name="set_glow_environment">
+			<return type="void" />
+			<param index="0" name="sun_elevation" type="float" />
+			<param index="1" name="cloud_base_m" type="float" />
+			<param index="2" name="cloud_top_m" type="float" default="1000000.0" />
+			<param index="3" name="wind" type="Vector2" default="Vector2(0, 0)" />
+			<param index="4" name="intensity_scale" type="float" default="1.0" />
+			<description>
+				Supplies world-space cloud bounds, sun elevation, and wind to the optical effects.
+			</description>
+		</method>
+		<method name="strike_at">
+			<return type="void" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Starts a ground bolt terminating at the supplied world-space point.
+			</description>
+		</method>
+		<method name="strike_near_observer">
+			<return type="void" />
+			<param index="0" name="sheet_only" type="bool" default="false" />
+			<description>
+				Queues a distant strike in the observer's forward sector for the next physics tick. Sheet-only events illuminate the clouds and emit thunder without a visible channel.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="bolt_radius" type="float" setter="set_bolt_radius" getter="get_bolt_radius" default="6.5">
+			Halo half-width in meters. The narrow bright filament uses only the center of this width.
+		</member>
+		<member name="branch_count" type="int" setter="set_branch_count" getter="get_branch_count" default="3">
+			Number of main branches before the generator adds smaller forks.
+		</member>
+		<member name="channel_depth" type="float" setter="set_channel_depth" getter="get_channel_depth" default="190.0">
+			Average depth inside the cloud where the first leader point forms, in meters.
+		</member>
+		<member name="cloud_base_height" type="float" setter="set_cloud_base_height" getter="get_cloud_base_height" default="650.0">
+			Height of the lower storm deck above this node's origin, in meters.
+		</member>
+		<member name="cloud_to_cloud_fraction" type="float" setter="set_cloud_to_cloud_fraction" getter="get_cloud_to_cloud_fraction" default="0.66">
+			Fraction of automatic strikes that stay in the storm deck. Missed ground rays also stay in clouds.
+		</member>
+		<member name="far_distance" type="float" setter="set_far_distance" getter="get_far_distance" default="3000.0">
+			Farthest automatic strike distance, in meters. Values below Near Distance use Near Distance.
+		</member>
+		<member name="flash_glow_intensity" type="float" setter="set_flash_glow_intensity" getter="get_flash_glow_intensity" default="2.0">
+			Strength of the depth-masked optical glow during a full strike on Forward+.
+		</member>
+		<member name="ground_mask" type="int" setter="set_ground_mask" getter="get_ground_mask" default="1">
+			Physics layers that can receive distant ground strikes. Zero uses cloud channels only.
+		</member>
+		<member name="ground_search_depth" type="float" setter="set_ground_search_depth" getter="get_ground_search_depth" default="1600.0">
+			How far below the observer to search for ground, in meters.
+		</member>
+		<member name="impact_light_energy" type="float" setter="set_impact_light_energy" getter="get_impact_light_energy" default="5.0">
+			Nominal energy of the aimed, shadow-casting full-strike light. Zero disables its direct lighting.
+		</member>
+		<member name="intensity" type="float" setter="set_intensity" getter="get_intensity" default="1.0">
+			Peak return-stroke multiplier for the bolt and the emitted impact intensity.
+		</member>
+		<member name="leader_duration" type="float" setter="set_leader_duration" getter="get_leader_duration" default="0.045">
+			Seconds for the faint leader to travel from cloud to ground. Zero starts on impact.
+		</member>
+		<member name="near_distance" type="float" setter="set_near_distance" getter="get_near_distance" default="1400.0">
+			Closest automatic strike distance along the ground, in meters from the observer.
+		</member>
+		<member name="observer" type="Node3D" setter="set_observer" getter="get_observer" default="null">
+			Optional origin and forward direction for automatic strikes. Empty uses the active camera.
+		</member>
+		<member name="return_duration" type="float" setter="set_return_duration" getter="get_return_duration" default="1.975">
+			Nominal full-strike lighting duration in seconds after the leader, with 11.4% random variation.
+		</member>
+		<member name="strike_angle" type="float" setter="set_strike_angle" getter="get_strike_angle" default="16.0">
+			Maximum angular deviation to either side of the observer's horizontal view.
+		</member>
+	</members>
+	<signals>
+		<signal name="struck">
+			<param index="0" name="world_position" type="Vector3" />
+			<param index="1" name="intensity" type="float" />
+			<description>
+				Reports a ground endpoint or the center of a cloud channel at its first bright stroke.
+			</description>
+		</signal>
+	</signals>
+</class>

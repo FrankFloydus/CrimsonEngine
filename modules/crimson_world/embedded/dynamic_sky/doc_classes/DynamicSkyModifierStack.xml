@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<class xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../godot/doc/class.xsd" name="DynamicSkyModifierStack" inherits="Node">
+	<brief_description>Applies ordered layers to the controller's final sky, light, and environment outputs.</brief_description>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled">Enables the complete stack. Disabling restores the last unmodified output values.</member>
+		<member name="preview_in_editor" type="bool" setter="set_preview_in_editor" getter="get_preview_in_editor">Shows authored modifier weights in the editor. Timed fades run during the game.</member>
+		<member name="layers" type="DynamicSkyModifier[]" setter="set_layers" getter="get_layers">Layers applied from first to last. An empty array preserves the original outputs.</member>
+	</members>
+</class>

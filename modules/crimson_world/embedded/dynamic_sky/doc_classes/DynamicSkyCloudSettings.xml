@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyCloudSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="motion_source" type="int">
+			Chooses whether cloud travel follows weather wind or the manually specified speed and heading.
+		</member>
+		<member name="cloud_speed_scale" type="float">
+			Multiplier for travel driven by the current weather wind.
+		</member>
+		<member name="manual_speed_mps" type="float">
+			Cloud travel speed in meters per second when using manual motion.
+		</member>
+		<member name="manual_heading_degrees" type="float">
+			World heading for manual cloud travel, in degrees.
+		</member>
+		<member name="starting_cloud_offset" type="Vector2">
+			Initial world-relative translation of the cloud field.
+		</member>
+		<member name="formation_start_phase" type="float">
+			Initial position in the cloud-density evolution cycle, before the clock advances it.
+		</member>
+		<member name="formation_cycles_per_second" type="float">
+			Rate of cloud shape evolution per real second.
+		</member>
+		<member name="randomize_starting_formation" type="bool">
+			Samples a different starting formation using the configured seed.
+		</member>
+		<member name="formation_seed" type="int">
+			Seed used to reproduce the randomized starting cloud formation.
+		</member>
+		<member name="preview_cloud_movement" type="bool">
+			Animates cloud travel and formation in the editor weather preview.
+		</member>
+		<member name="clock_drift_per_hour" type="Vector2">
+			Applies cloud travel as the simulated clock advances by one hour.
+		</member>
+		<member name="formation_cycles_per_hour" type="float">
+			Cycles of cloud-density evolution per simulated clock hour.
+		</member>
+		<member name="static_rotation_degrees_per_second" type="float">
+			Turns the static cloud dome by this many degrees per real second.
+		</member>
+		<member name="static_rotation_degrees_per_hour" type="float">
+			Turns the static cloud dome by this many degrees per simulated hour.
+		</member>
+		<member name="override_volume_shape" type="bool">
+			Uses the volumetric cloud shape settings in this resource for the assigned rig.
+		</member>
+		<member name="cloud_base_km" type="float">
+			Lower boundary of the main volumetric layer in kilometers.
+		</member>
+		<member name="cloud_thickness_km" type="float">
+			Vertical depth of the main volumetric layer in kilometers.
+		</member>
+		<member name="cloud_extinction" type="float">
+			How quickly light is absorbed or scattered through dense cloud.
+		</member>
+		<member name="cloud_formation" type="Texture3D">
+			Base volume texture that describes broad cloud shapes.
+		</member>
+		<member name="cloud_profile" type="Texture2D">
+			Height profile controlling density through the layer.
+		</member>
+		<member name="cloud_formation_texture_scale" type="float">
+			Scales the world-space sampling frequency of the main formation texture.
+		</member>
+		<member name="cloud_formation_z_shift" type="float">
+			Offsets the sampled depth slice of the cloud formation texture.
+		</member>
+		<member name="cloud_erosion_volume" type="Texture3D">
+			Volume texture used to break up the edges of the main cloud formation.
+		</member>
+		<member name="cloud_erosion_scale" type="float">
+			Scales the sampling frequency of the erosion texture.
+		</member>
+		<member name="cloud_erosion_intensity" type="float">
+			Strength of the density removed by the erosion texture.
+		</member>
+		<member name="cloud_high_frequency_amount" type="float">
+			Amount of fine detail used on the clouds.
+		</member>
+		<member name="cloud_macro_variation" type="float">
+			Strength of large-scale differences in the cloud field.
+		</member>
+		<member name="cloud_macro_scale" type="float">
+			Sampling scale for large-scale differences in cloud coverage.
+		</member>
+		<member name="cloud_clear_base_variation" type="float">
+			Variation of the layer's lower edge in clear weather.
+		</member>
+		<member name="cloud_overcast_base_variation" type="float">
+			Variation of the layer's lower edge at high cloud coverage.
+		</member>
+		<member name="override_2d_shape" type="bool">
+			Applies the configured shape controls when the Dynamic 2D cloud mode is active.
+		</member>
+		<member name="dynamic_2d_cloud_map" type="Texture2D">
+			Packed texture that drives the shape of the dynamic 2D layers.
+		</member>
+		<member name="dynamic_2d_base_km" type="float">
+			Altitude of the lower dynamic 2D cloud layer in kilometers.
+		</member>
+		<member name="dynamic_2d_scale" type="float">
+			Sampling scale of the 2D cloud pattern across the sky.
+		</member>
+		<member name="dynamic_2d_pattern_phase" type="Vector2">
+			Initial variation within the dynamic 2D cloud map.
+		</member>
+		<member name="dynamic_2d_opacity" type="float">
+			Opacity multiplier for the lower 2D layer.
+		</member>
+		<member name="dynamic_2d_upper_separation_km" type="float">
+			Height between the lower and upper 2D cloud layers in kilometers.
+		</member>
+		<member name="dynamic_2d_upper_opacity" type="float">
+			Opacity multiplier for the upper 2D layer.
+		</member>
+		<member name="dynamic_2d_lower_edge_softness" type="float">
+			Softens the cloud-mask edges of the lower 2D layer.
+		</member>
+		<member name="dynamic_2d_upper_edge_softness" type="float">
+			Softens the cloud-mask edges of the upper 2D layer.
+		</member>
+		<member name="dynamic_2d_horizon_softness" type="float">
+			Width of the transition used to fade the lower-angle 2D cloud contribution.
+		</member>
+		<member name="dynamic_2d_horizon_density" type="float">
+			Density multiplier for the 2D cloud field at the horizon.
+		</member>
+		<member name="dynamic_2d_zenith_density" type="float">
+			Density multiplier for the 2D cloud field overhead.
+		</member>
+		<member name="override_static_shape" type="bool">
+			Uses the supplied dome and overcast settings when Static cloud rendering is selected.
+		</member>
+		<member name="static_cloud_dome_map" type="Texture2D">
+			Texture sampled by the static cloud dome.
+		</member>
+		<member name="static_cloud_yaw_degrees" type="float">
+			Initial horizontal rotation of the static dome, in degrees.
+		</member>
+		<member name="static_cloud_altitude_km" type="float">
+			Apparent altitude of the static cloud layer in kilometers.
+		</member>
+		<member name="static_cloud_scale" type="float">
+			Sampling scale of the static cloud imagery.
+		</member>
+		<member name="static_cloud_opacity" type="float">
+			Overall opacity of the static cloud dome.
+		</member>
+		<member name="static_overcast_texture" type="Texture2D">
+			Additional cloud texture for the overcast contribution of the static mode.
+		</member>
+		<member name="static_overcast_strength" type="float">
+			Controls how strongly the static overcast texture is blended into the sky.
+		</member>
+		<member name="override_wisps" type="bool">
+			Uses the authored wisps and their strength in place of the rig's defaults.
+		</member>
+		<member name="clear_wisp_texture" type="Texture2D">
+			Texture used for thin cloud streaks when the sky is clear.
+		</member>
+		<member name="dynamic_2d_wisp_texture" type="Texture2D">
+			Texture used for high thin clouds when Dynamic 2D clouds are active.
+		</member>
+		<member name="clear_wisp_amount" type="float">
+			Strength of the thin wisps in clear weather.
+		</member>
+		<member name="override_cloud_tints" type="bool">
+			Uses the light and shadow tints specified below.
+		</member>
+		<member name="cloud_light" type="Color">
+			Tint of cloud surfaces lit by the sky and sun.
+		</member>
+		<member name="cloud_shadow" type="Color">
+			Tint in the shaded regions of the cloud layer.
+		</member>
+		<member name="override_cloud_fill" type="bool">
+			Uses the custom fill colors for daylight, twilight, and night.
+		</member>
+		<member name="cloud_fill_day" type="Color">
+			Indirect color in cloud during the day.
+		</member>
+		<member name="cloud_fill_twilight" type="Color">
+			Indirect color in cloud around sunrise and sunset.
+		</member>
+		<member name="cloud_fill_night" type="Color">
+			Indirect color in cloud at night.
+		</member>
+		<member name="additional_layers" type="Array">
+			Additional volumetric cloud layers assigned to the rig.
+		</member>
+	</members>
+</class>

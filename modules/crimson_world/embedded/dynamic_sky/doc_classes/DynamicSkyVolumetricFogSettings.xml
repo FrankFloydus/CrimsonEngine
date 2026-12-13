@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyVolumetricFogSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Weather-driven volumetric fog and scattering for Forward+.
+	</brief_description>
+	<description>
+		Assign this resource to DynamicSky to render a lit participating medium close to the camera. The distant weather fog starts beyond the volume. The rig restores the authored Environment when the override is disabled or removed.
+	</description>
+	<members>
+		<member name="anisotropy" type="float" setter="set_anisotropy" getter="get_anisotropy" default="0.2">
+			Directionality of light scattering. Positive values strengthen the lit fog when looking toward the light source. Zero scatters evenly in all directions.
+		</member>
+		<member name="day_albedo" type="Color" setter="set_day_albedo" getter="get_day_albedo" default="Color(1, 1, 1, 1)">
+			Fog scattering tint when the Sun is high.
+		</member>
+		<member name="distance" type="float" setter="set_distance" getter="get_distance" default="80.0">
+			Maximum depth of the volumetric fog in meters from the camera. The same volume resolution covers a larger area at greater distances.
+		</member>
+		<member name="dust_density" type="float" setter="set_dust_density" getter="get_dust_density" default="0.006">
+			Additional extinction per meter at full airborne dust intensity.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Lets the rig drive native volumetric fog in Forward+. Godot's authored Environment controls native fog when disabled.
+		</member>
+		<member name="minimum_density" type="float" setter="set_minimum_density" getter="get_minimum_density" default="0.0">
+			Constant extinction per meter added even in dry, clear weather.
+		</member>
+		<member name="moon_scattering" type="float" setter="set_moon_scattering" getter="get_moon_scattering" default="1.0">
+			Multiplier for the Moon's authored volumetric fog energy. Its direct light remains independently adjustable.
+		</member>
+		<member name="night_albedo" type="Color" setter="set_night_albedo" getter="get_night_albedo" default="Color(1, 1, 1, 1)">
+			Fog scattering tint when the Sun is below the horizon.
+		</member>
+		<member name="noise_distance" type="float" setter="set_noise_distance" getter="get_noise_distance" default="40.0">
+			Distance in meters where the world-space fog detail fades out around the current camera.
+		</member>
+		<member name="noise_octaves" type="int" setter="set_noise_octaves" getter="get_noise_octaves" default="3">
+			Number of detail scales evaluated in the volumetric fog. More octaves increase GPU cost when World Noise is active.
+		</member>
+		<member name="noise_offset" type="Vector3" setter="set_noise_offset" getter="get_noise_offset" default="Vector3(0, 0, 0)">
+			World-space offset of the fog pattern in meters. Animate this value to move the pattern directly.
+		</member>
+		<member name="noise_scale" type="float" setter="set_noise_scale" getter="get_noise_scale" default="20.0">
+			Width of the broadest procedural fog feature in meters.
+		</member>
+		<member name="noise_speed" type="float" setter="set_noise_speed" getter="get_noise_speed" default="1.0">
+			Speed of the procedural fog drift in meters per second. Zero holds the pattern still.
+		</member>
+		<member name="noise_strength" type="float" setter="set_noise_strength" getter="get_noise_strength" default="0.0">
+			Maximum additional density of the procedural fog, as a fraction of the current uniform volumetric density. Zero disables the noise pass.
+		</member>
+		<member name="rain_density" type="float" setter="set_rain_density" getter="get_rain_density" default="0.002">
+			Additional extinction per meter at full rain intensity.
+		</member>
+		<member name="sky_affect" type="float" setter="set_sky_affect" getter="get_sky_affect" default="0.0">
+			Fraction of the background sky composited through nearby volumetric fog.
+		</member>
+		<member name="snow_density" type="float" setter="set_snow_density" getter="get_snow_density" default="0.002">
+			Additional extinction per meter at full falling snow intensity.
+		</member>
+		<member name="sun_scattering" type="float" setter="set_sun_scattering" getter="get_sun_scattering" default="1.0">
+			Multiplier for the Sun's authored volumetric fog energy. Its direct light remains independently adjustable.
+		</member>
+		<member name="twilight_albedo" type="Color" setter="set_twilight_albedo" getter="get_twilight_albedo" default="Color(1, 1, 1, 1)">
+			Fog scattering tint when the Sun is near the horizon.
+		</member>
+		<member name="weather_density_multiplier" type="float" setter="set_weather_density_multiplier" getter="get_weather_density_multiplier" default="2.5">
+			Multiplier that converts the active weather's distance-fog density to a nearby volumetric extinction coefficient.
+		</member>
+	</members>
+</class>

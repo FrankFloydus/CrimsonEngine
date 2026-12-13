@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="StreamingWorldDistantScene" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Switches from a distant representation to a detailed scene as the world streams.
+	</brief_description>
+	<members>
+		<member name="detailed_scene_path" type="String">
+			Resource path to the detailed packed scene used when this location is loaded.
+		</member>
+	</members>
+</class>

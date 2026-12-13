@@ -248,6 +248,14 @@ void EditorPropertyVectorN::set_deferred_drag_mode_enabled(bool p_enabled) {
 	}
 }
 
+void EditorPropertyVectorN::set_component_caption(int p_component, const String &p_label, const String &p_tooltip) {
+	ERR_FAIL_INDEX(p_component, spin_sliders.size());
+	EditorSpinSlider *field = spin_sliders[p_component];
+	field->set_label(p_label);
+	field->set_accessibility_name(p_label);
+	field->set_tooltip_text(p_tooltip);
+}
+
 EditorPropertyVector2::EditorPropertyVector2(bool p_force_wide) :
 		EditorPropertyVectorN(Variant::VECTOR2, p_force_wide, EDITOR_GET("interface/inspector/horizontal_vector2_editing")) {}
 

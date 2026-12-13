@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherLightning" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Automatic lightning strikes and obscured cloud flashes.
+	</brief_description>
+	<members>
+		<member name="lightning_rate" type="float" setter="set_lightning_rate" getter="get_lightning_rate" default="0.0">
+			Mean number of automatic lightning events with a visible channel per real minute.
+		</member>
+		<member name="sheet_lightning_rate" type="float" setter="set_sheet_lightning_rate" getter="get_sheet_lightning_rate" default="0.0">
+			Mean number of obscured cloud flashes with delayed thunder per real minute.
+		</member>
+	</members>
+</class>

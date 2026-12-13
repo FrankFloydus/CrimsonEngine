@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveGraph" inherits="Resource" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Stores the waypoints, links, and density edits that define a procedural cave.
+	</brief_description>
+	<members>
+		<member name="passages" type="Dictionary[]">
+			Links between waypoint IDs with their route, cross-section, and optional authored module. The generator follows these links to build the tunnels.
+		</member>
+		<member name="points" type="Dictionary[]">
+			Waypoint records with positions, cross-sections, and stable IDs. Connected passages refer to the IDs in this array.
+		</member>
+		<member name="rock_edits" type="Dictionary[]">
+			Saved rock additions and cuts that modify the cave density field alongside the passage graph.
+		</member>
+	</members>
+</class>

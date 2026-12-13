@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherDust" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Airborne dust intensity for a weather condition.
+	</brief_description>
+	<members>
+		<member name="dust" type="float" setter="set_dust" getter="get_dust" default="0.0">
+			Airborne dust concentration as a fraction of the dust emitter's maximum.
+		</member>
+	</members>
+</class>

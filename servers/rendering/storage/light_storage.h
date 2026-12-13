@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "core/math/vector2i.h"
 #include "servers/rendering/rendering_server_enums.h"
 #include "servers/rendering/storage/render_scene_buffers.h"
 
@@ -214,4 +215,7 @@ public:
 	virtual void directional_shadow_atlas_set_size(int p_size, bool p_16_bits = true) = 0;
 	virtual int get_directional_light_shadow_size(RID p_light_instance) = 0;
 	virtual void set_directional_shadow_count(int p_count) = 0;
+	virtual void set_directional_shadow_first_split_priority(RID p_first, RID p_second) {}
+	// An empty size keeps the renderer's existing directional shadow fitting rules.
+	virtual Size2i get_directional_light_shadow_tile_size(RID p_light_instance, int p_split) const { return Size2i(); }
 };

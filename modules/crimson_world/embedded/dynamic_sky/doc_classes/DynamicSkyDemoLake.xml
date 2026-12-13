@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyDemoLake" inherits="MeshInstance3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="sky_rig" type="Object">
+			Dynamic Sky rig sampled to light and animate the demo lake.
+		</member>
+	</members>
+</class>

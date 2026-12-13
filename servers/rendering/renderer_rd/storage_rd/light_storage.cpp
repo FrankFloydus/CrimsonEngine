@@ -30,6 +30,8 @@
 
 #include "light_storage.h"
 
+#include "directional_shadow_atlas_layout.h"
+
 #include "core/config/project_settings.h"
 #include "core/math/geometry_3d.h"
 #include "core/os/os.h"
@@ -843,6 +845,10 @@ void LightStorage::update_light_buffers(RenderDataRD *p_render_data, const Paged
 
 				if (light_data.shadow_opacity > 0.001) {
 					RSE::LightDirectionalShadowMode smode = light->directional_shadow_mode;
+					const Vector3 shadow_direction = inverse_transform.basis.xform(light_instance->shadow_transform[0].transform.basis.get_column(2)).normalized();
+					light_data.shadow_direction[0] = shadow_direction.x;
+					light_data.shadow_direction[1] = shadow_direction.y;
+					light_data.shadow_direction[2] = shadow_direction.z;
 
 					light_data.soft_shadow_scale = light->param[RSE::LIGHT_PARAM_SHADOW_BLUR];
 					light_data.softshadow_angle = angular_diameter;
@@ -2841,6 +2847,39 @@ void LightStorage::directional_shadow_atlas_set_size(int p_size, bool p_16_bits)
 void LightStorage::set_directional_shadow_count(int p_count) {
 	directional_shadow.light_count = p_count;
 	directional_shadow.current_light = 0;
+	directional_shadow.first_split_priority_lights[0] = RID();
+	directional_shadow.first_split_priority_lights[1] = RID();
+}
+
+void LightStorage::set_directional_shadow_first_split_priority(RID p_first, RID p_second) {
+	if (directional_shadow.size != DirectionalShadowAtlasLayout::ATLAS_SIZE || directional_shadow.light_count != 2 ||
+			p_first == p_second || OS::get_singleton()->get_current_rendering_method() != "forward_plus") {
+		return;
+	}
+	const LightInstance *first = light_instance_owner.get_or_null(p_first);
+	const LightInstance *second = light_instance_owner.get_or_null(p_second);
+	if (!first || !second || light_directional_get_shadow_mode(first->light) != RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_4_SPLITS ||
+			light_directional_get_shadow_mode(second->light) != RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_4_SPLITS) {
+		return;
+	}
+	directional_shadow.first_split_priority_lights[0] = p_first;
+	directional_shadow.first_split_priority_lights[1] = p_second;
+}
+
+Rect2i LightStorage::get_directional_shadow_first_split_priority_rect(RID p_light_instance, int p_split) const {
+	if (directional_shadow.first_split_priority_lights[0].is_null()) {
+		return Rect2i();
+	}
+	for (int light_index = 0; light_index < 2; light_index++) {
+		if (directional_shadow.first_split_priority_lights[light_index] == p_light_instance) {
+			return DirectionalShadowAtlasLayout::get_priority_tile(light_index, p_split);
+		}
+	}
+	return Rect2i();
+}
+
+Size2i LightStorage::get_directional_light_shadow_tile_size(RID p_light_instance, int p_split) const {
+	return get_directional_shadow_first_split_priority_rect(p_light_instance, p_split).size;
 }
 
 static Rect2i _get_directional_shadow_rect(int p_size, int p_shadow_count, int p_shadow_index) {

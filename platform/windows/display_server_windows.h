@@ -216,6 +216,8 @@ class DisplayServerWindows : public DisplayServer {
 	static WTInfoPtr wintab_WTInfo;
 	static WTPacketPtr wintab_WTPacket;
 	static WTEnablePtr wintab_WTEnable;
+	static BOOL(WINAPI *wintab_WTQueuePacketsEx)(HANDLE, UINT *, UINT *);
+	static int(WINAPI *wintab_WTDataPeek)(HANDLE, UINT, UINT, int, LPVOID, LPINT);
 
 	void _update_tablet_ctx(const String &p_old_driver, const String &p_new_driver);
 	String tablet_driver;
@@ -337,14 +339,15 @@ class DisplayServerWindows : public DisplayServer {
 
 		HANDLE wtctx;
 		LOGCONTEXTW wtlc;
-		int min_pressure;
-		int max_pressure;
+		int min_pressure = 0;
+		int max_pressure = 0;
 		bool tilt_supported;
 		bool pen_inverted = false;
-		bool block_mm = false;
+		HashMap<uint32_t, MouseButton> winink_pointer_buttons;
 
 		int last_pressure_update;
 		float last_pressure;
+		float wintab_pen_pressure = -1.0f;
 		Vector2 last_tilt;
 		bool last_pen_inverted = false;
 
@@ -476,7 +479,6 @@ class DisplayServerWindows : public DisplayServer {
 	static void _thread_fd_monitor(void *p_ud);
 
 	HashMap<int64_t, MouseButton> pointer_prev_button;
-	HashMap<int64_t, MouseButton> pointer_button;
 	HashMap<int64_t, LONG> pointer_down_time;
 	HashMap<int64_t, Vector2> pointer_last_pos;
 

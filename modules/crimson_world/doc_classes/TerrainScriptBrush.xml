@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="TerrainScriptBrush" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Uses a script to contribute height, material weights, or visibility to terrain layers.
+	</brief_description>
+	<members>
+		<member name="affects_height" type="bool">
+			Lets the brush provide height data to the terrain's editable height layer.
+		</member>
+		<member name="affects_visibility" type="bool">
+			Lets the brush add or remove terrain visibility by writing to the visibility target.
+		</member>
+		<member name="affects_weights" type="bool">
+			Lets the brush write material paint weights for its chosen targets.
+		</member>
+		<member name="enabled" type="bool">
+			Controls whether the brush contributes to the terrain while editing.
+		</member>
+		<member name="weight_targets" type="PackedStringArray">
+			Names of terrain material layers to which the brush can write weight data.
+		</member>
+	</members>
+</class>

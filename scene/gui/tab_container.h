@@ -170,6 +170,7 @@ protected:
 	bool _property_get_revert(const StringName &p_name, Variant &r_property) const;
 
 	void _maximum_size_changed();
+	virtual Control *_get_tab_content(Control *p_tab) const { return p_tab; }
 
 	void _notification(int p_what);
 	virtual void add_child_notify(Node *p_child) override;

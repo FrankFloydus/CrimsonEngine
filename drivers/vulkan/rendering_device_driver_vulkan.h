@@ -353,6 +353,9 @@ private:
 
 public:
 	virtual FenceID fence_create() override final;
+#ifdef TOOLS_ENABLED
+	ReadbackFenceStatus readback_fence_status(FenceID p_fence, bool p_wait) const override final;
+#endif
 	virtual Error fence_wait(FenceID p_fence) override final;
 	virtual void fence_free(FenceID p_fence) override final;
 

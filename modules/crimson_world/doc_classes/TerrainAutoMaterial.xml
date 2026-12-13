@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="TerrainAutoMaterial" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Supplies rule-based surface materials and transition controls for a terrain.
+	</brief_description>
+	<members>
+		<member name="base_material" type="BaseMaterial3D">
+			Default surface material used in areas matched by no more specific rule.
+		</member>
+		<member name="details" type="Dictionary">
+			Advanced controls for soil, shore, scree, secondary rock, strata, snow and wetness. Angles and angular widths are in degrees. Elevations, distances, warping and noise amplitudes are in meters. Amounts range from zero to one. Assign the updated dictionary to this property to publish changes. Omitted entries use their defaults.
+		</member>
+		<member name="far_blend" type="Vector2">
+			Start and end distances in meters for fading to the distant material representation.
+		</member>
+		<member name="ground_cover_amount" type="float">
+			Strength of the automatic ground-cover material on eligible surfaces.
+		</member>
+		<member name="ground_cover_material" type="BaseMaterial3D">
+			Optional material blended over compatible surfaces by the ground cover mask.
+		</member>
+		<member name="height_blend" type="float">
+			Amount of stored surface height detail used to drive transitions between materials.
+		</member>
+		<member name="macro_variation" type="float">
+			Strength of the broad-scale variation that breaks up repeating surface textures.
+		</member>
+		<member name="mud_material" type="BaseMaterial3D">
+			Material used for the shore band where the surface approaches the water level.
+		</member>
+		<member name="pattern_scale" type="float">
+			Extent in meters of the broad texture pattern controlling the automatic blend.
+		</member>
+		<member name="rock_b_material" type="BaseMaterial3D">
+			Optional second rock surface for variations and strata within the cliff mask.
+		</member>
+		<member name="rock_elevation" type="Vector2">
+			Start and end elevation in meters for the separate rock rule, when enabled.
+		</member>
+		<member name="rock_elevation_enabled" type="bool">
+			Adds an elevation-based rock rule alongside the slope rule.
+		</member>
+		<member name="rock_material" type="BaseMaterial3D">
+			Material used for steep and optionally raised areas.
+		</member>
+		<member name="scree_material" type="BaseMaterial3D">
+			Optional loose stone surface around the slope angle specified by [code]scree_angle[/code].
+		</member>
+		<member name="shore_height" type="float">
+			Height in meters above terrain water over which the shore material is blended.
+		</member>
+		<member name="slope_degrees" type="Vector2">
+			Slope angle range in degrees for the transition from base to rock. Level terrain is zero degrees.
+		</member>
+		<member name="snow_material" type="BaseMaterial3D">
+			Optional snow surface controlled by the snow elevation, slope and coverage settings.
+		</member>
+		<member name="soil_material" type="BaseMaterial3D">
+			Optional exposed soil within the ground and slope transitions.
+		</member>
+		<member name="transition_breakup" type="float">
+			Influence of patterned breakup at the boundaries between surface materials.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LandscapeSplineMesh" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Defines one mesh option for the generated geometry of a landscape spline.
+	</brief_description>
+	<members>
+		<member name="center_adjust" type="Vector2">
+			Sideways and vertical offsets in meters in the mesh's local frame before scaling.
+		</member>
+		<member name="center_horizontally" type="bool">
+			Centers the mesh bounds across the spline in the lateral direction before applying the center adjustment.
+		</member>
+		<member name="forward_axis" type="int">
+			The source mesh axis that follows the direction of the spline.
+		</member>
+		<member name="materials" type="Material[]">
+			Optional material overrides by mesh surface index. Empty entries retain the mesh's own materials.
+		</member>
+		<member name="mesh" type="Mesh">
+			Mesh placed along the spline using the specified forward and up axes.
+		</member>
+		<member name="preserve_vertical_scale" type="bool">
+			Keeps the authored vertical scale when fitting the mesh to the width of the spline.
+		</member>
+		<member name="scale" type="Vector3">
+			Per-axis scale multiplier in the source mesh's coordinates.
+		</member>
+		<member name="scale_to_width" type="bool">
+			Fits the mesh to the full width of the spline while keeping its proportions unless vertical scaling is preserved.
+		</member>
+		<member name="up_axis" type="int">
+			The source mesh axis treated as vertical. Use a different axis from the forward axis.
+		</member>
+	</members>
+</class>

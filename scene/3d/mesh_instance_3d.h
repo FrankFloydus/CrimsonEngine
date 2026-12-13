@@ -45,6 +45,7 @@ class MeshInstance3D : public GeometryInstance3D {
 	GDCLASS(MeshInstance3D, GeometryInstance3D);
 
 protected:
+	void _set_mesh(const Ref<Mesh> &p_mesh, bool p_notify_property_list);
 	Ref<Mesh> mesh;
 	Ref<Skin> skin;
 	Ref<Skin> skin_internal;

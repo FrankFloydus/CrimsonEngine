@@ -57,6 +57,7 @@ private:
 	VBoxContainer *main_screen_vbox = nullptr;
 	Vector<EditorPlugin *> editor_table;
 #endif
+	Vector<EditorDock *> workspaces_3d;
 	void _on_tab_changed(int p_tab);
 
 protected:
@@ -66,6 +67,7 @@ protected:
 	virtual TabStyle get_tab_style() const override;
 	virtual Rect2 get_drag_hint_rect() const override;
 	virtual bool can_switch_dock() const override;
+	virtual Control *_get_tab_content(Control *p_tab) const override;
 
 public:
 #ifndef DISABLE_DEPRECATED
@@ -77,6 +79,11 @@ public:
 
 	void select_next();
 	void select_prev();
+	void register_3d_workspaces();
+	PackedStringArray get_3d_workspace_layout_keys() const;
+	void set_3d_workspaces_enabled(bool p_enabled);
+	void restore_3d_workspace_order();
+	bool is_3d_workspace_active() const;
 
 	EditorMainScreen();
 };

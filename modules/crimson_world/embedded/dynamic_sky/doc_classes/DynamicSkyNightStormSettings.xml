@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyNightStormSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Optional nighttime Storm lighting and observer exposure. Assign through Exposure Settings.
+	</brief_description>
+	<members>
+		<member name="camera_attributes" type="CameraAttributesPractical" setter="set_camera_attributes" getter="get_camera_attributes">
+			Practical exposure used only when the active camera and World3D have no authored camera attributes.
+		</member>
+		<member name="flash_hold_seconds" type="float" setter="set_flash_hold_seconds" getter="get_flash_hold_seconds" default="0.0">
+			Seconds to pause only bright-scene adaptation after a full strike. Zero keeps the authored rates throughout.
+		</member>
+		<member name="moon_irradiance" type="float" setter="set_moon_irradiance" getter="get_moon_irradiance" default="0.13">
+			Multiplies the Moon directional light in full nighttime Storm. The visible Moon retains its authored brightness.
+		</member>
+		<member name="shadow_grade_strength" type="float" setter="set_shadow_grade_strength" getter="get_shadow_grade_strength" default="1.0">
+			Strength of the shadow tone curve while the fallback camera exposure is active. An authored Environment grade takes precedence.
+		</member>
+		<member name="shadow_toe_end" type="float" setter="set_shadow_toe_end" getter="get_shadow_toe_end" default="0.33">
+			Display-space luma at which the shadow grade reaches identity and keeps highlight levels unchanged.
+		</member>
+		<member name="sky_irradiance" type="float" setter="set_sky_irradiance" getter="get_sky_irradiance" default="0.13">
+			Multiplies sky cubemap irradiance in full nighttime Storm. The visible sky uses its normal lighting.
+		</member>
+	</members>
+</class>

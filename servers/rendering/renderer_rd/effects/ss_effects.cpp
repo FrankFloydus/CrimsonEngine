@@ -447,6 +447,19 @@ void SSEffects::copy_internal_texture_to_last_frame(Ref<RenderSceneBuffersRD> p_
 }
 
 SSEffects::~SSEffects() {
+	if (directional_shadow_temporal_pipeline.is_valid()) {
+		RD::get_singleton()->free_rid(directional_shadow_temporal_pipeline);
+	}
+	if (directional_shadow_temporal_version.is_valid()) {
+		directional_shadow_temporal.version_free(directional_shadow_temporal_version);
+	}
+
+	if (directional_shadow_resolve_pipeline.is_valid()) {
+		RD::get_singleton()->free_rid(directional_shadow_resolve_pipeline);
+	}
+	if (directional_shadow_resolve_version.is_valid()) {
+		directional_shadow_resolve.version_free(directional_shadow_resolve_version);
+	}
 	{
 		// Cleanup SS Reflections
 		for (int i = 0; i < SCREEN_SPACE_REFLECTION_DOWNSAMPLE_MAX; i++) {
@@ -1760,6 +1773,134 @@ void SSEffects::screen_space_reflection(Ref<RenderSceneBuffersRD> p_render_buffe
 
 		RD::get_singleton()->draw_command_end_label();
 	}
+}
+
+RID SSEffects::resolve_directional_shadow(Ref<RenderSceneBuffersRD> p_render_buffers, const Projection &p_projection, RID p_atlas, RID p_light_buffer, RID p_comparison_sampler, uint32_t p_light_count, bool p_use_receiver_normal) {
+	RD *rd = RD::get_singleton();
+	const uint32_t usage = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
+	if (!p_atlas.is_valid() || !p_light_buffer.is_valid() || !p_comparison_sampler.is_valid() ||
+			!rd->texture_is_format_supported_for_usage(RD::DATA_FORMAT_R8G8B8A8_UNORM, usage)) {
+		return RID();
+	}
+
+	const Size2i size = p_render_buffers->get_internal_size();
+	const RID depth = p_render_buffers->get_depth_texture();
+	if (!depth.is_valid() || size.x < 3 || size.y < 3) {
+		return RID();
+	}
+
+	if (!directional_shadow_resolve_version.is_valid()) {
+		Vector<String> variants;
+		variants.push_back(String());
+		directional_shadow_resolve.initialize(variants);
+		directional_shadow_resolve_version = directional_shadow_resolve.version_create();
+		const RID initial_shader = directional_shadow_resolve.version_get_shader(directional_shadow_resolve_version, 0);
+		ERR_FAIL_COND_V(initial_shader.is_null(), RID());
+		directional_shadow_resolve_pipeline = rd->compute_pipeline_create(initial_shader);
+	}
+	if (!directional_shadow_resolve_pipeline.is_valid()) {
+		return RID();
+	}
+
+	const RID mask = p_render_buffers->create_texture(RB_SCOPE_DIRECTIONAL_SHADOW_RESOLVE, RB_DIRECTIONAL_SHADOW_MASK, RD::DATA_FORMAT_R8G8B8A8_UNORM, usage);
+	if (!mask.is_valid()) {
+		return RID();
+	}
+
+	const RID shader = directional_shadow_resolve.version_get_shader(directional_shadow_resolve_version, 0);
+	const RID nearest_sampler = MaterialStorage::get_singleton()->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_NEAREST, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
+	const RD::Uniform depth_uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>{ nearest_sampler, depth });
+	const RD::Uniform atlas_uniform(RD::UNIFORM_TYPE_TEXTURE, 1, p_atlas);
+	const RD::Uniform compare_uniform(RD::UNIFORM_TYPE_SAMPLER, 2, p_comparison_sampler);
+	const RD::Uniform light_uniform(RD::UNIFORM_TYPE_UNIFORM_BUFFER, 3, p_light_buffer);
+	const RD::Uniform mask_uniform(RD::UNIFORM_TYPE_IMAGE, 4, mask);
+	const RID uniform_set = UniformSetCacheRD::get_singleton()->get_cache(shader, 0, depth_uniform, atlas_uniform, compare_uniform, light_uniform, mask_uniform);
+	if (!uniform_set.is_valid()) {
+		return RID();
+	}
+
+	DirectionalShadowResolvePushConstant params = {};
+	MaterialStorage::store_camera(p_projection.inverse(), params.inv_projection);
+	params.projection_depth[0] = p_projection.columns[2][2];
+	params.projection_depth[1] = p_projection.columns[3][2];
+	params.projection_depth[2] = p_projection.columns[2][3];
+	params.projection_depth[3] = p_projection.columns[3][3];
+	params.size[0] = size.x;
+	params.size[1] = size.y;
+	params.light_count = MIN(p_light_count, 2u);
+	params.use_receiver_normal = p_use_receiver_normal ? 1u : 0u;
+
+	rd->draw_command_begin_label("Directional Shadow Resolve");
+	const RD::ComputeListID list = rd->compute_list_begin();
+	rd->compute_list_bind_compute_pipeline(list, directional_shadow_resolve_pipeline);
+	rd->compute_list_bind_uniform_set(list, uniform_set, 0);
+	rd->compute_list_set_push_constant(list, &params, sizeof(params));
+	rd->compute_list_dispatch_threads(list, size.x, size.y, 1);
+	rd->compute_list_end();
+	rd->draw_command_end_label();
+	return mask;
+}
+
+RID SSEffects::stabilize_directional_shadow(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_raw_mask, const Projection &p_previous_from_current, uint32_t p_eligible_lights, uint32_t p_write_index) {
+	RD *rd = RD::get_singleton();
+	if (!directional_shadow_temporal_version.is_valid()) {
+		Vector<String> variants;
+		variants.push_back(String());
+		directional_shadow_temporal.initialize(variants);
+		directional_shadow_temporal_version = directional_shadow_temporal.version_create();
+		const RID initial_shader = directional_shadow_temporal.version_get_shader(directional_shadow_temporal_version, 0);
+		ERR_FAIL_COND_V(initial_shader.is_null(), RID());
+		directional_shadow_temporal_pipeline = rd->compute_pipeline_create(initial_shader);
+	}
+	if (!directional_shadow_temporal_pipeline.is_valid()) {
+		return RID();
+	}
+
+	const bool write_second = (p_write_index != 0u);
+	const StringName destination_name = write_second ? SNAME("second") : SNAME("first");
+	const StringName history_name = write_second ? SNAME("first") : SNAME("second");
+	const uint32_t usage = RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_STORAGE_BIT;
+	const RID output = p_render_buffers->create_texture(RB_SCOPE_DIRECTIONAL_SHADOW_TEMPORAL, destination_name, RD::DATA_FORMAT_R8G8B8A8_UNORM, usage);
+	if (!output.is_valid()) {
+		return RID();
+	}
+
+	RID history = p_raw_mask;
+	if (p_eligible_lights != 0u) {
+		if (p_render_buffers->has_texture(RB_SCOPE_DIRECTIONAL_SHADOW_TEMPORAL, history_name)) {
+			history = p_render_buffers->get_texture(RB_SCOPE_DIRECTIONAL_SHADOW_TEMPORAL, history_name);
+		} else {
+			p_eligible_lights = 0u;
+		}
+	}
+
+	const RID shader = directional_shadow_temporal.version_get_shader(directional_shadow_temporal_version, 0);
+	const RID nearest_sampler = MaterialStorage::get_singleton()->sampler_rd_get_default(RSE::CANVAS_ITEM_TEXTURE_FILTER_NEAREST, RSE::CANVAS_ITEM_TEXTURE_REPEAT_DISABLED);
+	const RD::Uniform raw_uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, Vector<RID>{ nearest_sampler, p_raw_mask });
+	const RD::Uniform history_uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, Vector<RID>{ nearest_sampler, history });
+	const RD::Uniform depth_uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, Vector<RID>{ nearest_sampler, p_render_buffers->get_depth_texture() });
+	const RD::Uniform result_uniform(RD::UNIFORM_TYPE_IMAGE, 3, output);
+	const RID uniform_set = UniformSetCacheRD::get_singleton()->get_cache(shader, 0, raw_uniform, history_uniform, depth_uniform, result_uniform);
+	if (!uniform_set.is_valid()) {
+		return RID();
+	}
+
+	const Size2i size = p_render_buffers->get_internal_size();
+	DirectionalShadowTemporalPushConstant params = {};
+	MaterialStorage::store_camera(p_previous_from_current, params.previous_from_current);
+	params.size[0] = size.x;
+	params.size[1] = size.y;
+	params.eligible_lights = p_eligible_lights;
+
+	rd->draw_command_begin_label("Directional Shadow Temporal");
+	const RD::ComputeListID list = rd->compute_list_begin();
+	rd->compute_list_bind_compute_pipeline(list, directional_shadow_temporal_pipeline);
+	rd->compute_list_bind_uniform_set(list, uniform_set, 0);
+	rd->compute_list_set_push_constant(list, &params, sizeof(params));
+	rd->compute_list_dispatch_threads(list, size.x, size.y, 1);
+	rd->compute_list_end();
+	rd->draw_command_end_label();
+	return output;
 }
 
 /* Screen Space Shadows */

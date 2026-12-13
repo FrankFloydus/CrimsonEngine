@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnowTrackSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="snow_depth_meters" type="float">
+			Maximum physical depth represented by uncompressed snow, in meters.
+		</member>
+		<member name="compression" type="float">
+			How strongly a contact stamp compresses snow in the track.
+		</member>
+		<member name="rim_height_meters" type="float">
+			Maximum height of snow displaced around the stamp edge, in meters.
+		</member>
+		<member name="normal_strength" type="float">
+			Strength of normal changes from the depression and raised snow rim.
+		</member>
+		<member name="retain_grazing_relief" type="bool">
+			Preserves the appearance of relief when the track is viewed nearly edge-on.
+		</member>
+		<member name="texel_size_meters" type="float">
+			World size represented by a track-field sample, in meters. Smaller values reveal finer tracks.
+		</member>
+	</members>
+</class>

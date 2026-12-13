@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyVolumetricCloudLayer" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="enabled" type="bool">
+			Includes this layer in the volumetric cloud renderer.
+		</member>
+		<member name="base_km" type="float">
+			Altitude at the bottom of this layer, in kilometers.
+		</member>
+		<member name="thickness_km" type="float">
+			Vertical thickness of this layer, in kilometers.
+		</member>
+		<member name="formation_scale" type="float">
+			Multiplier for the sampling scale of the cloud formation.
+		</member>
+		<member name="extinction_scale" type="float">
+			Multiplier for how quickly the layer attenuates light.
+		</member>
+		<member name="formation_phase_offset" type="float">
+			Offsets this layer within the cloud formation cycle.
+		</member>
+		<member name="inherit_weather_coverage" type="bool">
+			Uses the current weather coverage as the layer's coverage input.
+		</member>
+		<member name="coverage" type="float">
+			Cloud coverage assigned to the layer when weather coverage is not inherited.
+		</member>
+	</members>
+</class>

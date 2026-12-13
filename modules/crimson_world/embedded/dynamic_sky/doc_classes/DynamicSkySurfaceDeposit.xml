@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySurfaceDeposit" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="albedo_texture" type="Texture2D">
+			Base color map for the deposited layer.
+		</member>
+		<member name="normal_texture" type="Texture2D">
+			Tangent-space normal map for the deposited layer.
+		</member>
+		<member name="orm_texture" type="Texture2D">
+			Texture that packs occlusion, roughness, and metallic values in RGB.
+		</member>
+		<member name="height_texture" type="Texture2D">
+			Height pattern used to break up the deposit's coverage and edges.
+		</member>
+		<member name="tint" type="Color">
+			Color multiplier for the deposit.
+		</member>
+		<member name="roughness" type="float">
+			Roughness of the deposit where its coverage reaches one.
+		</member>
+		<member name="metallic" type="float">
+			Metallic response contributed by the deposited layer.
+		</member>
+		<member name="specular" type="float">
+			Controls the deposit's specular reflectance.
+		</member>
+		<member name="occlusion_strength" type="float">
+			Strength of the deposit's occlusion map.
+		</member>
+		<member name="normal_strength" type="float">
+			Strength of the deposit's tangent-space normal map.
+		</member>
+		<member name="texture_scale" type="float">
+			Sampling scale of the deposit's surface textures.
+		</member>
+		<member name="pattern_scale" type="float">
+			Sampling scale of the pattern that breaks up the deposit coverage.
+		</member>
+		<member name="coverage_scale" type="float">
+			Multiplier on the coverage received from weather.
+		</member>
+		<member name="height_influence" type="float">
+			How strongly the height texture changes which parts of the surface receive the deposit first.
+		</member>
+	</members>
+</class>

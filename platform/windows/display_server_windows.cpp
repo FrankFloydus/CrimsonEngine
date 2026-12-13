@@ -5454,6 +5454,19 @@ bool DisplayServerWindows::is_window_transparency_available() const {
 // This one tells whether the event comes from touchscreen (and not from pen).
 #define IsTouchEvent(dw) (IsPenEvent(dw) && ((dw) & 0x80))
 
+static bool is_promoted_pen_mouse_event() {
+	const LPARAM extra = GetMessageExtraInfo();
+	if (IsPenEvent(extra)) {
+		return !IsTouchEvent(extra);
+	}
+	INPUT_MESSAGE_SOURCE source = {};
+	return GetCurrentInputMessageSource(&source) && source.deviceType == IMDT_PEN;
+}
+
+static float normalized_wintab_pressure(int p_pressure, int p_minimum, int p_maximum) {
+	return p_maximum > p_minimum ? CLAMP((float(p_pressure) - p_minimum) / (float(p_maximum) - p_minimum), 0.0f, 1.0f) : -1.0f;
+}
+
 void DisplayServerWindows::_touch_event(DisplayServerEnums::WindowID p_window, bool p_pressed, float p_x, float p_y, int idx) {
 	if (touch_state.has(idx) == p_pressed) {
 		return;
@@ -6026,6 +6039,7 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 		case WT_CSRCHANGE:
 		case WT_PROXIMITY: {
 			if ((tablet_get_current_driver() == "wintab") && wintab_available && windows[window_id].wtctx) {
+				windows[window_id].wintab_pen_pressure = -1.0f;
 				AXIS pressure;
 				if (wintab_WTInfo(WTI_DEVICES + windows[window_id].wtlc.lcDevice, DVC_NPRESSURE, &pressure)) {
 					windows[window_id].min_pressure = int(pressure.axMin);
@@ -6048,7 +6062,8 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
 					windows[window_id].last_pressure_update = 0;
 
-					float pressure = float(packet.pkNormalPressure - windows[window_id].min_pressure) / float(windows[window_id].max_pressure - windows[window_id].min_pressure);
+					const float pen_pressure = normalized_wintab_pressure(packet.pkNormalPressure, windows[window_id].min_pressure, windows[window_id].max_pressure);
+					const float pressure = pen_pressure >= 0.0f ? pen_pressure : (mouse_get_button_state().has_flag(MouseButtonMask::LEFT) ? 1.0f : 0.0f);
 					double azim = (packet.pkOrientation.orAzimuth / 10.0f) * (Math::PI / 180);
 					double alt = Math::tan((Math::abs(packet.pkOrientation.orAltitude / 10.0f)) * (Math::PI / 180));
 					bool inverted = packet.pkStatus & TPS_INVERT;
@@ -6056,11 +6071,12 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 					Vector2 tilt = (windows[window_id].tilt_supported) ? Vector2(Math::atan(Math::sin(azim) / alt), Math::atan(Math::cos(azim) / alt)) : Vector2();
 
 					// Nothing changed, ignore event.
-					if (!old_invalid && coords.x == old_x && coords.y == old_y && windows[window_id].last_pressure == pressure && windows[window_id].last_tilt == tilt && windows[window_id].last_pen_inverted == inverted) {
+					if (!old_invalid && coords.x == old_x && coords.y == old_y && windows[window_id].wintab_pen_pressure == pen_pressure && windows[window_id].last_pressure == pressure && windows[window_id].last_tilt == tilt && windows[window_id].last_pen_inverted == inverted) {
 						break;
 					}
 
 					windows[window_id].last_pressure = pressure;
+					windows[window_id].wintab_pen_pressure = pen_pressure;
 					windows[window_id].last_tilt = tilt;
 					windows[window_id].last_pen_inverted = inverted;
 
@@ -6144,33 +6160,33 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 				break;
 			}
 
-			pointer_button[GET_POINTERID_WPARAM(wParam)] = MouseButton::NONE;
-			windows[window_id].block_mm = true;
+			// For pointers without hover, ENTER can follow DOWN.
+			if (!windows[window_id].winink_pointer_buttons.has(pointer_id)) {
+				windows[window_id].winink_pointer_buttons.insert(pointer_id, MouseButton::NONE);
+			}
 			return 0;
 		} break;
-		case WM_POINTERLEAVE: {
-			pointer_button[GET_POINTERID_WPARAM(wParam)] = MouseButton::NONE;
-			windows[window_id].block_mm = false;
-			return 0;
-		} break;
+		case WM_POINTERLEAVE:
+		case WM_POINTERCAPTURECHANGED:
 		case WM_POINTERDOWN:
 		case WM_POINTERUP: {
-			if (mouse_mode == DisplayServerEnums::MOUSE_MODE_CAPTURED && use_raw_input) {
-				break;
-			}
-
 			if (tablet_get_current_driver() != "winink") {
 				break;
 			}
 
-			uint32_t pointer_id = LOWORD(wParam);
-			POINTER_INPUT_TYPE pointer_type = PT_POINTER;
-			if (!GetPointerType(pointer_id, &pointer_type)) {
+			const uint32_t pointer_id = GET_POINTERID_WPARAM(wParam);
+			const bool pressed = uMsg == WM_POINTERDOWN;
+			const bool ending = uMsg == WM_POINTERLEAVE || uMsg == WM_POINTERCAPTURECHANGED;
+			HashMap<uint32_t, MouseButton> &pen_buttons = windows[window_id].winink_pointer_buttons;
+			const bool known_pointer = pen_buttons.has(pointer_id);
+			if (mouse_mode == DisplayServerEnums::MOUSE_MODE_CAPTURED && use_raw_input && (pressed || !known_pointer)) {
 				break;
 			}
-
-			if (pointer_type != PT_PEN) {
-				break;
+			if (!known_pointer) {
+				POINTER_INPUT_TYPE pointer_type = PT_POINTER;
+				if (ending || !GetPointerType(pointer_id, &pointer_type) || pointer_type != PT_PEN) {
+					break;
+				}
 			}
 
 			Ref<InputEventMouseButton> mb;
@@ -6236,9 +6252,14 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 				}
 			}
 
-			int64_t pen_id = GET_POINTERID_WPARAM(wParam);
-			if (uMsg == WM_POINTERDOWN) {
-				mb->set_pressed(true);
+			if (!windows.has(window_id)) {
+				return 0;
+			}
+			const int64_t pen_id = pointer_id;
+			if (pressed) {
+				if (mb->get_button_index() == MouseButton::NONE) {
+					return 0;
+				}
 				if (pointer_down_time.has(pen_id) && (pointer_prev_button[pen_id] == mb->get_button_index()) && (Math::abs(coords.y - pointer_last_pos[pen_id].y) < GetSystemMetrics(SM_CYDOUBLECLK)) && GetMessageTime() - pointer_down_time[pen_id] < (LONG)GetDoubleClickTime()) {
 					mb->set_double_click(true);
 					pointer_down_time[pen_id] = 0;
@@ -6247,14 +6268,12 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 					pointer_prev_button[pen_id] = mb->get_button_index();
 					pointer_last_pos[pen_id] = Vector2(coords.x, coords.y);
 				}
-				pointer_button[pen_id] = mb->get_button_index();
+				windows[window_id].winink_pointer_buttons[pointer_id] = mb->get_button_index();
+				POINTER_PEN_INFO pen_info;
+				const bool has_pressure = GetPointerPenInfo(pointer_id, &pen_info) && (pen_info.penMask & PEN_MASK_PRESSURE);
+				mb->set_pen_pressure(has_pressure ? float(pen_info.pressure) / 1024.0f : 1.0f);
 			} else {
-				if (!pointer_button.has(pen_id)) {
-					return 0;
-				}
-				mb->set_pressed(false);
-				mb->set_button_index(pointer_button[pen_id]);
-				pointer_button[pen_id] = MouseButton::NONE;
+				mb->set_pen_pressure(0.0f);
 			}
 
 			ScreenToClient(windows[window_id].hWnd, &coords);
@@ -6328,10 +6347,11 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
 			mm->set_window_id(window_id);
 			if (pen_info.penMask & PEN_MASK_PRESSURE) {
-				mm->set_pressure((float)pen_info.pressure / 1024);
+				mm->set_pen_pressure(float(pen_info.pressure) / 1024.0f);
 			} else {
-				mm->set_pressure((HIWORD(wParam) & POINTER_MESSAGE_FLAG_FIRSTBUTTON) ? 1.0f : 0.0f);
+				mm->set_pen_pressure(IS_POINTER_INCONTACT_WPARAM(wParam) ? 1.0f : 0.0f);
 			}
+			mm->set_pressure(mm->get_pen_pressure());
 			if ((pen_info.penMask & PEN_MASK_TILT_X) && (pen_info.penMask & PEN_MASK_TILT_Y)) {
 				mm->set_tilt(Vector2((float)pen_info.tiltX / 90, (float)pen_info.tiltY / 90));
 			}
@@ -6407,8 +6427,8 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			return 0; // Pointer event handled return 0 to avoid duplicate WM_MOUSEMOVE event.
 		} break;
 		case WM_MOUSEMOVE: {
-			if (windows[window_id].block_mm) {
-				break;
+			if (tablet_get_current_driver() == "winink" && !(mouse_mode == DisplayServerEnums::MOUSE_MODE_CAPTURED && use_raw_input) && is_promoted_pen_mouse_event()) {
+				return 0;
 			}
 
 			if (mouse_mode == DisplayServerEnums::MOUSE_MODE_CAPTURED && use_raw_input) {
@@ -6491,6 +6511,10 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			mm->set_pressure(windows[window_id].last_pressure);
 			mm->set_tilt(windows[window_id].last_tilt);
 			mm->set_pen_inverted(windows[window_id].last_pen_inverted);
+			const LPARAM mouse_source = GetMessageExtraInfo();
+			if (IsPenEvent(mouse_source) && !IsTouchEvent(mouse_source) && tablet_get_current_driver() == "wintab") {
+				mm->set_pen_pressure(windows[window_id].wintab_pen_pressure);
+			}
 
 			mm->set_button_mask(mouse_get_button_state());
 
@@ -6559,6 +6583,9 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 		case WM_XBUTTONDBLCLK:
 		case WM_XBUTTONDOWN:
 		case WM_XBUTTONUP: {
+			if (tablet_get_current_driver() == "winink" && !(mouse_mode == DisplayServerEnums::MOUSE_MODE_CAPTURED && use_raw_input) && is_promoted_pen_mouse_event()) {
+				return 0;
+			}
 			Ref<InputEventMouseButton> mb;
 			mb.instantiate();
 			mb->set_window_id(window_id);
@@ -6666,6 +6693,23 @@ LRESULT DisplayServerWindows::WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 			mb->set_shift_pressed(mods.has_flag(WinKeyModifierMask::SHIFT));
 			mb->set_alt_pressed(mods.has_flag(WinKeyModifierMask::ALT));
 			mb->set_meta_pressed(mods.has_flag(WinKeyModifierMask::META));
+			const LPARAM mouse_source = GetMessageExtraInfo();
+			const WindowData &window = windows[window_id];
+			if (IsPenEvent(mouse_source) && !IsTouchEvent(mouse_source) && tablet_get_current_driver() == "wintab" && window.wtctx && window.max_pressure > window.min_pressure) {
+				float pen_pressure = MAX(window.wintab_pen_pressure, 0.0f);
+				if (mb->is_pressed() && wintab_WTQueuePacketsEx && wintab_WTDataPeek) {
+					// The promoted button can arrive ahead of its packet message.
+					// Inspect the latest packet without consuming it from WinTab.
+					UINT oldest;
+					UINT newest;
+					int copied = 0;
+					PACKET packet;
+					if (wintab_WTQueuePacketsEx(window.wtctx, &oldest, &newest) && wintab_WTDataPeek(window.wtctx, newest, newest, 1, &packet, &copied) > 0 && copied == 1) {
+						pen_pressure = normalized_wintab_pressure(packet.pkNormalPressure, window.min_pressure, window.max_pressure);
+					}
+				}
+				mb->set_pen_pressure(mb->is_pressed() ? pen_pressure : 0.0f);
+			}
 
 			if (mb->is_pressed() && mb->get_button_index() >= MouseButton::WHEEL_UP && mb->get_button_index() <= MouseButton::WHEEL_RIGHT) {
 				MouseButtonMask mask = mouse_button_to_mask(mb->get_button_index());
@@ -7079,6 +7123,7 @@ void DisplayServerWindows::_process_activate_event(DisplayServerEnums::WindowID 
 
 		_send_window_event(wd, DisplayServerEnums::WINDOW_EVENT_FOCUS_IN);
 	} else { // WM_INACTIVE.
+		wd.wintab_pen_pressure = -1.0f;
 		Input::get_singleton()->release_pressed_events();
 		legacy_shift_pressed[0] = false;
 		legacy_shift_pressed[1] = false;
@@ -7271,7 +7316,8 @@ void DisplayServerWindows::_process_key_events() {
 void DisplayServerWindows::_update_tablet_ctx(const String &p_old_driver, const String &p_new_driver) {
 	for (KeyValue<DisplayServerEnums::WindowID, WindowData> &E : windows) {
 		WindowData &wd = E.value;
-		wd.block_mm = false;
+		wd.winink_pointer_buttons.clear();
+		wd.wintab_pen_pressure = -1.0f;
 		if ((p_old_driver == "wintab") && wintab_available && wd.wtctx) {
 			wintab_WTEnable(wd.wtctx, false);
 			wintab_WTClose(wd.wtctx);
@@ -7398,9 +7444,12 @@ Error DisplayServerWindows::_create_window(DisplayServerEnums::WindowID p_window
 				// processed in the window proc
 				reinterpret_cast<void *>(&wd));
 		if (!wd.hWnd) {
-			MessageBoxW(nullptr, L"Window Creation Error.", L"ERROR", MB_OK | MB_ICONEXCLAMATION);
+			const DWORD window_error = GetLastError();
+			if (!p_parent_hwnd) {
+				MessageBoxW(nullptr, L"Window Creation Error.", L"ERROR", MB_OK | MB_ICONEXCLAMATION);
+			}
 			windows.erase(id);
-			ERR_FAIL_V_MSG(ERR_CANT_CREATE, "Failed to create Windows OS window.");
+			ERR_FAIL_V_MSG(ERR_CANT_CREATE, vformat("Failed to create Windows OS window (Win32 error %d).", uint32_t(window_error)));
 		}
 
 		wd.parent_hwnd = p_parent_hwnd;
@@ -7673,6 +7722,8 @@ WTClosePtr DisplayServerWindows::wintab_WTClose = nullptr;
 WTInfoPtr DisplayServerWindows::wintab_WTInfo = nullptr;
 WTPacketPtr DisplayServerWindows::wintab_WTPacket = nullptr;
 WTEnablePtr DisplayServerWindows::wintab_WTEnable = nullptr;
+BOOL(WINAPI *DisplayServerWindows::wintab_WTQueuePacketsEx)(HANDLE, UINT *, UINT *) = nullptr;
+int(WINAPI *DisplayServerWindows::wintab_WTDataPeek)(HANDLE, UINT, UINT, int, LPVOID, LPINT) = nullptr;
 
 // UXTheme API.
 bool DisplayServerWindows::dark_title_available = false;
@@ -8011,6 +8062,8 @@ DisplayServerWindows::DisplayServerWindows(const String &p_rendering_driver, Dis
 		wintab_WTInfo = (WTInfoPtr)(void *)GetProcAddress(wintab_lib, "WTInfoW");
 		wintab_WTPacket = (WTPacketPtr)(void *)GetProcAddress(wintab_lib, "WTPacket");
 		wintab_WTEnable = (WTEnablePtr)(void *)GetProcAddress(wintab_lib, "WTEnable");
+		wintab_WTQueuePacketsEx = (decltype(wintab_WTQueuePacketsEx))(void *)GetProcAddress(wintab_lib, "WTQueuePacketsEx");
+		wintab_WTDataPeek = (decltype(wintab_WTDataPeek))(void *)GetProcAddress(wintab_lib, "WTDataPeek");
 
 		wintab_available = wintab_WTOpen && wintab_WTClose && wintab_WTInfo && wintab_WTPacket && wintab_WTEnable;
 	}
@@ -8534,9 +8587,15 @@ Vector<String> DisplayServerWindows::get_rendering_drivers_func() {
 }
 
 DisplayServer *DisplayServerWindows::create_func(const String &p_rendering_driver, DisplayServerEnums::WindowMode p_mode, DisplayServerEnums::VSyncMode p_vsync_mode, uint32_t p_flags, const Vector2i *p_position, const Vector2i &p_resolution, int p_screen, DisplayServerEnums::Context p_context, int64_t p_parent_window, Error &r_error) {
+	if (p_parent_window != 0 && !IsWindow(reinterpret_cast<HWND>(p_parent_window))) {
+		r_error = ERR_INVALID_PARAMETER;
+		ERR_FAIL_V_MSG(nullptr, "The parent window for the embedded renderer is no longer available.");
+	}
 	DisplayServer *ds = memnew(DisplayServerWindows(p_rendering_driver, p_mode, p_vsync_mode, p_flags, p_position, p_resolution, p_screen, p_context, p_parent_window, r_error));
 	if (r_error != OK) {
-		if (tested_drivers == 0) {
+		if (p_parent_window != 0) {
+			ERR_PRINT(vformat("Could not initialize the embedded Windows renderer (%s): %s.", p_rendering_driver, error_names[r_error]));
+		} else if (tested_drivers == 0) {
 			OS::get_singleton()->alert("Failed to register the window class.", "Unable to initialize DisplayServer");
 		} else if (tested_drivers.has_flag(DRIVER_ID_RD_VULKAN) || tested_drivers.has_flag(DRIVER_ID_RD_D3D12)) {
 			Vector<String> drivers;

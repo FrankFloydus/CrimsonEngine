@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyModifierProperty" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		One editable float or color adjustment in a sky modifier.
+	</brief_description>
+	<methods>
+		<method name="get_supported_properties">
+			<return type="PackedStringArray" />
+			<description>
+				Returns the allowed property names for the selected output and data type.
+			</description>
+		</method>
+		<method name="blend">
+			<return type="Variant" />
+			<param index="0" name="current" type="Variant" />
+			<param index="1" name="weight" type="float" />
+			<description>
+				Interpolates from the preceding layer result to this property's authored target.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="target" type="int" setter="set_target" getter="get_target" default="0" enum="DynamicSkyModifierProperty.Target">
+			Final sky, environment, or directional light output to adjust.
+		</member>
+		<member name="value_type" type="int" setter="set_value_type" getter="get_value_type" default="0" enum="DynamicSkyModifierProperty.ValueType">
+			Selects a scalar or color property and the corresponding editable value.
+		</member>
+		<member name="property_name" type="StringName" setter="set_property_name" getter="get_property_name" default='&amp;"atmosphere_exposure"'>
+			Property or shader uniform selected from the supported fields for this target and type.
+		</member>
+		<member name="float_value" type="float" setter="set_float_value" getter="get_float_value" default="1.0">
+			Scalar target in the selected property's native units, blended with the preceding layer result.
+		</member>
+		<member name="color_value" type="Color" setter="set_color_value" getter="get_color_value" default="Color(1, 1, 1, 1)">
+			Color target blended with the preceding layer result.
+		</member>
+	</members>
+	<constants>
+		<constant name="SKY_SHADER" value="0" enum="Target">
+			A float or color uniform on the sky ShaderMaterial.
+		</constant>
+		<constant name="ENVIRONMENT" value="1" enum="Target">
+			A float or color property on the sky's Environment.
+		</constant>
+		<constant name="SUN_LIGHT" value="2" enum="Target">
+			A float or color property on the sun DirectionalLight3D.
+		</constant>
+		<constant name="MOON_LIGHT" value="3" enum="Target">
+			A float or color property on the moon DirectionalLight3D.
+		</constant>
+		<constant name="FLOAT" value="0" enum="ValueType">
+			A continuous scalar value.
+		</constant>
+		<constant name="COLOR" value="1" enum="ValueType">
+			An RGB color, with alpha when supported by the target.
+		</constant>
+	</constants>
+</class>

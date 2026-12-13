@@ -77,6 +77,12 @@
 #include "scene/resources/style_box_flat.h"
 #include "servers/display/display_server.h"
 
+#include "modules/modules_enabled.gen.h"
+
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+#include "modules/crimson_world/crimson_terrain.h"
+#endif
+
 void SceneTreeDock::_nodes_drag_begin() {
 	pending_click_select = nullptr;
 	edited_object_at_drag_start = InspectorDock::get_inspector_singleton()->get_edited_object();
@@ -1028,6 +1034,26 @@ void SceneTreeDock::_tool_selected(int p_tool, bool p_confirm_override) {
 				Node *dup = node->duplicate_from_editor(duplimap, edited_scene, resources_local_to_scenes);
 
 				ERR_CONTINUE(!dup);
+
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+				for (const KeyValue<const Node *, Node *> &entry : duplimap) {
+					const Terrain *terrain = Object::cast_to<Terrain>(entry.key);
+					Terrain *copy = Object::cast_to<Terrain>(entry.value);
+					if (!terrain || !copy || terrain->is_instance()) {
+						continue;
+					}
+					bool shared = false;
+					for (const Node *owner = terrain->get_owner(); owner && owner != edited_scene; owner = owner->get_owner()) {
+						if (owner->is_instance() && duplimap.has(owner)) {
+							shared = true;
+							break;
+						}
+					}
+					if (!shared) {
+						terrain->copy_editor_terrain_data_to(*copy);
+					}
+				}
+#endif
 
 				if (selection.size() == 1) {
 					dupsingle = dup;
@@ -3780,28 +3806,16 @@ void SceneTreeDock::_new_scene_from(const String &p_file) {
 			}
 		}
 
-		Ref<PackedScene> sdata = memnew(PackedScene);
-		Error err = sdata->pack(copy);
-		memdelete(copy);
-
-		if (err != OK) {
-			accept->set_text(TTR("Couldn't save new scene. Likely dependencies (instances) couldn't be satisfied."));
-			accept->popup_centered();
-			return;
-		}
-
 		int flg = 0;
 		if (EDITOR_GET("filesystem/on_save/compress_binary_resources")) {
 			flg |= ResourceSaver::FLAG_COMPRESS;
 		}
 
-		err = ResourceSaver::save(sdata, p_file, flg);
-		if (err != OK) {
-			accept->set_text(TTR("Error saving scene."));
-			accept->popup_centered();
-			return;
+		const Error error = EditorNode::get_singleton()->save_scene_branch(base, copy, duplimap, p_file, flg);
+		memdelete(copy);
+		if (error == OK) {
+			_replace_with_branch_scene(p_file, base);
 		}
-		_replace_with_branch_scene(p_file, base);
 	} else {
 		accept->set_text(TTR("Error duplicating scene to save it."));
 		accept->popup_centered();

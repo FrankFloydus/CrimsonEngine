@@ -186,7 +186,12 @@ class EditorFileSystem : public Node {
 	bool scanning = false;
 	bool importing = false;
 	bool first_scan = true;
-	bool scan_changes_pending = false;
+	enum class PendingScan {
+		NONE,
+		CHANGES,
+		FULL,
+	};
+	PendingScan pending_scan = PendingScan::NONE;
 	float scan_total;
 	String filesystem_settings_version_for_import;
 	bool revalidate_import_files = false;

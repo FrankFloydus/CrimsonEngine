@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWindDebris" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Spawns optional world-space leaf, needle, and twig fragments in strong wind.
+	</brief_description>
+	<members>
+		<member name="camera_override" type="Camera3D" setter="set_camera_override" getter="get_camera_override">
+			Uses this camera to place debris. Empty follows the viewport's active camera.
+		</member>
+		<member name="emission_scale" type="float" setter="set_emission_scale" getter="get_emission_scale" default="1.0">
+			Scales the number of fragments. Zero stops emission and one uses the saved particle counts.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Enables loose vegetation debris. Dust particles and airborne mist have separate controls.
+		</member>
+		<member name="fragment_opacity" type="float" setter="set_fragment_opacity" getter="get_fragment_opacity" default="1.0">
+			Opacity multiplier for leaves, needles and twigs, before distance and lifetime fades.
+		</member>
+		<member name="fragment_scale" type="float" setter="set_fragment_scale" getter="get_fragment_scale" default="1.0">
+			Scales all debris fragment dimensions. One keeps the original mesh size.
+		</member>
+		<member name="full_wind_speed" type="float" setter="set_full_wind_speed" getter="get_full_wind_speed" default="16.5">
+			Wind speed for full authored emission, in meters per second.
+		</member>
+		<member name="leaf_mesh_override" type="Mesh" setter="set_leaf_mesh_override" getter="get_leaf_mesh_override">
+			Optional replacement mesh for leaves. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+		</member>
+		<member name="needle_mesh_override" type="Mesh" setter="set_needle_mesh_override" getter="get_needle_mesh_override">
+			Optional replacement mesh for needles. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+		</member>
+		<member name="roof_probe_distance" type="float" setter="set_roof_probe_distance" getter="get_roof_probe_distance" default="9.0">
+			Vertical reach of the roof exposure probes, in meters.
+		</member>
+		<member name="shelter_mask" type="int" setter="set_shelter_mask" getter="get_shelter_mask" default="1">
+			Physics layers that shelter the observer from nearby wind debris. Zero skips the ray tests.
+		</member>
+		<member name="shelter_sample_interval" type="float" setter="set_shelter_sample_interval" getter="get_shelter_sample_interval" default="0.13">
+			Real seconds between sets of shelter probes.
+		</member>
+		<member name="start_wind_speed" type="float" setter="set_start_wind_speed" getter="get_start_wind_speed" default="7.5">
+			Wind speed below which debris does not spawn, in meters per second.
+		</member>
+		<member name="surface_collision_enabled" type="bool" setter="set_surface_collision_enabled" getter="get_surface_collision_enabled" default="true">
+			Uses the saved GPU heightfield to reject sheltered spawns and settle debris on surfaces.
+		</member>
+		<member name="twig_mesh_override" type="Mesh" setter="set_twig_mesh_override" getter="get_twig_mesh_override">
+			Optional replacement mesh for twigs. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+		</member>
+		<member name="upwind_probe_distance" type="float" setter="set_upwind_probe_distance" getter="get_upwind_probe_distance" default="6.0">
+			Horizontal reach of the probes looking into the wind, in meters.
+		</member>
+		<member name="wind_velocity_scale" type="float" setter="set_wind_velocity_scale" getter="get_wind_velocity_scale" default="1.0">
+			Scales the speed at which fragments travel horizontally. One keeps the original wind coupling.
+		</member>
+	</members>
+</class>

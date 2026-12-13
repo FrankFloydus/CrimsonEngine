@@ -331,6 +331,7 @@ public:
 		PIPELINE_STAGE_ALL_GRAPHICS_BIT = (1 << 15),
 		PIPELINE_STAGE_ALL_COMMANDS_BIT = (1 << 16),
 		PIPELINE_STAGE_CLEAR_STORAGE_BIT = (1 << 17),
+		PIPELINE_STAGE_HOST_BIT = (1 << 18),
 		PIPELINE_STAGE_RAY_TRACING_SHADER_BIT = (1 << 21),
 		PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT = (1 << 22),
 		PIPELINE_STAGE_FRAGMENT_DENSITY_PROCESS_BIT = (1 << 23),
@@ -409,6 +410,14 @@ public:
 	/****************/
 
 	virtual FenceID fence_create() = 0;
+#ifdef TOOLS_ENABLED
+	enum class ReadbackFenceStatus {
+		PENDING,
+		SIGNALED,
+		DEVICE_LOST,
+	};
+	virtual ReadbackFenceStatus readback_fence_status(FenceID p_fence, bool p_wait) const { return ReadbackFenceStatus::PENDING; }
+#endif
 	virtual Error fence_wait(FenceID p_fence) = 0;
 	virtual void fence_free(FenceID p_fence) = 0;
 

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyLightningSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authored distant lightning placement, stroke appearance, and scene lighting.
+	</brief_description>
+	<members>
+		<member name="ambient_light_scale" type="float" setter="set_ambient_light_scale" getter="get_ambient_light_scale" default="0.0">
+			Adds intensity in brighter ambient conditions so the flash remains visible. Zero disables compensation.
+		</member>
+		<member name="bolt_radius" type="float" setter="set_bolt_radius" getter="get_bolt_radius" default="6.5">
+			Halo half-width in meters. The narrow bright filament uses only the center of this width.
+		</member>
+		<member name="branch_count" type="int" setter="set_branch_count" getter="get_branch_count" default="3">
+			Number of main branches before the generator adds smaller forks.
+		</member>
+		<member name="cast_shadows" type="bool" setter="set_cast_shadows" getter="get_cast_shadows" default="true">
+			Lets the aimed directional light cast shadows during visible strikes.
+		</member>
+		<member name="channel_depth" type="float" setter="set_channel_depth" getter="get_channel_depth" default="190.0">
+			Average depth inside the cloud where the first leader point forms, in meters.
+		</member>
+		<member name="cloud_base_height" type="float" setter="set_cloud_base_height" getter="get_cloud_base_height" default="650.0">
+			Height of the lower storm deck above this node's origin, in meters.
+		</member>
+		<member name="cloud_ray_envelope" type="Curve" setter="set_cloud_ray_envelope" getter="get_cloud_ray_envelope" default="null">
+			Ray brightness over its normalized lifetime. An empty curve reference uses the saved default envelope.
+		</member>
+		<member name="cloud_ray_intensity" type="float" setter="set_cloud_ray_intensity" getter="get_cloud_ray_intensity" default="1.0">
+			Strength of the world-space cloud ray card during a full strike on Forward+. Zero disables it. This multiplier is independent of Flash Glow Intensity and the direct strike light.
+		</member>
+		<member name="cloud_to_cloud_fraction" type="float" setter="set_cloud_to_cloud_fraction" getter="get_cloud_to_cloud_fraction" default="0.66">
+			Fraction of automatic strikes that stay in the storm deck. Missed ground rays also stay in clouds.
+		</member>
+		<member name="daytime_flash_intensity" type="float" setter="set_daytime_flash_intensity" getter="get_daytime_flash_intensity" default="1.0">
+			Brightness multiplier applied to both lightning effects and their scene lights during the day.
+		</member>
+		<member name="effect_tint" type="Color" setter="set_effect_tint" getter="get_effect_tint" default="Color.WHITE">
+			Multiplies the existing colors of the visible bolt, sky flash, optical glow, and cloud rays.
+		</member>
+		<member name="far_distance" type="float" setter="set_far_distance" getter="get_far_distance" default="3000.0">
+			Farthest automatic strike distance, in meters. Values below Near Distance use Near Distance.
+		</member>
+		<member name="flash_glow_intensity" type="float" setter="set_flash_glow_intensity" getter="get_flash_glow_intensity" default="2.0">
+			Strength of the depth-masked optical glow during a full strike. Zero disables the Forward+ pass.
+		</member>
+		<member name="ground_mask" type="int" setter="set_ground_mask" getter="get_ground_mask" default="1">
+			Physics layers that can receive distant ground strikes. Zero uses cloud channels only.
+		</member>
+		<member name="ground_search_depth" type="float" setter="set_ground_search_depth" getter="get_ground_search_depth" default="1600.0">
+			How far below the observer to search for ground, in meters.
+		</member>
+		<member name="impact_light_energy" type="float" setter="set_impact_light_energy" getter="get_impact_light_energy" default="5.0">
+			Nominal energy of the aimed full-strike light. Zero removes its direct lighting and optical glow.
+		</member>
+		<member name="intensity" type="float" setter="set_intensity" getter="get_intensity" default="1.0">
+			Peak return-stroke multiplier for the bolt and the emitted impact intensity.
+		</member>
+		<member name="leader_duration" type="float" setter="set_leader_duration" getter="get_leader_duration" default="0.045">
+			Seconds for the faint leader to travel from cloud to ground. Zero starts on impact.
+		</member>
+		<member name="light_source_enabled" type="bool" setter="set_light_source_enabled" getter="get_light_source_enabled" default="true">
+			Enables the directional scene lights for both visible strikes and sheet lightning.
+		</member>
+		<member name="light_source_tint" type="Color" setter="set_light_source_tint" getter="get_light_source_tint" default="Color.WHITE">
+			Multiplies the existing directional light colors for visible strikes and sheet flashes.
+		</member>
+		<member name="near_distance" type="float" setter="set_near_distance" getter="get_near_distance" default="1400.0">
+			Closest automatic strike distance along the ground, in meters from the observer.
+		</member>
+		<member name="nighttime_flash_intensity" type="float" setter="set_nighttime_flash_intensity" getter="get_nighttime_flash_intensity" default="1.0">
+			Brightness multiplier applied to both lightning effects and their scene lights at night.
+		</member>
+		<member name="preview_flashes" type="bool" setter="set_preview_flashes" getter="get_preview_flashes" default="false">
+			Shows transient flashes from the active weather in the 3D editor's Weather Preview.
+		</member>
+		<member name="return_duration" type="float" setter="set_return_duration" getter="get_return_duration" default="1.975">
+			Nominal full-strike lighting duration in seconds after the leader, with 11.4% random variation.
+		</member>
+		<member name="sheet_cast_shadows" type="bool" setter="set_sheet_cast_shadows" getter="get_sheet_cast_shadows" default="false">
+			Lets cloud-only sheet flashes cast shadows from their directional fill light.
+		</member>
+		<member name="strike_angle" type="float" setter="set_strike_angle" getter="get_strike_angle" default="16.0">
+			Maximum angular deviation to either side of the observer's horizontal view.
+		</member>
+	</members>
+</class>

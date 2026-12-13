@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyAstronomy" inherits="SkyAstronomyNative" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Sun, Moon, and sidereal orientation for a civil date and location.
+	</brief_description>
+	<description>
+		Time uses a fixed UTC offset. The approximate ephemerides use the geometric horizon and exclude atmospheric refraction.
+	</description>
+</class>

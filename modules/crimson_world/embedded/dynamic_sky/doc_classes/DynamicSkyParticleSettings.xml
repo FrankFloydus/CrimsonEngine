@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyParticleSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Shared visibility limits for weather particles across the rain, snow, dust, and debris emitters.
+	</brief_description>
+	<methods>
+		<method name="get_distance_range" qualifiers="const">
+			<return type="Vector2" />
+			<description>
+				Returns the start and end radii of the optional shared draw-distance fade.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Shows the particle emitters. Sky, fog, audio, and material accumulation remain driven by the weather.
+		</member>
+		<member name="fade_distance" type="float" setter="set_fade_distance" getter="get_fade_distance" default="3.0">
+			Length of the soft fade before Maximum Distance. Zero gives a hard cutoff.
+		</member>
+		<member name="maximum_distance" type="float" setter="set_maximum_distance" getter="get_maximum_distance" default="0.0">
+			Distance at which airborne particles become invisible. Zero uses each emitter's native range.
+		</member>
+	</members>
+</class>

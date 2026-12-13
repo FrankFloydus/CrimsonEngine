@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkyCardinalWeatherBedsNative" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="rain_start_phases" type="Vector4">
+			Initial offsets in the rain audio loops used for the cardinal emitter channels.
+		</member>
+		<member name="wind_start_phases" type="Vector4">
+			Initial offsets in the wind audio loops used for the cardinal emitter channels.
+		</member>
+	</members>
+</class>

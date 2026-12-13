@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="PlayerCharacter" inherits="CharacterBody3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A native first-person character with configurable movement, camera and capsule.
+	</brief_description>
+	<members>
+		<member name="acceleration" type="float">
+			Maximum horizontal speed increase per second, in meters per second squared.
+		</member>
+		<member name="air_control" type="float">
+			Multiplier for horizontal steering when the capsule is airborne.
+		</member>
+		<member name="camera_path" type="NodePath">
+			Node path to the camera moved by the character's camera and stair smoothing updates.
+		</member>
+		<member name="capture_pointer_on_start" type="bool">
+			Captures the mouse pointer on entering play so mouse-look can begin immediately.
+		</member>
+		<member name="collision_path" type="NodePath">
+			Node path to the collision shape resized by the crouch behavior.
+		</member>
+		<member name="crouch_transition_time" type="float">
+			Duration in seconds of the transition between standing and crouching.
+		</member>
+		<member name="crouched_eye_height" type="float">
+			Eye height in meters at full crouch, measured from the player origin.
+		</member>
+		<member name="crouched_height" type="float">
+			Height in meters of the collision capsule at full crouch, before any node scaling.
+		</member>
+		<member name="deceleration" type="float">
+			Maximum horizontal speed reduction per second, in meters per second squared.
+		</member>
+		<member name="gravity_scale" type="float">
+			Multiplier applied to the current gravity acceleration.
+		</member>
+		<member name="ground_friction" type="float">
+			Horizontal braking strength applied while the player is on the floor.
+		</member>
+		<member name="jump_speed" type="float">
+			Initial vertical speed when jumping, in meters per second.
+		</member>
+		<member name="look_path" type="NodePath">
+			Node path to the look pivot that applies vertical view rotation.
+		</member>
+		<member name="max_step_height" type="float">
+			Maximum obstacle height in meters the capsule can step onto while moving.
+		</member>
+		<member name="mouse_sensitivity" type="float">
+			View rotation in radians per pixel of relative mouse movement.
+		</member>
+		<member name="move_speed" type="float">
+			Target full walking speed in meters per second.
+		</member>
+		<member name="pitch_limit" type="float">
+			Maximum vertical viewing angle in either direction, in degrees.
+		</member>
+		<member name="slow_walk_scale" type="float">
+			Fraction of the full walking speed used for slow walking.
+		</member>
+		<member name="stair_smoothing_time" type="float">
+			Time in seconds for the view to catch up with changes in elevation caused by stairs.
+		</member>
+	</members>
+</class>

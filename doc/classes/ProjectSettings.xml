@@ -527,6 +527,9 @@
 		<member name="compression/formats/zstd/window_log_size" type="int" setter="" getter="" default="27">
 			Largest size limit (in power of 2) allowed when compressing using long-distance matching with Zstandard. Higher values can result in better compression, but will require more memory when compressing and decompressing.
 		</member>
+		<member name="crimson/foliage/asset_folders" type="PackedStringArray" setter="" getter="" default="PackedStringArray(&quot;res://vegetation&quot;, &quot;res://world/foliage&quot;)">
+			Project folders scanned recursively for meshes and scenes by the Foliage palette. Saved [FoliageType] presets remain available from the rest of the project. Limit the folders to authored props suitable for painting.
+		</member>
 		<member name="debug/canvas_items/debug_redraw_color" type="Color" setter="" getter="" default="Color(1, 0.2, 0.2, 0.5)">
 			If canvas item redraw debugging is active, this color will be flashed on canvas items when they redraw.
 		</member>
@@ -3191,6 +3194,35 @@
 		<member name="rendering/lights_and_shadows/directional_shadow/16_bits" type="bool" setter="" getter="" default="true">
 			Use 16 bits for the directional shadow depth map. Enabling this results in shadows having less precision and may result in shadow acne, but can lead to performance improvements on some devices.
 		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/basis_update_interval" type="float" setter="" getter="" default="0.0">
+			Time in seconds between samples of a directional light's shadow-map orientation for a stationary camera. With [code]0.0[/code], shadow maps follow the light's orientation every frame. For example, [code]0.1[/code] samples the orientation every 100 milliseconds.
+			The camera moving or changing projection and abrupt light orientation changes refresh the sampled orientation immediately. Illumination and shadow-casting geometry continue to update every frame. The interval is measured in real time independently of [member Engine.time_scale].
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/basis_refresh_on_small_camera_motion" type="bool" setter="" getter="" default="true">
+			Refreshes the sampled directional shadow orientation when the camera moves during a basis update interval. Disabling this keeps the configured interval during ordinary camera movement. Cuts, projection changes and large changes in light direction still refresh the orientation immediately.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/first_split_atlas_priority" type="bool" setter="" getter="" default="false">
+			Uses 2048 × 2048 tiles for the nearest cascades when a Forward+ view has exactly two shadow-casting directional lights in Parallel 4 Splits mode and the directional shadow atlas is 4096 × 4096. The atlas keeps its current size and uses 1024 × 1024 tiles for the six farther cascades.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/fixed_sample_mask" type="bool" setter="" getter="" default="false">
+			In Forward+, samples the directional shadow mask using 16 fixed comparison positions at a four-texel radius. Blends the nearest two cascades when cascade blending is enabled and fades at the configured directional shadow distance. Applies to directional lights with zero Angular Distance.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/screen_space_resolve" type="bool" setter="" getter="" default="false">
+			Resolves the fixed directional shadow mask for the first two directional lights from the Forward+ depth prepass. Opaque fragments can reuse the mask when their depth matches the prepass. Other fragments use direct shadow-map sampling. This requires [member rendering/lights_and_shadows/directional_shadow/fixed_sample_mask] and a single view without MSAA.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/screen_space_resolve_receiver_normal" type="bool" setter="" getter="" default="false">
+			Estimates the receiver normal from the depth prepass for normal bias when [member rendering/lights_and_shadows/directional_shadow/screen_space_resolve] is active. By default the resolved mask applies only depth bias.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/screen_space_resolve_temporal" type="bool" setter="" getter="" default="false">
+			Stabilizes the resolved directional shadow mask by reprojecting previous shadow visibility at matching receiver depths. Large visibility changes, newly visible surfaces, and camera cuts use the current frame. The filter uses two additional RGBA8 textures at the viewport's internal resolution and works independently of temporal antialiasing.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
 		<member name="rendering/lights_and_shadows/directional_shadow/size" type="int" setter="" getter="" default="4096">
 			The directional shadow's size in pixels. Higher values will result in sharper shadows, at the cost of performance. The value is rounded up to the nearest power of 2.
 		</member>
@@ -3204,6 +3236,18 @@
 		</member>
 		<member name="rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile" type="int" setter="" getter="" default="0">
 			Lower-end override for [member rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality] on mobile devices, due to performance concerns or driver support.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/stabilize_near_cascade" type="bool" setter="" getter="" default="false">
+			Anchors the nearest cascade of a directional shadow map to a world-aligned grid for perspective views. During daylight the grid projects onto a horizontal reference plane, reducing changes in sampling at ground level as the light rotates. The projection preserves ray direction and depth and may trade some texel density for stability.
+			Supported in Forward+ for cascaded directional lights using fixed-radius shadow filtering. Restart to apply changes.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/stabilize_cascade_projection" type="bool" setter="" getter="" default="false">
+			In Forward+, computes cascaded directional shadow extents in camera space and snaps the center using the physical resolution of each tile. This reduces rounding errors during camera motion, including far from the world origin.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
+		</member>
+		<member name="rendering/lights_and_shadows/directional_shadow/stabilize_cascade_depth" type="bool" setter="" getter="" default="false">
+			When cascade projection stabilization is enabled, snaps the projection along the light direction and expands its depth range by one snap step to keep the receivers covered.
+			[b]Note:[/b] A restart is required to apply changes to this setting.
 		</member>
 		<member name="rendering/lights_and_shadows/multi_bounce_occlusion/enabled" type="bool" setter="" getter="" default="false">
 			If [code]true[/code], approximates local multi-bounce global illumination in ambient occlusion by integrating albedo information.

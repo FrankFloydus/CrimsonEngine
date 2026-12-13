@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveWaypointEdit" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Edits the selected cave waypoint in the Inspector.
+	</brief_description>
+	<members>
+		<member name="ceiling_scale" type="float">
+			Multiplier for this waypoint's local ceiling height. A value of 1 keeps the original height.
+		</member>
+		<member name="role" type="String">
+			Read-only structural role of the selected waypoint in the graph.
+		</member>
+		<member name="title" type="String">
+			Name shown for the selected waypoint in the Caves workspace.
+		</member>
+		<member name="width_scale" type="float">
+			Multiplier for this waypoint's local passage width. A value of 1 keeps the original width.
+		</member>
+	</members>
+</class>

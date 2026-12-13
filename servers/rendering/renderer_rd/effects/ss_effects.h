@@ -31,6 +31,8 @@
 #pragma once
 
 #include "servers/rendering/renderer_rd/pipeline_deferred_rd.h"
+#include "servers/rendering/renderer_rd/shaders/effects/directional_shadow_resolve.glsl.gen.h"
+#include "servers/rendering/renderer_rd/shaders/effects/directional_shadow_temporal.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/screen_space_contact_shadows.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/screen_space_reflection.glsl.gen.h"
 #include "servers/rendering/renderer_rd/shaders/effects/screen_space_reflection_downsample.glsl.gen.h"
@@ -54,6 +56,8 @@
 #define RB_SCOPE_SSAO SNAME("rb_ssao")
 #define RB_SCOPE_SSR SNAME("rb_ssr")
 #define RB_SCOPE_SSCS SNAME("rb_sscs")
+#define RB_SCOPE_DIRECTIONAL_SHADOW_RESOLVE SNAME("rb_directional_shadow_resolve")
+#define RB_SCOPE_DIRECTIONAL_SHADOW_TEMPORAL SNAME("rb_directional_shadow_temporal")
 
 #define RB_LINEAR_DEPTH SNAME("linear_depth")
 #define RB_FINAL SNAME("final")
@@ -70,6 +74,7 @@
 #define RB_MIP_LEVEL SNAME("mip_level")
 
 #define RB_SSCS SNAME("sscs")
+#define RB_DIRECTIONAL_SHADOW_MASK SNAME("directional_shadow_mask")
 
 class RenderSceneBuffersRD;
 
@@ -80,6 +85,29 @@ class CopyEffects;
 class SSEffects {
 private:
 	static SSEffects *singleton;
+
+	struct DirectionalShadowResolvePushConstant {
+		float inv_projection[16];
+		float projection_depth[4];
+		int32_t size[2];
+		uint32_t light_count;
+		uint32_t use_receiver_normal;
+	};
+
+	DirectionalShadowResolveShaderRD directional_shadow_resolve;
+	RID directional_shadow_resolve_version;
+	RID directional_shadow_resolve_pipeline;
+
+	struct DirectionalShadowTemporalPushConstant {
+		float previous_from_current[16];
+		int32_t size[2];
+		uint32_t eligible_lights;
+		uint32_t pad;
+	};
+
+	DirectionalShadowTemporalShaderRD directional_shadow_temporal;
+	RID directional_shadow_temporal_version;
+	RID directional_shadow_temporal_pipeline;
 
 public:
 	static SSEffects *get_singleton() { return singleton; }
@@ -173,6 +201,9 @@ public:
 		RSE::ScreenSpaceContactShadowsLength quality = RSE::SCREEN_SPACE_CONTACT_SHADOWS_LENGTH_MEDIUM;
 		float surface_thickness = 0.01f;
 	};
+
+	RID resolve_directional_shadow(Ref<RenderSceneBuffersRD> p_render_buffers, const Projection &p_projection, RID p_atlas, RID p_light_buffer, RID p_comparison_sampler, uint32_t p_light_count, bool p_use_receiver_normal);
+	RID stabilize_directional_shadow(Ref<RenderSceneBuffersRD> p_render_buffers, RID p_raw_mask, const Projection &p_previous_from_current, uint32_t p_eligible_lights, uint32_t p_write_index);
 
 	void sscs_allocate_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, SSCSRenderBuffers &p_sscs_buffers, uint32_t p_contact_shadow_count);
 	void screen_space_contact_shadows(Ref<RenderSceneBuffersRD> p_render_buffers, SSCSRenderBuffers &p_sscs_buffers, const SSCSSettings &p_settings, const Projection *p_projections, Vector3 p_light_direction, uint32_t p_light_index, float p_blur, float p_taa_frame_count);

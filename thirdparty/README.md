@@ -537,6 +537,18 @@ Patches:
 - `0001-backport-upstream-commit-63f2f57.patch` ([GH-121974](https://github.com/godotengine/godot/pull/121974))
 
 
+## kissfft
+
+- Upstream: https://sourceforge.net/projects/kissfft/files/kissfft/v1_2_9/
+- Version: 1.2.9
+- License: BSD-3-Clause
+
+Files extracted from the upstream `kiss_fft129.zip` release:
+
+- `kiss_fft.c`, `kiss_fft.h`, `_kiss_fft_guts.h`
+- `tools/kiss_fftnd.c`, `tools/kiss_fftnd.h`
+- `COPYING`
+
 ## libbacktrace
 
 - Upstream: https://github.com/ianlancetaylor/libbacktrace

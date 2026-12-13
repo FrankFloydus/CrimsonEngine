@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWaterRegion" inherits="Area3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		The node origin defines a horizontal water surface within a Box or Sphere footprint.
+	</brief_description>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables this water surface for local observer queries.
+		</member>
+		<member name="region" type="Shape3D" setter="set_region" getter="get_region">
+			Box X/Z bounds or Sphere radius defining the surface footprint. Vertical size is ignored.
+		</member>
+	</members>
+</class>

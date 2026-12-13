@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherAudioClips" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Assigns weather recordings, additional layers, and procedural shelter.
+	</brief_description>
+	<description>
+		Use a recording or [AudioStreamRandomizer] in each slot. A randomizer used for a bed chooses a variation when the bed starts and sustains that recording as a loop. A randomizer used for thunder chooses a variation on each strike.
+		When assigned to [member DynamicSkyWeather.audio_clips], an empty slot inherits the rig's recording. Both open and sheltered voices use the same recording. The shelter route removes high frequencies and attenuates the volume according to the environment. Legacy sheltered recordings are read only as fallbacks when the matching main slot is empty.
+	</description>
+	<members>
+		<member name="rain" type="AudioStream" setter="set_rain" getter="get_rain">
+			Loop for the rain bed in Basic and Cardinal modes. Empty uses the saved rain recording.
+		</member>
+		<member name="rain_sheltered" type="AudioStream" setter="set_rain_sheltered" getter="get_rain_sheltered">
+			Optional covered rain recording. Empty follows a custom Rain clip through the indoor filter.
+		</member>
+		<member name="snow" type="AudioStream" setter="set_snow" getter="get_snow">
+			Loop for our airborne snow bed. Empty uses the saved snow recording.
+		</member>
+		<member name="snow_sheltered" type="AudioStream" setter="set_snow_sheltered" getter="get_snow_sheltered">
+			Optional covered snow recording. Empty follows a custom Snow clip through the indoor filter.
+		</member>
+		<member name="wind" type="AudioStream" setter="set_wind" getter="get_wind">
+			Loop for the wind bed in Basic and Cardinal modes. Empty uses the saved recording for each mode.
+		</member>
+		<member name="wind_sheltered" type="AudioStream" setter="set_wind_sheltered" getter="get_wind_sheltered">
+			Optional covered wind recording. Empty follows a custom Wind clip through the indoor filter.
+		</member>
+		<member name="dust" type="AudioStream" setter="set_dust" getter="get_dust">
+			Loop for our windborne dust bed. Empty uses the saved dust recording.
+		</member>
+		<member name="dust_sheltered" type="AudioStream" setter="set_dust_sheltered" getter="get_dust_sheltered">
+			Optional covered dust recording. Empty follows a custom Dust clip through the indoor filter.
+		</member>
+		<member name="close_rain" type="AudioStream" setter="set_close_rain" getter="get_close_rain">
+			Loop for the centered rain cue. Assign this slot to enable the cue in Basic mode. Cardinal mode has a saved default recording.
+		</member>
+		<member name="close_rain_sheltered" type="AudioStream" setter="set_close_rain_sheltered" getter="get_close_rain_sheltered">
+			Optional covered close rain recording. Empty follows a custom Close Rain clip through the indoor filter.
+		</member>
+		<member name="whistle" type="AudioStream" setter="set_whistle" getter="get_whistle">
+			Loop for the centered wind whistle at stronger wind speeds. Assign this slot to enable the cue in Basic mode. Cardinal mode has a saved default recording.
+		</member>
+		<member name="whistle_sheltered" type="AudioStream" setter="set_whistle_sheltered" getter="get_whistle_sheltered">
+			Optional covered whistle recording. Empty follows a custom Whistle through the indoor filter.
+		</member>
+		<member name="thunder" type="AudioStream" setter="set_thunder" getter="get_thunder">
+			One-shot recording for a nearby lightning strike.
+		</member>
+		<member name="layers" type="Resource[]" setter="set_layers" getter="get_layers">
+			Optional [WorldWeatherSoundLayer] resources mixed over the base slots. An empty list adds no recordings. Layers can react to local weather or trigger at randomized intervals.
+		</member>
+		<member name="shelter_override" type="bool" setter="set_shelter_override" getter="get_shelter_override" default="false">
+			Uses this weather's shelter gain and cutoff. When disabled, weather uses the rig's settings.
+		</member>
+		<member name="shelter_cutoff_hz" type="float" setter="set_shelter_cutoff_hz" getter="get_shelter_cutoff_hz" default="950.0">
+			Low-pass cutoff in hertz at full shelter. Lower values produce a more muffled recording. Applies when [member shelter_override] is enabled.
+		</member>
+		<member name="shelter_gain_db" type="float" setter="set_shelter_gain_db" getter="get_shelter_gain_db" default="-8.0">
+			Gain in decibels at full shelter. Zero leaves volume unchanged. Applies when [member shelter_override] is enabled.
+		</member>
+		<member name="thunder_sheltered" type="AudioStream" setter="set_thunder_sheltered" getter="get_thunder_sheltered">
+			Optional covered lightning-strike recording. Empty follows a custom Thunder clip through the indoor filter.
+		</member>
+	</members>
+</class>

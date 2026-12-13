@@ -226,6 +226,7 @@ private:
 		float uv_scale4[2];
 		float projector_rect[4] = {};
 		float projector_uv[2][4] = {};
+		float shadow_direction[4] = {};
 	};
 
 	uint32_t max_directional_lights;
@@ -448,6 +449,7 @@ private:
 	struct DirectionalShadow {
 		RID depth;
 		RID fb; //when renderign direct
+		RID first_split_priority_lights[2];
 
 		int light_count = 0;
 		int size = 0;
@@ -1178,8 +1180,11 @@ public:
 	virtual void directional_shadow_atlas_set_size(int p_size, bool p_16_bits = true) override;
 	virtual int get_directional_light_shadow_size(RID p_light_instance) override;
 	virtual void set_directional_shadow_count(int p_count) override;
+	virtual void set_directional_shadow_first_split_priority(RID p_first, RID p_second) override;
+	virtual Size2i get_directional_light_shadow_tile_size(RID p_light_instance, int p_split) const override;
 
 	Rect2i get_directional_shadow_rect();
+	Rect2i get_directional_shadow_first_split_priority_rect(RID p_light_instance, int p_split) const;
 	void update_directional_shadow_atlas();
 
 	_FORCE_INLINE_ RID directional_shadow_get_texture() {

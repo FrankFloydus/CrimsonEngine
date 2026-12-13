@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkyAstronomyNative" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Civil calendar and ephemeris calculations for Dynamic Sky.
+	</brief_description>
+	<methods>
+		<method name="sample" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="hour" type="float" />
+			<param index="1" name="latitude" type="float" />
+			<param index="2" name="north_rotation" type="float" />
+			<param index="3" name="day_offset" type="int" default="0" />
+			<description>
+				Samples world-space directions and a world-to-equatorial star basis at a civil hour. Latitude is north-positive in degrees. At zero north rotation, north is world negative Z. Phase runs from new (0) through full (0.5) and back to new (1).
+			</description>
+		</method>
+		<method name="get_civil_date" qualifiers="const">
+			<return type="Dictionary" />
+			<param index="0" name="day_offset" type="int" default="0" />
+			<description>
+				Returns the local Gregorian year, month, and day at a whole-day offset.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="year" type="int" setter="set_year" getter="get_year" default="2026">
+			Gregorian year at the start of the sky clock.
+		</member>
+		<member name="month" type="int" setter="set_month" getter="get_month" default="6">
+			Gregorian month at the start of the sky clock. January is 1.
+		</member>
+		<member name="day" type="int" setter="set_day" getter="get_day" default="21">
+			Day of the month. Sampling uses the month's last day if this is larger.
+		</member>
+		<member name="longitude" type="float" setter="set_longitude" getter="get_longitude" default="0.0">
+			Geographic longitude in degrees. East of Greenwich is positive.
+		</member>
+		<member name="utc_offset_hours" type="float" setter="set_utc_offset_hours" getter="get_utc_offset_hours" default="0.0">
+			Fixed difference from UTC in hours. Author any daylight-saving adjustment here.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkyRainNative" inherits="GPUParticles3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Drives independent near, middle, and distant world-space rain volumes.
+	</brief_description>
+	<members>
+		<member name="settings" type="DynamicSkyRainSettings" setter="set_settings" getter="get_settings">
+			Main-rig rain layers and contact settings. Standalone scenes retain the same saved defaults.
+		</member>
+	</members>
+</class>

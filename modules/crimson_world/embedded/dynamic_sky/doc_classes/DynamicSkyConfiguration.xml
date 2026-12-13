@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyConfiguration" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Saved Inspector configuration for sky, weather, and environmental controls.
+	</brief_description>
+	<description>
+		The assigned Environment holds the Sky and ShaderMaterial controls used for rendering.
+	</description>
+	<methods>
+		<method name="get_scalar_values">
+			<return type="Dictionary" />
+			<description>
+				Returns the authored scalar values applied by the rig. The rig caches these values to keep the runtime clock and tuning stable during unrelated resource edits.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="time_of_day" type="float" setter="set_time_of_day" getter="get_time_of_day" default="9.6">
+			Authored starting time in hours. The controller's runtime clock advances independently.
+		</member>
+		<member name="day_length_seconds" type="float" setter="set_day_length_seconds" getter="get_day_length_seconds" default="0.0">
+			Real seconds per complete simulated day when the clock uses a single cycle duration.
+			Zero pauses the single-duration clock.
+		</member>
+		<member name="clock_settings" type="DynamicSkyClockSettings" setter="set_clock_settings" getter="get_clock_settings" default="null">
+			Optional timing for daylight and night, including dawn, dusk, and the simulated time speed.
+		</member>
+		<member name="use_system_time" type="bool" setter="set_use_system_time" getter="get_use_system_time" default="false">
+			Follows the computer clock in the editor and at runtime. Astronomy selects its UTC offset.
+			With no Astronomy resource, the operating system's local time zone is used.
+		</member>
+		<member name="latitude" type="float" setter="set_latitude" getter="get_latitude" default="30.0">
+			Tilt of the simple solar path in degrees. Astronomy separately defines geographic latitude.
+		</member>
+		<member name="north_rotation" type="float" setter="set_north_rotation" getter="get_north_rotation" default="0.0">
+			Rotation of geographic north around world up. Zero uses world negative Z as north.
+		</member>
+		<member name="astronomy" type="DynamicSkyAstronomy" setter="set_astronomy" getter="get_astronomy" default="null">
+			Optional civil date, longitude, time zone, and celestial calculation settings.
+		</member>
+		<member name="start_weather" type="DynamicSkyWeather" setter="set_start_weather" getter="get_start_weather">
+			Weather for scene startup and editor preview. Edit the local resource or drop a saved preset here.
+		</member>
+		<member name="override_start_weather" type="bool" setter="set_override_start_weather" getter="get_override_start_weather" default="false">
+			Allows this configuration to override selected fields on the starting preset.
+		</member>
+		<member name="start_weather_overrides" type="DynamicSkyStartWeatherOverrides" setter="set_start_weather_overrides" getter="get_start_weather_overrides" default="null">
+			Selected property values applied on top of Start Weather at startup and in the editor.
+		</member>
+		<member name="weather_presets" type="DynamicSkyWeather[]" setter="set_weather_presets" getter="get_weather_presets">
+			Reusable weather choices exposed by this sky rig to gameplay and preview controls.
+		</member>
+		<member name="climate" type="DynamicSkyClimate" setter="set_climate" getter="get_climate" default="null">
+			Optional seasonal probability table and automatic weather-change schedule.
+		</member>
+		<member name="radial_storm_spawning" type="DynamicSkyRadialStormSpawning" setter="set_radial_storm_spawning" getter="get_radial_storm_spawning" default="null">
+			Optional source-style schedule for spatial storms passing over the active observer.
+		</member>
+		<member name="particle_settings" type="DynamicSkyParticleSettings" setter="set_particle_settings" getter="get_particle_settings" default="null">
+			Shared particle visibility and draw-distance limits across the local weather emitters.
+		</member>
+		<member name="wind_settings" type="DynamicSkyWindSettings" setter="set_wind_settings" getter="get_wind_settings" default="null">
+			Shared gust timing, front spacing, variation limits and optional direction override. Edit wind speed and gustiness on the weather's Wind module.
+		</member>
+		<member name="wind_fog_settings" type="DynamicSkyWindFogSettings" setter="set_wind_fog_settings" getter="get_wind_fog_settings" default="null">
+			Shared wind-driven mist settings for volumetric, post-process, or disabled presentation.
+		</member>
+		<member name="airborne_settings" type="DynamicSkyAirborneSettings" setter="set_airborne_settings" getter="get_airborne_settings" default="null">
+			Local rain/snow/dust haze densities, colors, and shelter probes.
+		</member>
+		<member name="wind_shake_settings" type="DynamicSkyWindShakeSettings" setter="set_wind_shake_settings" getter="get_wind_shake_settings" default="null">
+			Shared response and translation limits for the optional wind camera-shake component.
+			The DynamicSky root owns its separate enable switch and explicit camera override.
+		</member>
+		<member name="wind_shake_enabled" type="bool" setter="set_wind_shake_enabled" getter="get_wind_shake_enabled" default="false">
+			Enables reversible camera offsets from strong wind.
+		</member>
+		<member name="wind_debris_settings" type="DynamicSkyWindDebrisSettings" setter="set_wind_debris_settings" getter="get_wind_debris_settings" default="null">
+			Flying debris enablement, wind thresholds, collision, and shelter tuning.
+		</member>
+		<member name="rain_settings" type="DynamicSkyRainSettings" setter="set_rain_settings" getter="get_rain_settings" default="null">
+			Shared rain rendering and contact controls used by weather profiles with rain.
+		</member>
+		<member name="snow_settings" type="DynamicSkySnowSettings" setter="set_snow_settings" getter="get_snow_settings" default="null">
+			Snow spawn volume, cached trajectories, physical wind scale, and flake size.
+		</member>
+		<member name="precipitation_surface_collision" type="bool" setter="set_precipitation_surface_collision" getter="get_precipitation_surface_collision" default="true">
+			Enables heightfield rain collision and geometry-clipped snow trajectories.
+		</member>
+		<member name="snow_contact_enabled" type="bool" setter="set_snow_contact_enabled" getter="get_snow_contact_enabled" default="true">
+			Enables snow contact effects when precipitation surface collision is enabled.
+		</member>
+		<member name="weather_audio_settings" type="DynamicSkyWeatherAudioSettings" setter="set_weather_audio_settings" getter="get_weather_audio_settings" default="null">
+			Audio shelter probes, smoothing, sound speed, and thunder range.
+		</member>
+		<member name="lightning_settings" type="DynamicSkyLightningSettings" setter="set_lightning_settings" getter="get_lightning_settings" default="null">
+			Distant strike position, channel shape, branch count, and stroke timing.
+		</member>
+		<member name="interior_adjustments" type="DynamicSkyInteriorAdjustments" setter="set_interior_adjustments" getter="get_interior_adjustments" default="null">
+			Shares the lighting, exposure, and fog adjustments for sheltered areas across rigs using this configuration.
+		</member>
+		<member name="volumetric_fog_settings" type="DynamicSkyVolumetricFogSettings" setter="set_volumetric_fog_settings" getter="get_volumetric_fog_settings" default="null">
+			Shares the Forward+ volumetric fog settings across rigs using this configuration.
+		</member>
+		<member name="material_weather_settings" type="DynamicSkyMaterialWeatherSettings" setter="set_material_weather_settings" getter="get_material_weather_settings" default="null">
+			Wetness, snow, and dust on compatible existing shaders, including the prototype grid.
+			Shader code and material assignments remain authored on the geometry.
+		</member>
+		<member name="cloud_shadow_settings" type="DynamicSkyCloudShadowSettings" setter="set_cloud_shadow_settings" getter="get_cloud_shadow_settings" default="null">
+			Directional cloud-shadow map projection, sampling, strength, and refresh controls.
+		</member>
+		<member name="cloud_drift_scale" type="float" setter="set_cloud_drift_scale" getter="get_cloud_drift_scale" default="0.001">
+			Cloud texture UV displacement per meter of horizontal wind travel.
+		</member>
+		<member name="cloud_settings" type="DynamicSkyCloudSettings" setter="set_cloud_settings" getter="get_cloud_settings" default="null">
+			Optional cloud shape, layer lighting, and motion settings shared by the active cloud modes.
+		</member>
+		<member name="cloud_mode" type="int" setter="set_cloud_mode" getter="get_cloud_mode" default="-1">
+			Explicit root cloud mode, or Material Default to retain the actual native material's mode.
+		</member>
+		<member name="color_mode" type="int" setter="set_color_mode" getter="get_color_mode" default="-1">
+			Independent root color mode, or Material Default to retain native material authoring.
+		</member>
+		<member name="day_temperature" type="float" setter="set_day_temperature" getter="get_day_temperature" default="18.0">
+			Clear-weather air temperature during the warmest part of the day, in degrees Celsius.
+		</member>
+		<member name="night_temperature" type="float" setter="set_night_temperature" getter="get_night_temperature" default="7.0">
+			Clear-weather air temperature at night, in degrees Celsius.
+		</member>
+		<member name="celestial_settings" type="DynamicSkyCelestialSettings" setter="set_celestial_settings" getter="get_celestial_settings" default="null">
+			Optional settings for the Sun and Moon paths, visible disks, and lunar phase.
+		</member>
+		<member name="additional_planets" type="DynamicSkyPlanet[]" setter="set_additional_planets" getter="get_additional_planets" default="[]">
+			Adds up to four textured celestial disks. Each resource owns its texture, placement, tint, and size.
+		</member>
+		<member name="sun_energy" type="float" setter="set_sun_energy" getter="get_sun_energy" default="1.25">
+			Peak sunlight energy before calculated sun elevation and weather attenuation.
+		</member>
+		<member name="moon_energy" type="float" setter="set_moon_energy" getter="get_moon_energy" default="0.18">
+			Peak moonlight energy before calculated moon elevation, phase, and weather attenuation.
+		</member>
+		<member name="daylight_color" type="Color" setter="set_daylight_color" getter="get_daylight_color" default="Color(1.0, 0.94, 0.85)">
+			Direct sunlight tint when the sun is high in the sky.
+		</member>
+		<member name="moon_light_color" type="Color" setter="set_moon_light_color" getter="get_moon_light_color" default="Color(0.69846177, 0.77201432, 0.93793751)">
+			Authored sRGB moonlight tint. Lunar phase, altitude, and weather control energy separately.
+		</member>
+		<member name="sunset_light_color" type="Color" setter="set_sunset_light_color" getter="get_sunset_light_color" default="Color(1.0, 0.48, 0.23)">
+			Direct sunlight tint as the sun passes through the horizon.
+		</member>
+		<member name="look_settings" type="DynamicSkyLookSettings" setter="set_look_settings" getter="get_look_settings" default="null">
+			Optional art direction for sky color, nighttime light, and weather-driven fog brightness.
+		</member>
+		<member name="drive_height_fog_from_weather" type="bool" setter="set_drive_height_fog_from_weather" getter="get_drive_height_fog_from_weather" default="false">
+			Applies the active weather profile's height falloff and start distance in supported Forward+ builds.
+			The active Environment still owns the fog reference height and the authored settings used on opt-out.
+		</member>
+		<member name="day_fog_color" type="Color" setter="set_day_fog_color" getter="get_day_fog_color" default="Color(0.59, 0.67, 0.76)">
+			Distance-fog tint at noon, before overcast and dust contributions.
+		</member>
+		<member name="night_fog_color" type="Color" setter="set_night_fog_color" getter="get_night_fog_color" default="Color(0.10, 0.15, 0.24)">
+			Distance-fog tint at night.
+		</member>
+		<member name="overcast_fog_color" type="Color" setter="set_overcast_fog_color" getter="get_overcast_fog_color" default="Color(0.48, 0.54, 0.63)">
+			Daytime distance-fog tint under a dense cloud layer.
+		</member>
+		<member name="dust_fog_color" type="Color" setter="set_dust_fog_color" getter="get_dust_fog_color" default="Color(0.62, 0.53, 0.43)">
+			Distance-fog tint in airborne dust, attenuated by calculated daylight.
+		</member>
+		<member name="lightning_energy" type="float" setter="set_lightning_energy" getter="get_lightning_energy" default="1.45">
+			Peak directional fill from sheet flashes. Zero also disables lightning glow in the sky.
+		</member>
+		<member name="lightning_duration" type="float" setter="set_lightning_duration" getter="get_lightning_duration" default="0.26">
+			Real seconds for the sheet light and sky glow to decay.
+		</member>
+		<member name="rainbow_settings" type="DynamicSkyRainbowSettings" setter="set_rainbow_settings" getter="get_rainbow_settings" default="null">
+			Sun-opposed rainbow optics and lingering rain/fog moisture. Disabled in the default resource.
+		</member>
+		<member name="exposure_settings" type="DynamicSkyExposureSettings" setter="set_exposure_settings" getter="get_exposure_settings" default="null">
+			Shared above-cloud height ramp and authored global or regional water exposure controls.
+		</member>
+		<member name="volumetric_quality" type="int" setter="set_volumetric_quality" getter="get_volumetric_quality" default="-1">
+			Volumetric cloud quality. Use Material preserves the quality authored on the sky ShaderMaterial.
+		</member>
+		<member name="environment" type="Environment" setter="set_environment" getter="get_environment" default="null">
+			Actual Environment used by the rig, including its Sky and ShaderMaterial controls.
+			Keep this resource local to the scene. Native edits affect that environment directly.
+		</member>
+		<member name="screen_settings" type="DynamicSkyScreenSettings" setter="set_screen_settings" getter="get_screen_settings" default="null">
+			Shared droplet, frost, heat-distortion, and roof-exposure settings for the camera effect.
+		</member>
+	</members>
+</class>

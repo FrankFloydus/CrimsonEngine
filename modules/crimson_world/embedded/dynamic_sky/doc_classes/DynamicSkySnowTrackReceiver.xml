@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnowTrackReceiver" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="geometry" type="Object">
+			Mesh that receives the snow deformation and track shader parameters.
+		</member>
+		<member name="track_region" type="Rect2">
+			Defines the bounded area in which track stamps can be recorded.
+		</member>
+		<member name="accumulation" type="Object">
+			Snow source or mask used to decide where tracks are visible.
+		</member>
+		<member name="substrate" type="Object">
+			Surface response exposed where the track compresses or displaces the snow.
+		</member>
+		<member name="settings" type="DynamicSkySnowTrackSettings">
+			Controls snow depth, compression, rim, normals, and the track field resolution.
+		</member>
+		<member name="sky_override" type="Object">
+			Optional Dynamic Sky rig to use instead of locating a rig in this world.
+		</member>
+		<member name="roof_mask" type="int">
+			Physics layers included when testing for overhead snow shelter.
+		</member>
+		<member name="roof_probe_height" type="float">
+			Distance searched above a contact point when checking for overhead shelter.
+		</member>
+	</members>
+</class>

@@ -93,7 +93,7 @@ bool InstanceUniforms::materials_finish(RID p_self) {
 	for (KeyValue<StringName, Item> &kv : _parameters) {
 		Item &i = kv.value;
 		if (i.is_valid()) {
-			RSG::material_storage->global_shader_parameters_instance_update(p_self, i.index, i.value, i.flags);
+			RSG::material_storage->global_shader_parameters_instance_update(p_self, i.index, i.get_value(), i.flags);
 		}
 	}
 
@@ -102,7 +102,7 @@ bool InstanceUniforms::materials_finish(RID p_self) {
 
 Variant InstanceUniforms::get(const StringName &p_name) const {
 	if (const Item *ptr = _parameters.getptr(p_name); ptr) {
-		return ptr->value;
+		return ptr->is_valid() ? ptr->get_value() : ptr->value;
 	}
 	return Variant();
 }
@@ -114,9 +114,9 @@ void InstanceUniforms::set(RID p_self, const StringName &p_name, const Variant &
 	if (Item *ptr = _parameters.getptr(p_name); ptr) {
 		ptr->value = p_value;
 		if (ptr->is_valid()) {
-			RSG::material_storage->global_shader_parameters_instance_update(p_self, ptr->index, ptr->value, ptr->flags);
+			RSG::material_storage->global_shader_parameters_instance_update(p_self, ptr->index, ptr->get_value(), ptr->flags);
 		}
-	} else {
+	} else if (p_value.get_type() != Variant::NIL) {
 		Item i; // Initialize in materials_finish.
 		i.value = p_value;
 		_parameters[p_name] = i;
@@ -157,10 +157,6 @@ void InstanceUniforms::_init_param(Item &r_item, const RendererMaterialStorage::
 	if (r_item.default_value.get_type() == Variant::NIL) {
 		Callable::CallError cerr;
 		Variant::construct(r_item.info.type, r_item.default_value, nullptr, 0, cerr);
-	}
-
-	if (r_item.value.get_type() == Variant::NIL) {
-		r_item.value = r_item.default_value;
 	}
 
 	if (r_item.info.hint == PROPERTY_HINT_FLAGS) {

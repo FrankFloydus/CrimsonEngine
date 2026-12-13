@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="RockFormation" inherits="MeshInstance3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Generates an editable rock formation with optional snow and collision.
+	</brief_description>
+	<members>
+		<member name="formation_material" type="Material">
+			Material used by the rock formation mesh. Leave it empty to use the stock rock appearance.
+		</member>
+		<member name="generate_collision" type="bool">
+			Builds static collision from the generated rock mesh.
+		</member>
+		<member name="snow_enabled" type="bool">
+			Enables the formation's authored projected snow.
+		</member>
+		<member name="snow_profile" type="SnowProjection">
+			Projection settings for the formation's snow layer, including direction, coverage, slope, and surface maps.
+		</member>
+		<member name="texture_density" type="float">
+			Target texture density in texels per meter for the generated rock surface.
+		</member>
+		<member name="uv_offset" type="Vector3">
+			Offset applied to the generated texture coordinates.
+		</member>
+		<member name="uv_rotation" type="float">
+			Rotation of the rock texture coordinates in degrees.
+		</member>
+	</members>
+</class>

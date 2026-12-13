@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveWorkshopPoint" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		A control point for a drawn cave passage.
+	</brief_description>
+	<members>
+		<member name="height" type="float">
+			Floor-to-ceiling height of the cave near this point, in meters.
+		</member>
+		<member name="previous" type="NodePath">
+			Path to the preceding workshop point. The generated passage connects this point to that point.
+		</member>
+		<member name="width" type="float">
+			Full width of the cave near this point, in meters.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,365 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSky" inherits="SkyRigNative" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Owns the clock, atmosphere, directional lights, and global weather for one world.
+	</brief_description>
+	<description>
+		Instance the stock Dynamic Sky scene to get the environment, lights, and effect children. The root owns the authored settings and applies them to those children. Assign [member configuration] to share lighting, weather, and rendering settings across scenes.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="capture_state">
+			<return type="DynamicSkySnapshot" />
+			<description>
+				Captures the clock, renderer selections, and global weather in an independent resource. Pass that resource to [method SkyRigNative.restore_state] to resume the captured state.
+			</description>
+		</method>
+		<method name="get_civil_date" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the rig's current Gregorian [code]year[/code], [code]month[/code], and [code]day[/code]. Without Astronomy or System Time, the simulated calendar starts on January 1 of year 0.
+			</description>
+		</method>
+		<method name="get_moon_phase">
+			<return type="float" />
+			<description>
+				Returns the current lunar phase from 0 to 1. New moon is 0, first quarter is 0.25, full moon is 0.5, and last quarter is 0.75. The phase follows the simulated calendar, an assigned Astronomy resource, or the authored manual override.
+			</description>
+		</method>
+		<method name="get_time_of_day_minutes" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the number of completed minutes since civil midnight, from 0 through 1439.
+			</description>
+		</method>
+		<method name="get_weather_snapshot_at">
+			<return type="Dictionary" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns the resolved [code]conditions[/code], [code]temperature_celsius[/code], dominant weather [code]profile[/code], and [code]profile_weights[/code] at a position in this rig's world. Profile weights are keyed by [DynamicSkyWeather] resources. They follow transitions and local zone falloff. Individual channels can have their own blend rules.
+			</description>
+		</method>
+		<method name="set_calendar_date">
+			<return type="bool" />
+			<param index="0" name="year" type="int" />
+			<param index="1" name="month" type="int" />
+			<param index="2" name="day" type="int" />
+			<description>
+				Sets a Gregorian date on an initialized rig while System Time is disabled. Supported years are 0 through 9999. Returns [code]false[/code] for an invalid date or an active system clock. Time of day is preserved.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="additional_planets" type="DynamicSkyPlanet[]" setter="_set_rig_additional_planets" getter="_get_rig_additional_planets" default="[]">
+			Adds up to four textured celestial disks and four optional lights with independent placement.
+		</member>
+		<member name="airborne_settings" type="DynamicSkyAirborneSettings" setter="_set_rig_airborne_settings" getter="_get_rig_airborne_settings">
+			Local rain mist, snow haze, sand density, colors, and shelter probes.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="astronomy" type="DynamicSkyAstronomy" setter="_set_rig_astronomy" getter="_get_rig_astronomy">
+			Optional civil date and longitude for calculated sun, moon, and star positions.
+		</member>
+		<member name="audio_listener" type="Node3D" setter="_set_rig_audio_listener" getter="_get_rig_audio_listener">
+			Listener position for rain/wind shelter and thunder propagation. Empty follows the active camera.
+		</member>
+		<member name="celestial_settings" type="DynamicSkyCelestialSettings" setter="_set_rig_celestial_settings" getter="_get_rig_celestial_settings">
+			Art direction for the Sun and Moon disks, their paths, and the Moon phase.
+		</member>
+		<member name="climate" type="DynamicSkyClimate" setter="_set_rig_climate" getter="_get_rig_climate">
+			Seasonal blending, temperature offsets, and optional automatic weather changes.
+		</member>
+		<member name="clock_settings" type="DynamicSkyClockSettings" setter="_set_rig_clock_settings" getter="_get_rig_clock_settings">
+			Optional day and night durations, dawn and dusk, and clock speed.
+		</member>
+		<member name="cloud_drift_scale" type="float" setter="_set_rig_cloud_drift_scale" getter="_get_rig_cloud_drift_scale" default="0.001">
+			Cloud pattern UV displacement per meter of horizontal wind travel.
+		</member>
+		<member name="cloud_mode" type="int" setter="_set_rig_cloud_mode" getter="_get_rig_cloud_mode" enum="DynamicSky.CloudMode" default="-1">
+			Cloud renderer selected by the root. Material Default preserves the actual sky material's setting.
+		</member>
+		<member name="cloud_settings" type="DynamicSkyCloudSettings" setter="_set_rig_cloud_settings" getter="_get_rig_cloud_settings">
+			Cloud shape, layering, lighting, and motion. Unselected shape overrides preserve the Sky material.
+		</member>
+		<member name="cloud_shadow_settings" type="DynamicSkyCloudShadowSettings" setter="_set_rig_cloud_shadow_settings" getter="_get_rig_cloud_shadow_settings">
+			Directional cloud-shadow projection, resolution, sampling, strength, and refresh controls.
+			Empty restores the component's saved standalone values.
+		</member>
+		<member name="color_mode" type="int" setter="_set_rig_color_mode" getter="_get_rig_color_mode" enum="DynamicSky.ColorMode" default="-1">
+			Sky-color path independent of cloud rendering. Material Default preserves native material authoring.
+		</member>
+		<member name="configuration" type="DynamicSkyConfiguration" setter="_set_rig_configuration" getter="_get_rig_configuration">
+			Reusable Inspector configuration. Its resources travel with this rig into other scenes.
+			Empty keeps this root's individually authored values and typed settings resources.
+		</member>
+		<member name="day_fog_color" type="Color" setter="_set_rig_day_fog_color" getter="_get_rig_day_fog_color" default="Color(0.59, 0.67, 0.76)">
+			Distance fog tint at noon.
+		</member>
+		<member name="day_length_seconds" type="float" setter="_set_rig_day_length_seconds" getter="_get_rig_day_length_seconds" default="0.0">
+			Real seconds per full day when the separate day and night schedule is inactive.
+		</member>
+		<member name="day_temperature" type="float" setter="_set_rig_day_temperature" getter="_get_rig_day_temperature" default="18.0">
+			Clear-weather air temperature during the warmest part of the day, in degrees Celsius.
+		</member>
+		<member name="daylight_color" type="Color" setter="_set_rig_daylight_color" getter="_get_rig_daylight_color" default="Color(1.0, 0.94, 0.85)">
+			Sunlight tint when the sun is high in the sky.
+		</member>
+		<member name="drive_height_fog_from_weather" type="bool" setter="_set_rig_drive_height_fog_from_weather" getter="_get_rig_drive_height_fog_from_weather" default="false">
+			Applies the active weather profile's height falloff and start distance in supported Forward+ builds.
+			The active Environment still owns the fog reference height and the authored settings used on opt-out.
+		</member>
+		<member name="dust_fog_color" type="Color" setter="_set_rig_dust_fog_color" getter="_get_rig_dust_fog_color" default="Color(0.62, 0.53, 0.43)">
+			Distance fog tint in dense airborne dust.
+		</member>
+		<member name="exposure_settings" type="DynamicSkyExposureSettings" setter="_set_rig_exposure_settings" getter="_get_rig_exposure_settings">
+			Observer effects for volumetric clouds, water surfaces, and nighttime dust exposure.
+			Global weather, per-position physics wind, and surface accumulation use the unfiltered state.
+		</member>
+		<member name="latitude" type="float" setter="_set_rig_latitude" getter="_get_rig_latitude" default="30.0">
+			Tilt of the simple solar path in degrees. Astronomy separately defines geographic latitude.
+		</member>
+		<member name="lightning_duration" type="float" setter="_set_rig_lightning_duration" getter="_get_rig_lightning_duration" default="0.26">
+			Real seconds for the sheet light and sky glow to decay.
+		</member>
+		<member name="lightning_energy" type="float" setter="_set_rig_lightning_energy" getter="_get_rig_lightning_energy" default="1.45">
+			Peak directional fill from sheet flashes. Zero also disables lightning glow in the sky.
+		</member>
+		<member name="lightning_observer" type="Node3D" setter="_set_rig_lightning_observer" getter="_get_rig_lightning_observer">
+			Observer used to place distant strikes. Empty follows the active camera.
+		</member>
+		<member name="lightning_settings" type="DynamicSkyLightningSettings" setter="_set_rig_lightning_settings" getter="_get_rig_lightning_settings">
+			Strike geometry, observer distance, collision, branch, and return-stroke tuning.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="look_settings" type="DynamicSkyLookSettings" setter="_set_rig_look_settings" getter="_get_rig_look_settings">
+			Sky and lighting grading, night brightness, and artistic distance-fog controls.
+		</member>
+		<member name="interior_adjustments" type="DynamicSkyInteriorAdjustments">
+			Blends lighting, exposure, and fog adjustments as the observer moves into or out of shelter.
+		</member>
+		<member name="volumetric_fog_settings" type="DynamicSkyVolumetricFogSettings">
+			Controls the Forward+ volumetric fog for this rig, including density, light scattering, distance and optional noise.
+		</member>
+		<member name="material_weather_settings" type="DynamicSkyMaterialWeatherSettings" setter="_set_rig_material_weather_settings" getter="_get_rig_material_weather_settings">
+			Applies accumulated wetness, snow, and dust to geometry whose existing shader includes the
+			DynamicSky weather hook. Custom shaders are preserved. Incompatible shaders are untouched.
+		</member>
+		<member name="moon_energy" type="float" setter="_set_rig_moon_energy" getter="_get_rig_moon_energy" default="0.18">
+			Direct moonlight energy at high elevation in clear conditions.
+		</member>
+		<member name="moon_light_color" type="Color" setter="_set_rig_moon_light_color" getter="_get_rig_moon_light_color" default="Color(0.69846177, 0.77201432, 0.93793751)">
+			Authored sRGB tint of the moon directional light. Phase and weather scale its energy separately.
+		</member>
+		<member name="night_fog_color" type="Color" setter="_set_rig_night_fog_color" getter="_get_rig_night_fog_color" default="Color(0.10, 0.15, 0.24)">
+			Distance fog tint at night.
+		</member>
+		<member name="night_temperature" type="float" setter="_set_rig_night_temperature" getter="_get_rig_night_temperature" default="7.0">
+			Clear-weather air temperature at night, in degrees Celsius.
+		</member>
+		<member name="north_rotation" type="float" setter="_set_rig_north_rotation" getter="_get_rig_north_rotation" default="0.0">
+			Rotates the solar arc around world up. Zero places north at world negative Z.
+		</member>
+		<member name="overcast_fog_color" type="Color" setter="_set_rig_overcast_fog_color" getter="_get_rig_overcast_fog_color" default="Color(0.48, 0.54, 0.63)">
+			Distance fog tint under a dense daytime cloud layer.
+		</member>
+		<member name="override_start_weather" type="bool" setter="_set_rig_override_start_weather" getter="_get_rig_override_start_weather" default="false">
+			Allows this scene to override selected fields on the starting preset.
+		</member>
+		<member name="particle_settings" type="DynamicSkyParticleSettings" setter="_set_rig_particle_settings" getter="_get_rig_particle_settings">
+			Shared particle visibility and draw-distance limits across precipitation, dust, and wind debris.
+		</member>
+		<member name="precipitation_camera" type="Camera3D" setter="_set_rig_precipitation_camera" getter="_get_rig_precipitation_camera">
+			Camera used to position precipitation and update its shelter/collision field. Empty follows the active viewport camera.
+		</member>
+		<member name="precipitation_surface_collision" type="bool" setter="_set_rig_precipitation_surface_collision" getter="_get_rig_precipitation_surface_collision" default="true">
+			Enables the camera precipitation heightfield and geometry-clipped snow trajectories.
+		</member>
+		<member name="radial_storm_spawning" type="DynamicSkyRadialStormSpawning" setter="_set_rig_radial_storm_spawning" getter="_get_rig_radial_storm_spawning">
+			Optional schedule for storms that travel across the active camera. Manually placed storms remain independent.
+		</member>
+		<member name="rain_settings" type="DynamicSkyRainSettings" setter="_set_rig_rain_settings" getter="_get_rig_rain_settings">
+			Visible near, middle, and distant rain, optics, splashes, and storm spray.
+			Its enable switch leaves the weather rain channel, sky, audio, and surface wetness independent.
+		</member>
+		<member name="rainbow_settings" type="DynamicSkyRainbowSettings" setter="_set_rig_rainbow_settings" getter="_get_rig_rainbow_settings">
+			Anti-solar rainbow optics and lingering rain/fog moisture. Disabled in the saved default.
+			This resource owns the effect's tuning. The sky material receives its runtime outputs.
+		</member>
+		<member name="screen_camera" type="Camera3D" setter="_set_rig_screen_camera" getter="_get_rig_screen_camera">
+			Camera whose lens receives droplets, frost, and heat distortion. Empty follows the active viewport camera.
+		</member>
+		<member name="screen_settings" type="DynamicSkyScreenSettings" setter="_set_rig_screen_settings" getter="_get_rig_screen_settings">
+			Camera droplets, frost, heat distortion, and shelter response.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="snow_contact_enabled" type="bool" setter="_set_rig_snow_contact_enabled" getter="_get_rig_snow_contact_enabled" default="true">
+			Enables small snow contact effects when precipitation surface collision is enabled.
+		</member>
+		<member name="snow_settings" type="DynamicSkySnowSettings" setter="_set_rig_snow_settings" getter="_get_rig_snow_settings">
+			Spawn volume, trajectory cache, wind scale, and flake size for snowfall.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="start_weather" type="DynamicSkyWeather" setter="_set_rig_start_weather" getter="_get_rig_start_weather">
+			Weather for scene startup and editor preview. Edit the local resource or drop a saved preset here.
+		</member>
+		<member name="start_weather_overrides" type="DynamicSkyStartWeatherOverrides" setter="_set_rig_start_weather_overrides" getter="_get_rig_start_weather_overrides">
+			Selected property values applied on top of Start Weather at startup and in the editor.
+		</member>
+		<member name="sun_energy" type="float" setter="_set_rig_sun_energy" getter="_get_rig_sun_energy" default="1.25">
+			Direct sunlight energy at high elevation in clear conditions.
+		</member>
+		<member name="sunset_light_color" type="Color" setter="_set_rig_sunset_light_color" getter="_get_rig_sunset_light_color" default="Color(1.0, 0.48, 0.23)">
+			Sunlight tint as the sun passes through the horizon.
+		</member>
+		<member name="time_of_day" type="float" setter="_set_rig_time_of_day" getter="_get_rig_time_of_day" default="9.6">
+			Time in hours. Without Astronomy or custom clock settings, sunrise is at 6 and sunset at 18.
+		</member>
+		<member name="use_system_time" type="bool" setter="_set_rig_use_system_time" getter="_get_rig_use_system_time" default="false">
+			Follows the computer clock in the editor and at runtime. Astronomy selects its UTC offset.
+			With no Astronomy resource, the operating system's local time zone is used.
+		</member>
+		<member name="volumetric_quality" type="int" setter="_set_rig_volumetric_quality" getter="_get_rig_volumetric_quality" default="-1">
+			Volume sampling quality. Material Default preserves the saved sky material's setting.
+		</member>
+		<member name="weather_audio_settings" type="DynamicSkyWeatherAudioSettings" setter="_set_rig_weather_audio_settings" getter="_get_rig_weather_audio_settings">
+			Weather recordings, their mix levels, sound occlusion, and thunder propagation.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="weather_presets" type="DynamicSkyWeather[]" setter="_set_rig_weather_presets" getter="_get_rig_weather_presets">
+			Weather entries for the demo and runtime menus. An empty array uses the stock library.
+		</member>
+		<member name="wind_debris_camera" type="Camera3D" setter="_set_rig_wind_debris_camera" getter="_get_rig_wind_debris_camera">
+			Camera followed by flying leaves, needles, and twigs. Empty follows the active viewport camera.
+		</member>
+		<member name="wind_debris_settings" type="DynamicSkyWindDebrisSettings" setter="_set_rig_wind_debris_settings" getter="_get_rig_wind_debris_settings">
+			Enables flying debris and owns wind thresholds, shelter, and surface collision.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="wind_fog_settings" type="DynamicSkyWindFogSettings" setter="_set_rig_wind_fog_settings" getter="_get_rig_wind_fog_settings">
+			Selects volumetric or post-process wind fog and owns its density and sampling controls.
+			Empty restores the component's saved standalone settings.
+		</member>
+		<member name="wind_settings" type="DynamicSkyWindSettings" setter="_set_rig_wind_settings" getter="_get_rig_wind_settings">
+			Shared gust timing, front spacing, variation limits and optional direction override. Edit wind speed and gustiness on the weather's Wind module.
+		</member>
+		<member name="wind_shake_camera" type="Camera3D" setter="_set_rig_wind_shake_camera" getter="_get_rig_wind_shake_camera">
+			Camera receiving optional wind offsets. Empty follows the active viewport camera.
+		</member>
+		<member name="wind_shake_enabled" type="bool" setter="_set_rig_wind_shake_enabled" getter="_get_rig_wind_shake_enabled" default="false">
+			Opts into reversible camera offsets from strong wind. Disabled in the saved default.
+		</member>
+		<member name="wind_shake_settings" type="DynamicSkyWindShakeSettings" setter="_set_rig_wind_shake_settings" getter="_get_rig_wind_shake_settings">
+			Wind thresholds, view offsets, frequency, response, and shelter for optional camera shake.
+			Empty restores the component's saved standalone settings.
+		</member>
+	</members>
+	<signals>
+		<signal name="civil_date_changed">
+			<param index="0" name="date" type="Dictionary" />
+			<description>
+				Reports a new Gregorian date at runtime midnight or after a successful [method set_calendar_date] call changes the date.
+			</description>
+		</signal>
+		<signal name="civil_minute_changed">
+			<param index="0" name="minute_of_day" type="int" />
+			<param index="1" name="day_offset" type="int" />
+			<description>
+				Reports the current civil minute on the first update after connecting and when that minute or day offset changes. Large time jumps report the resulting minute once.
+			</description>
+		</signal>
+		<signal name="civil_hour_changed">
+			<param index="0" name="hour" type="int" />
+			<param index="1" name="day_offset" type="int" />
+			<description>
+				Reports each civil hour crossed during normal runtime advancement.
+			</description>
+		</signal>
+		<signal name="editor_hour_authored">
+			<param index="0" name="hour" type="float" />
+			<description>
+				Emitted when the starting hour is authored in the editor.
+			</description>
+		</signal>
+		<signal name="editor_weather_authored">
+			<param index="0" name="profile" type="DynamicSkyWeather" />
+			<description>
+				Emitted when the editor resolves the authored starting weather.
+			</description>
+		</signal>
+		<signal name="lightning_struck">
+			<param index="0" name="world_position" type="Vector3" />
+			<param index="1" name="intensity" type="float" />
+			<description>
+				Reports the first visible return stroke or an obscured cloud flash.
+			</description>
+		</signal>
+		<signal name="local_weather_changed">
+			<param index="0" name="profile" type="DynamicSkyWeather" />
+			<description>
+				Reports the dominant weather resource at the active camera on the first observer update, when it changes, and when the active camera changes. Observer checks run every 0.2 game seconds while listeners are connected.
+			</description>
+		</signal>
+		<signal name="local_temperature_changed">
+			<param index="0" name="celsius" type="float" />
+			<description>
+				Reports the active camera's local air temperature on first observation, after a camera switch, or after a change of at least 0.5 degrees Celsius. Observer checks run every 0.2 game seconds while listeners are connected.
+			</description>
+		</signal>
+		<signal name="midnight">
+			<param index="0" name="day_offset" type="int" />
+			<description>
+				Reports a midnight crossed during normal runtime advancement.
+			</description>
+		</signal>
+		<signal name="sunrise">
+			<param index="0" name="day_offset" type="int" />
+			<param index="1" name="hour" type="float" />
+			<description>
+				Reports a geometric sunrise with its civil day and local hour.
+			</description>
+		</signal>
+		<signal name="sunset">
+			<param index="0" name="day_offset" type="int" />
+			<param index="1" name="hour" type="float" />
+			<description>
+				Reports a geometric sunset with its civil day and local hour.
+			</description>
+		</signal>
+		<signal name="weather_transition_finished">
+			<param index="0" name="profile" type="DynamicSkyWeather" />
+			<description>
+				Emitted after the weather update reaches its destination profile.
+			</description>
+		</signal>
+	</signals>
+	<constants>
+		<constant name="MATERIAL_DEFAULT" value="-1" enum="CloudMode">
+			Uses the mode currently authored on the native sky material.
+		</constant>
+		<constant name="VOLUMETRIC" value="0" enum="CloudMode">
+			Ray-marches the world-space volume.
+		</constant>
+		<constant name="STATIC" value="1" enum="CloudMode">
+			Uses the stationary packed-lighting dome.
+		</constant>
+		<constant name="CLEAR" value="2" enum="CloudMode">
+			Omits cloud rendering.
+		</constant>
+		<constant name="DYNAMIC_2D" value="3" enum="CloudMode">
+			Uses the advected layered cloud field.
+		</constant>
+		<constant name="SPACE" value="4" enum="CloudMode">
+			Uses the celestial backdrop and suspends terrestrial observer effects.
+		</constant>
+		<constant name="COLOR_MATERIAL_DEFAULT" value="-1" enum="ColorMode">
+			Uses the color mode currently authored on the native sky material.
+		</constant>
+		<constant name="SKY_ATMOSPHERE" value="0" enum="ColorMode">
+			Uses atmosphere scattering lookup tables.
+		</constant>
+		<constant name="SIMPLIFIED_COLOR" value="1" enum="ColorMode">
+			Uses the separate artist-controlled sun and moon color tables.
+		</constant>
+	</constants>
+</class>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyExposureSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Local observer response to cloud height, water surfaces, and weather exposure.
+	</brief_description>
+	<members>
+		<member name="above_clouds_enabled" type="bool" setter="set_above_clouds_enabled" getter="get_above_clouds_enabled" default="true">
+			Suppresses local weather within and above the volumetric cloud layer.
+		</member>
+		<member name="cloud_interior_fog_strength" type="float" setter="set_cloud_interior_fog_strength" getter="get_cloud_interior_fog_strength" default="0.06">
+			Scales native fog extinction inside volumetric clouds. Zero disables local cloud fog.
+		</member>
+		<member name="dust_multiplier" type="float" setter="set_dust_multiplier" getter="get_dust_multiplier" default="0.0">
+			Airborne dust remaining above the cloud layer.
+		</member>
+		<member name="dust_night_exposure" type="CameraAttributesPractical" setter="set_dust_night_exposure" getter="get_dust_night_exposure">
+			Bounded auto exposure for heavy dust after sunset. An empty resource disables it. Authored camera and world exposure take precedence.
+		</member>
+		<member name="emerging_runtime_delay_seconds" type="float" setter="set_emerging_runtime_delay_seconds" getter="get_emerging_runtime_delay_seconds" default="1.0">
+			Minimum runtime before an emerging observer wets the lens. This excludes startup teleports.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables the local exposure rules on the component using this resource.
+		</member>
+		<member name="exposure_bias_cloudy" type="float" setter="set_exposure_bias_cloudy" getter="get_exposure_bias_cloudy" default="0.0">
+			Adds this many stops to the time-of-day exposure as clouds become overcast.
+		</member>
+		<member name="exposure_bias_day" type="float" setter="set_exposure_bias_day" getter="get_exposure_bias_day" default="0.0">
+			Daytime exposure offset in stops. One stop doubles the scene's exposure.
+		</member>
+		<member name="exposure_bias_dusk" type="float" setter="set_exposure_bias_dusk" getter="get_exposure_bias_dusk" default="0.0">
+			Exposure offset in stops when the sun is near the horizon at dawn or dusk.
+		</member>
+		<member name="exposure_bias_dusty" type="float" setter="set_exposure_bias_dusty" getter="get_exposure_bias_dusty" default="0.0">
+			Adds this many stops at high airborne dust concentration.
+		</member>
+		<member name="exposure_bias_foggy" type="float" setter="set_exposure_bias_foggy" getter="get_exposure_bias_foggy" default="0.0">
+			Adds this many stops at high Fog Amount, including when a weather profile blends into fog.
+		</member>
+		<member name="exposure_bias_night" type="float" setter="set_exposure_bias_night" getter="get_exposure_bias_night" default="0.0">
+			Nighttime exposure offset in stops, blended in after sunset.
+		</member>
+		<member name="fog_multiplier" type="float" setter="set_fog_multiplier" getter="get_fog_multiplier" default="0.0">
+			Distance fog remaining above the cloud layer.
+		</member>
+		<member name="force_underwater_audio_occlusion" type="bool" setter="set_force_underwater_audio_occlusion" getter="get_force_underwater_audio_occlusion" default="true">
+			Requests the muffled ambience route while submerged.
+		</member>
+		<member name="global_water_enabled" type="bool" setter="set_global_water_enabled" getter="get_global_water_enabled" default="false">
+			Enables a constant global surface height. Higher local water regions take precedence.
+		</member>
+		<member name="global_water_level" type="float" setter="set_global_water_level" getter="get_global_water_level" default="0.0">
+			Absolute world Y of the global water plane, in meters.
+		</member>
+		<member name="local_water_regions_enabled" type="bool" setter="set_local_water_regions_enabled" getter="get_local_water_regions_enabled" default="true">
+			Includes Terrain water and enabled Box or Sphere water regions in this World3D.
+		</member>
+		<member name="night_storm" type="DynamicSkyNightStormSettings" setter="set_night_storm" getter="get_night_storm">
+			Optional lighting and fallback camera exposure for heavy rain after sunset.
+		</member>
+		<member name="rain_multiplier" type="float" setter="set_rain_multiplier" getter="get_rain_multiplier" default="0.0">
+			Rain intensity remaining above the cloud layer.
+		</member>
+		<member name="snow_multiplier" type="float" setter="set_snow_multiplier" getter="get_snow_multiplier" default="0.0">
+			Snow intensity remaining above the cloud layer.
+		</member>
+		<member name="suppress_screen_underwater" type="bool" setter="set_suppress_screen_underwater" getter="get_suppress_screen_underwater" default="true">
+			Clears lens droplets, frost, and heat while the observer is submerged.
+		</member>
+		<member name="suppression_end" type="float" setter="set_suppression_end" getter="get_suppression_end" default="0.65">
+			Fraction of layer thickness at which the above-cloud multipliers apply fully.
+		</member>
+		<member name="suppression_start" type="float" setter="set_suppression_start" getter="get_suppression_start" default="0.10">
+			Fraction of layer thickness at which above-cloud suppression begins.
+		</member>
+		<member name="thunder_multiplier" type="float" setter="set_thunder_multiplier" getter="get_thunder_multiplier" default="0.0">
+			Visible and obscured thunderstorm event rates remaining above the cloud layer.
+		</member>
+		<member name="wet_screen_on_emerge" type="bool" setter="set_wet_screen_on_emerge" getter="get_wet_screen_on_emerge" default="true">
+			Wets the lens when the camera emerges after the startup delay.
+		</member>
+		<member name="wind_multiplier" type="float" setter="set_wind_multiplier" getter="get_wind_multiplier" default="0.5">
+			Local observer wind remaining above the cloud layer.
+		</member>
+	</members>
+</class>

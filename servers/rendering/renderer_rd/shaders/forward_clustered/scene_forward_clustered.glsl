@@ -1050,6 +1050,10 @@ layout(location = 2) out vec2 motion_vector;
 #include "../scene_forward_gi_inc.glsl"
 #include "../scene_forward_lights_inc.glsl"
 
+#ifndef SHADOWS_DISABLED
+#include "../directional_fixed_mask_inc.glsl"
+#endif
+
 #endif //!defined(MODE_RENDER_DEPTH) && !defined(MODE_UNSHADED)
 
 #ifndef MODE_RENDER_DEPTH
@@ -1259,6 +1263,12 @@ void fragment_shader(in SceneData scene_data) {
 	vec4 fog = vec4(0.0, 0.0, 0.0, 1.0);
 #if defined(CUSTOM_RADIANCE_USED)
 	vec4 custom_radiance = vec4(0.0);
+#endif
+#ifdef CUSTOM_REFLECTION_USED
+	vec4 custom_reflection = vec4(0.0);
+#endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+	vec4 custom_reflection_weight = vec4(0.0);
 #endif
 #if defined(CUSTOM_IRRADIANCE_USED)
 	vec4 custom_irradiance = vec4(0.0);
@@ -2409,9 +2419,11 @@ void fragment_shader(in SceneData scene_data) {
 
 #ifndef AMBIENT_LIGHT_DISABLED
 	{
+#ifdef CUSTOM_REFLECTION_USED
+		indirect_specular_light = mix(indirect_specular_light, custom_reflection.rgb, clamp(custom_reflection.a, 0.0, 1.0));
+#endif
 #if defined(DIFFUSE_TOON)
-		//simplify for toon, as
-		indirect_specular_light *= specular * metallic * albedo * 2.0;
+		vec3 reflection_weight = specular * metallic * albedo * 2.0;
 #else
 		// Base Layer
 		float NdotV = clamp(dot(normal, view), 0.0001, 1.0);
@@ -2421,9 +2433,14 @@ void fragment_shader(in SceneData scene_data) {
 
 		// cheap luminance approximation
 		float f90 = clamp(50.0 * f0.g, metallic, 1.0);
-		indirect_specular_light *= energy_compensation * ((f90 - f0) * envBRDF.x + f0 * envBRDF.y);
+		vec3 reflection_weight = energy_compensation * ((f90 - f0) * envBRDF.x + f0 * envBRDF.y);
+#endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+		reflection_weight = mix(reflection_weight, custom_reflection_weight.rgb, clamp(custom_reflection_weight.a, 0.0, 1.0));
+#endif
+		indirect_specular_light *= reflection_weight;
 
-#ifdef LIGHT_CLEARCOAT_USED
+#if defined(LIGHT_CLEARCOAT_USED) && !defined(DIFFUSE_TOON)
 		float geo_NdotV = max(dot(geo_normal, view), 0.0001); // We want to use geometric normal, not normal_map
 		// The clearcoat layer assumes an IOR of 1.5 (4% reflectance).
 		// Attenuate underlying diffuse/specular by clearcoat fresnel (ONLY fresnel, hence we don't just invert the BRDF below).
@@ -2438,8 +2455,6 @@ void fragment_shader(in SceneData scene_data) {
 		// We don't need DFG for clearcoat, so we can use the fresnel directly.
 		indirect_specular_light += cc_specular_light * F;
 #endif
-
-#endif // DIFFUSE_TOON
 	}
 
 #endif // !AMBIENT_LIGHT_DISABLED
@@ -2507,7 +2522,8 @@ void fragment_shader(in SceneData scene_data) {
 
 				if (directional_lights.data[i].shadow_opacity > 0.001) {
 					float depth_z = -vertex.z;
-					vec3 light_dir = directional_lights.data[i].direction;
+					bool fixed_mask = bool(scene_data.flags & SCENE_DATA_FLAGS_FIXED_DIRECTIONAL_MASK) && directional_lights.data[i].softshadow_angle <= 0.0;
+					vec3 light_dir = directional_lights.data[i].shadow_direction.xyz;
 					vec3 base_normal_bias = geo_normal * (1.0 - max(0.0, dot(light_dir, -geo_normal)));
 
 #define BIAS_FUNC(m_var, m_idx) \
@@ -2516,10 +2532,27 @@ void fragment_shader(in SceneData scene_data) {
 	normal_bias -= light_dir * dot(light_dir, normal_bias); \
 	m_var.xyz += normal_bias;
 
+					bool reused_screen_shadow = false;
+#if !defined(USE_MULTIVIEW) && !defined(DEPTH_USED) && !defined(ALPHA_SCISSOR_USED) && !defined(ALPHA_HASH_USED) && !defined(ALPHA_ANTIALIASING_EDGE_USED)
+					// Surviving opaque fragments can reuse the mask when their depth matches the prepass, even for materials that discard holes.
+					if (fixed_mask && i < 2u && bool(implementation_data.ss_effects_flags & SCREEN_SPACE_EFFECTS_FLAGS_RESOLVE_DIRECTIONAL_SHADOW)) {
+						vec4 resolved = texelFetch(sampler2D(resolved_directional_shadow, SAMPLER_NEAREST_CLAMP), ivec2(gl_FragCoord.xy), 0);
+						uvec2 depth_bytes = uvec2(round(resolved.ba * 255.0));
+						uint recorded_depth = depth_bytes.x + (depth_bytes.y << 8u);
+						uint fragment_depth = 1u + uint(round(clamp(gl_FragCoord.z, 0.0, 1.0) * 65534.0));
+						if (recorded_depth != 0u && abs(int(recorded_depth) - int(fragment_depth)) <= 1) {
+							shadow = resolved[i];
+							reused_screen_shadow = true;
+						}
+					}
+#endif
 					//version with soft shadows, more expensive
-					if (sc_use_directional_soft_shadows() && directional_lights.data[i].softshadow_angle > 0) {
+					if (!reused_screen_shadow && sc_use_directional_soft_shadows() && directional_lights.data[i].softshadow_angle > 0) {
 						uint blend_count = 0;
 						const uint blend_max = directional_lights.data[i].blend_splits ? 2 : 1;
+						// Keep the finer cascade through most of its range, as in the PCF path.
+						vec3 split_ends = directional_lights.data[i].shadow_split_offsets.xyz;
+						vec3 blend_starts = split_ends * 0.9;
 
 						if (depth_z < directional_lights.data[i].shadow_split_offsets.x) {
 							vec4 v = vec4(vertex, 1.0);
@@ -2529,15 +2562,14 @@ void fragment_shader(in SceneData scene_data) {
 							vec4 pssm_coord = (directional_lights.data[i].shadow_matrix1 * v);
 							pssm_coord /= pssm_coord.w;
 
-							float range_pos = dot(directional_lights.data[i].direction, v.xyz);
+							float range_pos = dot(light_dir, v.xyz);
 							float range_begin = directional_lights.data[i].shadow_range_begin.x;
-							float test_radius = (range_pos - range_begin) * directional_lights.data[i].softshadow_angle;
-							vec2 tex_scale = directional_lights.data[i].uv_scale1 * test_radius;
-							shadow = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, tex_scale * directional_lights.data[i].soft_shadow_scale, scene_data.taa_frame_count);
+							vec2 light_radius = directional_lights.data[i].uv_scale1 * (directional_lights.data[i].softshadow_angle * directional_lights.data[i].soft_shadow_scale);
+							shadow = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, light_radius * abs(range_pos - range_begin), light_radius * directional_lights.data[i].shadow_z_range.x, scene_data.taa_frame_count);
 							blend_count++;
 						}
 
-						if (blend_count < blend_max && depth_z < directional_lights.data[i].shadow_split_offsets.y) {
+						if (blend_count < blend_max && depth_z < split_ends.y && (blend_count == 0 || depth_z > blend_starts.x)) {
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 1)
@@ -2545,24 +2577,23 @@ void fragment_shader(in SceneData scene_data) {
 							vec4 pssm_coord = (directional_lights.data[i].shadow_matrix2 * v);
 							pssm_coord /= pssm_coord.w;
 
-							float range_pos = dot(directional_lights.data[i].direction, v.xyz);
+							float range_pos = dot(light_dir, v.xyz);
 							float range_begin = directional_lights.data[i].shadow_range_begin.y;
-							float test_radius = (range_pos - range_begin) * directional_lights.data[i].softshadow_angle;
-							vec2 tex_scale = directional_lights.data[i].uv_scale2 * test_radius;
-							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, tex_scale * directional_lights.data[i].soft_shadow_scale, scene_data.taa_frame_count);
+							vec2 light_radius = directional_lights.data[i].uv_scale2 * (directional_lights.data[i].softshadow_angle * directional_lights.data[i].soft_shadow_scale);
+							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, light_radius * abs(range_pos - range_begin), light_radius * directional_lights.data[i].shadow_z_range.y, scene_data.taa_frame_count);
 
 							if (blend_count == 0) {
 								shadow = s;
 							} else {
 								//blend
-								float blend = smoothstep(0.0, directional_lights.data[i].shadow_split_offsets.x, depth_z);
+								float blend = smoothstep(blend_starts.x, split_ends.x, depth_z);
 								shadow = mix(shadow, s, blend);
 							}
 
 							blend_count++;
 						}
 
-						if (blend_count < blend_max && depth_z < directional_lights.data[i].shadow_split_offsets.z) {
+						if (blend_count < blend_max && depth_z < split_ends.z && (blend_count == 0 || depth_z > blend_starts.y)) {
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 2)
@@ -2570,24 +2601,23 @@ void fragment_shader(in SceneData scene_data) {
 							vec4 pssm_coord = (directional_lights.data[i].shadow_matrix3 * v);
 							pssm_coord /= pssm_coord.w;
 
-							float range_pos = dot(directional_lights.data[i].direction, v.xyz);
+							float range_pos = dot(light_dir, v.xyz);
 							float range_begin = directional_lights.data[i].shadow_range_begin.z;
-							float test_radius = (range_pos - range_begin) * directional_lights.data[i].softshadow_angle;
-							vec2 tex_scale = directional_lights.data[i].uv_scale3 * test_radius;
-							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, tex_scale * directional_lights.data[i].soft_shadow_scale, scene_data.taa_frame_count);
+							vec2 light_radius = directional_lights.data[i].uv_scale3 * (directional_lights.data[i].softshadow_angle * directional_lights.data[i].soft_shadow_scale);
+							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, light_radius * abs(range_pos - range_begin), light_radius * directional_lights.data[i].shadow_z_range.z, scene_data.taa_frame_count);
 
 							if (blend_count == 0) {
 								shadow = s;
 							} else {
 								//blend
-								float blend = smoothstep(directional_lights.data[i].shadow_split_offsets.x, directional_lights.data[i].shadow_split_offsets.y, depth_z);
+								float blend = smoothstep(blend_starts.y, split_ends.y, depth_z);
 								shadow = mix(shadow, s, blend);
 							}
 
 							blend_count++;
 						}
 
-						if (blend_count < blend_max && depth_z < directional_lights.data[i].shadow_split_offsets.w) {
+						if (blend_count < blend_max && depth_z < directional_lights.data[i].shadow_split_offsets.w && (blend_count == 0 || depth_z > blend_starts.z)) {
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 3)
@@ -2595,82 +2625,101 @@ void fragment_shader(in SceneData scene_data) {
 							vec4 pssm_coord = (directional_lights.data[i].shadow_matrix4 * v);
 							pssm_coord /= pssm_coord.w;
 
-							float range_pos = dot(directional_lights.data[i].direction, v.xyz);
+							float range_pos = dot(light_dir, v.xyz);
 							float range_begin = directional_lights.data[i].shadow_range_begin.w;
-							float test_radius = (range_pos - range_begin) * directional_lights.data[i].softshadow_angle;
-							vec2 tex_scale = directional_lights.data[i].uv_scale4 * test_radius;
-							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, tex_scale * directional_lights.data[i].soft_shadow_scale, scene_data.taa_frame_count);
+							vec2 light_radius = directional_lights.data[i].uv_scale4 * (directional_lights.data[i].softshadow_angle * directional_lights.data[i].soft_shadow_scale);
+							float s = sample_directional_soft_shadow(directional_shadow_atlas, pssm_coord.xyz, light_radius * abs(range_pos - range_begin), light_radius * directional_lights.data[i].shadow_z_range.w, scene_data.taa_frame_count);
 
 							if (blend_count == 0) {
 								shadow = s;
 							} else {
 								//blend
-								float blend = smoothstep(directional_lights.data[i].shadow_split_offsets.y, directional_lights.data[i].shadow_split_offsets.z, depth_z);
+								float blend = smoothstep(blend_starts.z, split_ends.z, depth_z);
 								shadow = mix(shadow, s, blend);
 							}
 						}
 
-					} else { //no soft shadows
+					} else if (!reused_screen_shadow) { //no soft shadows
 
 						vec4 pssm_coord;
 						float blur_factor;
+						vec4 split = directional_lights.data[i].shadow_split_offsets;
+						int cascade;
 
-						if (depth_z < directional_lights.data[i].shadow_split_offsets.x) {
+						if (depth_z < split.x || (fixed_mask && split.y <= 0.0)) {
+							cascade = 0;
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 0)
 
 							pssm_coord = (directional_lights.data[i].shadow_matrix1 * v);
 							blur_factor = 1.0;
-						} else if (depth_z < directional_lights.data[i].shadow_split_offsets.y) {
+						} else if (depth_z < split.y || (fixed_mask && split.z <= 0.0)) {
+							cascade = 1;
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 1)
 
 							pssm_coord = (directional_lights.data[i].shadow_matrix2 * v);
 							// Adjust shadow blur with reference to the first split to reduce discrepancy between shadow splits.
-							blur_factor = directional_lights.data[i].shadow_split_offsets.x / directional_lights.data[i].shadow_split_offsets.y;
-						} else if (depth_z < directional_lights.data[i].shadow_split_offsets.z) {
+							blur_factor = split.x / split.y;
+						} else if (depth_z < split.z) {
+							cascade = 2;
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 2)
 
 							pssm_coord = (directional_lights.data[i].shadow_matrix3 * v);
 							// Adjust shadow blur with reference to the first split to reduce discrepancy between shadow splits.
-							blur_factor = directional_lights.data[i].shadow_split_offsets.x / directional_lights.data[i].shadow_split_offsets.z;
+							blur_factor = split.x / split.z;
 						} else {
+							cascade = 3;
 							vec4 v = vec4(vertex, 1.0);
 
 							BIAS_FUNC(v, 3)
 
 							pssm_coord = (directional_lights.data[i].shadow_matrix4 * v);
 							// Adjust shadow blur with reference to the first split to reduce discrepancy between shadow splits.
-							blur_factor = directional_lights.data[i].shadow_split_offsets.x / directional_lights.data[i].shadow_split_offsets.w;
+							blur_factor = split.x / split.w;
 						}
 
 						pssm_coord /= pssm_coord.w;
 
-						shadow = sample_directional_pcf_shadow(directional_shadow_atlas, scene_data.directional_shadow_pixel_size * directional_lights.data[i].soft_shadow_scale * (blur_factor + (1.0 - blur_factor) * float(directional_lights.data[i].blend_splits)), pssm_coord, scene_data.taa_frame_count);
+						if (fixed_mask) {
+							shadow = sample_fixed_directional_mask(directional_shadow_atlas, shadow_sampler, pssm_coord.xyz, scene_data.directional_shadow_pixel_size);
+						} else {
+							shadow = sample_directional_pcf_shadow(directional_shadow_atlas, scene_data.directional_shadow_pixel_size * directional_lights.data[i].soft_shadow_scale * (blur_factor + (1.0 - blur_factor) * float(directional_lights.data[i].blend_splits)), pssm_coord, scene_data.taa_frame_count);
+						}
 
-						if (directional_lights.data[i].blend_splits) {
+						bool blend_next = directional_lights.data[i].blend_splits;
+						float overlap_start = 0.0;
+						if (blend_next && fixed_mask) {
+							blend_next = cascade < 3;
+							if (blend_next) {
+								float split_end = split[cascade];
+								overlap_start = max(0.9 * split_end, cascade > 0 ? split[cascade - 1] : 0.0);
+								blend_next = split[cascade + 1] > split_end && depth_z > overlap_start;
+							}
+						}
+						if (blend_next) {
 							float pssm_blend;
 							float blur_factor2;
 
-							if (depth_z < directional_lights.data[i].shadow_split_offsets.x) {
+							if (cascade == 0) {
 								vec4 v = vec4(vertex, 1.0);
 								BIAS_FUNC(v, 1)
 								pssm_coord = (directional_lights.data[i].shadow_matrix2 * v);
 								pssm_blend = smoothstep(directional_lights.data[i].shadow_split_offsets.x - directional_lights.data[i].shadow_split_offsets.x * 0.1, directional_lights.data[i].shadow_split_offsets.x, depth_z);
 								// Adjust shadow blur with reference to the first split to reduce discrepancy between shadow splits.
 								blur_factor2 = directional_lights.data[i].shadow_split_offsets.x / directional_lights.data[i].shadow_split_offsets.y;
-							} else if (depth_z < directional_lights.data[i].shadow_split_offsets.y) {
+							} else if (cascade == 1) {
 								vec4 v = vec4(vertex, 1.0);
 								BIAS_FUNC(v, 2)
 								pssm_coord = (directional_lights.data[i].shadow_matrix3 * v);
 								pssm_blend = smoothstep(directional_lights.data[i].shadow_split_offsets.y - directional_lights.data[i].shadow_split_offsets.y * 0.1, directional_lights.data[i].shadow_split_offsets.y, depth_z);
 								// Adjust shadow blur with reference to the first split to reduce discrepancy between shadow splits.
 								blur_factor2 = directional_lights.data[i].shadow_split_offsets.x / directional_lights.data[i].shadow_split_offsets.z;
-							} else if (depth_z < directional_lights.data[i].shadow_split_offsets.z) {
+							} else if (cascade == 2) {
 								vec4 v = vec4(vertex, 1.0);
 								BIAS_FUNC(v, 3)
 								pssm_coord = (directional_lights.data[i].shadow_matrix4 * v);
@@ -2684,19 +2733,39 @@ void fragment_shader(in SceneData scene_data) {
 
 							pssm_coord /= pssm_coord.w;
 
-							float shadow2 = sample_directional_pcf_shadow(directional_shadow_atlas, scene_data.directional_shadow_pixel_size * directional_lights.data[i].soft_shadow_scale * (blur_factor2 + (1.0 - blur_factor2) * float(directional_lights.data[i].blend_splits)), pssm_coord, scene_data.taa_frame_count);
-							shadow = mix(shadow, shadow2, pssm_blend);
+							if (fixed_mask) {
+								vec4 overlap_begin = projection_matrix * vec4(0.0, 0.0, -overlap_start, 1.0);
+								vec4 overlap_end = projection_matrix * vec4(0.0, 0.0, -split[cascade], 1.0);
+								vec4 receiver = projection_matrix * vec4(vertex, 1.0);
+								pssm_blend = 1.0 - smoothstep(overlap_end.z / overlap_end.w, overlap_begin.z / overlap_begin.w, receiver.z / receiver.w);
+								if (pssm_blend > 0.0) {
+									float next_shadow = sample_fixed_directional_mask(directional_shadow_atlas, shadow_sampler, pssm_coord.xyz, scene_data.directional_shadow_pixel_size);
+									shadow = mix(shadow, next_shadow, pssm_blend);
+								}
+							} else {
+								float shadow2 = sample_directional_pcf_shadow(directional_shadow_atlas, scene_data.directional_shadow_pixel_size * directional_lights.data[i].soft_shadow_scale * (blur_factor2 + (1.0 - blur_factor2) * float(directional_lights.data[i].blend_splits)), pssm_coord, scene_data.taa_frame_count);
+								shadow = mix(shadow, shadow2, pssm_blend);
+							}
 						}
+					}
+
+					float shadow_fade = smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z);
+					if (fixed_mask) {
+						float max_distance = max(-directional_lights.data[i].fade_to, 0.001);
+						float radial = clamp(dot(vertex, vertex) / (max_distance * max_distance), 0.0, 1.0);
+						radial *= radial;
+						radial *= radial;
+						shadow_fade = radial * radial;
 					}
 
 #ifdef USE_LIGHTMAP
 					if (shadowmask_mode == LIGHTMAP_SHADOWMASK_MODE_REPLACE) {
-						shadow = mix(shadow, shadowmask, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
+						shadow = mix(shadow, shadowmask, shadow_fade);
 					} else if (shadowmask_mode == LIGHTMAP_SHADOWMASK_MODE_OVERLAY) {
-						shadow = shadowmask * mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
+						shadow = shadowmask * mix(shadow, 1.0, shadow_fade);
 					} else {
 #endif
-						shadow = mix(shadow, 1.0, smoothstep(directional_lights.data[i].fade_from, directional_lights.data[i].fade_to, vertex.z)); //done with negative values for performance
+						shadow = mix(shadow, 1.0, shadow_fade);
 #ifdef USE_LIGHTMAP
 					}
 #endif

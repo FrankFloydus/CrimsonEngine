@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveSection" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Offsets the walls, floor, and ceiling around one part of a cave passage.
+	</brief_description>
+	<members>
+		<member name="ceiling_offset" type="float">
+			Change in meters to the ceiling height of the edited passage. Positive values raise the ceiling.
+		</member>
+		<member name="fade" type="float">
+			Distance in meters for the section changes to blend back into the original shape at its ends.
+		</member>
+		<member name="floor_offset" type="float">
+			Change in meters to the floor height of the edited passage. Positive values raise the floor.
+		</member>
+		<member name="left_wall_offset" type="float">
+			Change in meters to the left side clearance of the passage at the section.
+		</member>
+		<member name="length" type="float">
+			Length of the active section measured along the passage, in meters.
+		</member>
+		<member name="passage_id" type="String">
+			ID of the passage receiving this edit. Use the Caves workspace to bind the section to a passage.
+		</member>
+		<member name="right_wall_offset" type="float">
+			Change in meters to the right side clearance of the passage at the section.
+		</member>
+	</members>
+</class>

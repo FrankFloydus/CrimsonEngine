@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnowTrackStamp" inherits="Marker3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="receiver" type="Object">
+			Receiver that should store the snow stamp.
+		</member>
+		<member name="diameter_meters" type="float">
+			Width of an individual track stamp, in meters.
+		</member>
+		<member name="pressure" type="float">
+			Amount of pressure sent to the receiving snow surface.
+		</member>
+		<member name="continuous_contact" type="bool">
+			Continues to add track stamps along a moving contact path.
+		</member>
+		<member name="actor_body" type="Object">
+			Physics body used to determine whether the stamp is in contact with the ground.
+		</member>
+	</members>
+</class>

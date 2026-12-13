@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="River" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Builds a spline water surface with optional rapids, falls, and rock contact effects.
+	</brief_description>
+	<members>
+		<member name="authored_water" type="NodePath">
+			Optional path to authored water meshes that replace the generated visual surface.
+		</member>
+		<member name="cascade_foam_texture" type="Texture2D">
+			Texture used to shape foam on the waterfall and the water at its base.
+		</member>
+		<member name="cascade_mist_atlas" type="Texture2D">
+			Texture atlas for the airborne mist emitted by descending water.
+		</member>
+		<member name="default_width" type="float">
+			Full width in meters for points that have no individual width.
+		</member>
+		<member name="flow_speed" type="float">
+			Nominal downstream speed in meters per second for the river surface effects.
+		</member>
+		<member name="points" type="PackedVector3Array">
+			Ordered centerline positions in river-local coordinates. Their order defines downstream flow.
+		</member>
+		<member name="rock_contacts" type="NodePath[]">
+			Node paths to the positions where rocks should interrupt the current and receive contact foam.
+		</member>
+		<member name="visibility_distance" type="float">
+			Maximum camera distance in meters at which the generated water surface remains visible.
+		</member>
+		<member name="water_profile" type="WaterProfile">
+			Optical material settings for the river, including color, reflections, refraction, and highlights.
+		</member>
+		<member name="waterfall_effect_layout" type="NodePath">
+			Optional node path to an authored layout of waterfall effects associated with the river.
+		</member>
+		<member name="waterfall_segments" type="PackedInt32Array">
+			Indices of segments treated as waterfall drops. A listed segment must also descend enough to create a fall.
+		</member>
+		<member name="widths" type="PackedFloat32Array">
+			Full width in meters at each centerline point. Missing entries use the default width.
+		</member>
+	</members>
+</class>

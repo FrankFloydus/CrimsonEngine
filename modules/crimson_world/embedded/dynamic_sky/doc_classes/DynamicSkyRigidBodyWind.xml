@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRigidBodyWind" inherits="Marker3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Attach to a RigidBody3D and move the marker to the point where wind should push it.
+	</brief_description>
+	<members>
+		<member name="drag_coefficient" type="float" setter="set_drag_coefficient" getter="get_drag_coefficient" default="1.05">
+			Aerodynamic shape factor. About 1 is suitable for a blunt body.
+		</member>
+		<member name="exposed_area" type="float" setter="set_exposed_area" getter="get_exposed_area" default="0.24">
+			Approximate area facing the wind in square meters. Zero disables the receiver.
+		</member>
+		<member name="exposure" type="float" setter="set_exposure" getter="get_exposure" default="1.0">
+			Fraction of the area exposed to the airflow. Zero disables force.
+		</member>
+		<member name="shelter_distance" type="float" setter="set_shelter_distance" getter="get_shelter_distance" default="12.0">
+			Distance to check for shelter in the upwind direction, in meters.
+		</member>
+		<member name="shelter_mask" type="int" setter="set_shelter_mask" getter="get_shelter_mask" default="0">
+			Collision layers that shield the marker from upwind airflow. Zero skips shelter queries.
+		</member>
+		<member name="sky_rig" type="DynamicSky" setter="set_sky_rig" getter="get_sky_rig">
+			Optional source for local gusts. Empty uses the first DynamicSky in this World3D.
+		</member>
+	</members>
+</class>

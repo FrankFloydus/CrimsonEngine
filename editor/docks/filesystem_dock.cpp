@@ -349,7 +349,6 @@ void FileSystemDock::_create_tree(TreeItem *p_parent, EditorFileSystemDirectory 
 			if (main_scene_path == file_metadata) {
 				file_item->set_custom_color(0, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
 			}
-			EditorResourcePreview::get_singleton()->queue_resource_preview(file_metadata, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, file_item->get_instance_id()));
 		}
 	} else if (lpath.get_base_dir() == current_path.get_base_dir()) {
 		subdirectory_item->select(0);
@@ -394,6 +393,7 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 	// Recreate the tree.
 	tree->clear();
 	tree_update_id++;
+	tree_preview_requests.clear();
 	updating_tree = true;
 	TreeItem *root = tree->create_item();
 	root->set_accept_children(false);
@@ -470,9 +470,6 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 			ti->set_custom_color(0, get_theme_color(SNAME("accent_color"), EditorStringName(Editor)));
 		}
 
-		if (!favorite.ends_with("/")) {
-			EditorResourcePreview::get_singleton()->queue_resource_preview(favorite, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, ti->get_instance_id()));
-		}
 	}
 
 	Vector<String> uncollapsed_paths = p_uncollapsed_paths;
@@ -491,6 +488,7 @@ void FileSystemDock::_update_tree(const Vector<String> &p_uncollapsed_paths, boo
 	}
 
 	updating_tree = false;
+	_schedule_tree_previews();
 }
 
 void FileSystemDock::set_display_mode(DisplayMode p_display_mode) {
@@ -924,6 +922,48 @@ void FileSystemDock::_tree_thumbnail_done(const String &p_path, const Ref<Textur
 	TreeItem *item = ObjectDB::get_instance<TreeItem>(p_item);
 	if (item && tree_update_id == p_update_id && p_small_preview.is_valid()) {
 		item->set_icon(0, _apply_thumbnail_filter(p_small_preview, p_path));
+	}
+}
+
+void FileSystemDock::_schedule_tree_previews() {
+	if (updating_tree || tree_preview_update_pending) {
+		return;
+	}
+	tree_preview_update_pending = true;
+	callable_mp(this, &FileSystemDock::_queue_visible_tree_previews).call_deferred();
+}
+
+void FileSystemDock::_queue_visible_tree_previews() {
+	tree_preview_update_pending = false;
+	if (!tree->is_visible_in_tree() || !tree->get_root()) {
+		return;
+	}
+
+	const Size2 size = tree->get_size();
+	const Ref<StyleBox> panel = tree->get_theme_stylebox(SNAME("panel"));
+	const real_t top = panel->get_margin(SIDE_TOP);
+	const real_t bottom = size.y - panel->get_margin(SIDE_BOTTOM) - 1;
+	if (size.x <= 0 || bottom < top) {
+		return;
+	}
+
+	const real_t x = size.x * 0.5;
+	TreeItem *item = tree->get_item_at_position(Point2(x, top));
+	const TreeItem *last = tree->get_item_at_position(Point2(x, bottom));
+	while (item) {
+		if (!last && tree->get_item_rect(item).position.y > bottom) {
+			break;
+		}
+		const String path = item->get_metadata(0);
+		const ObjectID item_id = item->get_instance_id();
+		if (path.begins_with("res://") && !path.ends_with("/") && !tree_preview_requests.has(item_id)) {
+			tree_preview_requests.insert(item_id);
+			EditorResourcePreview::get_singleton()->queue_resource_preview(path, callable_mp(this, &FileSystemDock::_tree_thumbnail_done).bind(tree_update_id, item_id));
+		}
+		if (item == last) {
+			break;
+		}
+		item = item->get_next_visible();
 	}
 }
 
@@ -2948,6 +2988,7 @@ void FileSystemDock::_search_changed(const String &p_text, const Control *p_from
 	}
 
 	_update_filtered_items();
+	_schedule_tree_previews();
 	if (display_mode == DISPLAY_MODE_HSPLIT || display_mode == DISPLAY_MODE_VSPLIT) {
 		_update_file_list(false);
 	}
@@ -4681,6 +4722,10 @@ FileSystemDock::FileSystemDock() {
 	tree->connect(SceneStringName(gui_input), callable_mp(this, &FileSystemDock::_tree_gui_input));
 	tree->connect(SceneStringName(mouse_exited), callable_mp(this, &FileSystemDock::_tree_mouse_exited));
 	tree->connect("item_edited", callable_mp(this, &FileSystemDock::_rename_operation_confirm).bind(true));
+	tree->connect("item_collapsed", callable_mp(this, &FileSystemDock::_schedule_tree_previews).unbind(1));
+	tree->connect(SceneStringName(resized), callable_mp(this, &FileSystemDock::_schedule_tree_previews));
+	tree->connect(SceneStringName(visibility_changed), callable_mp(this, &FileSystemDock::_schedule_tree_previews));
+	tree->get_vscroll_bar()->connect(SceneStringName(value_changed), callable_mp(this, &FileSystemDock::_schedule_tree_previews).unbind(1));
 
 	file_list_vb = memnew(VBoxContainer);
 	file_list_vb->set_v_size_flags(SIZE_EXPAND_FILL);

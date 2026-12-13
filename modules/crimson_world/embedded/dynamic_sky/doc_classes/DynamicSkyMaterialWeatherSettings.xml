@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyMaterialWeatherSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Coverage, appearance, and accumulation of wetness, snow, and dust on compatible surfaces.
+	</brief_description>
+	<members>
+		<member name="clear_dust_seconds" type="float" setter="set_clear_dust_seconds" getter="get_clear_dust_seconds" default="0.0">
+			Seconds for dust to clear without rain. Zero disables dry clearing.
+		</member>
+		<member name="deposit_catalog" type="DynamicSkyDepositCatalog" setter="set_deposit_catalog" getter="get_authored_deposit_catalog">
+			Assigns the material maps and response profiles for snow, dust, wetness, and puddles.
+		</member>
+		<member name="drying_seconds" type="float" setter="set_drying_seconds" getter="get_drying_seconds" default="65.0">
+			Time in seconds for wet surfaces to dry at the reference temperature and light.
+		</member>
+		<member name="drying_speed_shaded" type="float" setter="set_drying_speed_shaded" getter="get_drying_speed_shaded" default="1.0">
+			Multiplier for drying in shade.
+		</member>
+		<member name="drying_speed_sunlit" type="float" setter="set_drying_speed_sunlit" getter="get_drying_speed_sunlit" default="1.0">
+			Multiplier for drying in direct sunlight.
+		</member>
+		<member name="drying_temperature_influence" type="float" setter="set_drying_temperature_influence" getter="get_drying_temperature_influence" default="1.0">
+			Amount by which air temperature changes the drying rate.
+		</member>
+		<member name="dust_clear_speed_calm" type="float" setter="set_dust_clear_speed_calm" getter="get_dust_clear_speed_calm" default="1.0">
+			Multiplier for dry clearing when wind is calm.
+		</member>
+		<member name="dust_clear_speed_windy" type="float" setter="set_dust_clear_speed_windy" getter="get_dust_clear_speed_windy" default="1.0">
+			Multiplier for dry clearing at the configured reference wind speed.
+		</member>
+		<member name="dust_clear_windy_mps" type="float" setter="set_dust_clear_windy_mps" getter="get_dust_clear_windy_mps" default="12.0">
+			Wind speed in meters per second where the windy clearing rate is reached.
+		</member>
+		<member name="dust_seconds" type="float" setter="set_dust_seconds" getter="get_dust_seconds" default="19.0">
+			Time in seconds for airborne dust to build up on a surface.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Applies weather-driven deposits to compatible materials.
+		</member>
+		<member name="exposure" type="float" setter="set_exposure" getter="get_exposure" default="1.0">
+			Controls how much of the weather contributes to coverage at exposed surfaces.
+		</member>
+		<member name="maximum_dust_coverage" type="float" setter="set_maximum_dust_coverage" getter="get_maximum_dust_coverage" default="1.0">
+			Maximum dust coverage for materials using the rig's response settings.
+		</member>
+		<member name="maximum_snow_coverage" type="float" setter="set_maximum_snow_coverage" getter="get_maximum_snow_coverage" default="1.0">
+			Maximum snow coverage for materials using the rig's response settings. The weather preset can also limit how much new snow can settle.
+		</member>
+		<member name="maximum_wetness" type="float" setter="set_maximum_wetness" getter="get_maximum_wetness" default="1.0">
+			Maximum wetness fraction for materials using the rig's response settings.
+		</member>
+		<member name="preview_seconds" type="int" setter="set_preview_seconds" getter="get_preview_seconds" default="30">
+			Elapsed time used to evaluate starting deposits in the editor preview.
+		</member>
+		<member name="preview_starting_coating" type="Vector3" setter="set_preview_starting_coating" getter="get_preview_starting_coating" default="Vector3(0, 0, 0)">
+			Initial amounts of wetness, snow, and dust in the editor preview.
+		</member>
+		<member name="simulate_material_changes" type="bool" setter="set_simulate_material_changes" getter="get_simulate_material_changes" default="true">
+			Evolves deposits over time. Disable to read the current local rain, snow, and dust directly as surface coverage.
+		</member>
+		<member name="snow_melt_speed_above_freezing" type="float" setter="set_snow_melt_speed_above_freezing" getter="get_snow_melt_speed_above_freezing" default="1.0">
+			Multiplier for the temperature-driven melt rate above freezing. Rain can still wash snow away.
+		</member>
+		<member name="snow_melt_speed_below_freezing" type="float" setter="set_snow_melt_speed_below_freezing" getter="get_snow_melt_speed_below_freezing" default="0.0">
+			Additional slow snow loss in subzero conditions, as a fraction of the configured melt speed. Zero keeps cold snow in place until warmed or washed.
+		</member>
+		<member name="snow_melt_wetness" type="float" setter="set_snow_melt_wetness" getter="get_snow_melt_wetness" default="1.0">
+			Fraction of melted snow that becomes surface wetness. Zero discards meltwater.
+		</member>
+		<member name="snow_seconds" type="float" setter="set_snow_seconds" getter="get_snow_seconds" default="22.0">
+			Time in seconds for snow deposits to approach full coverage.
+		</member>
+		<member name="startup_coating" type="Vector3" setter="set_startup_coating" getter="get_startup_coating" default="Vector3(0, 0, 0)">
+			Custom initial fractions for wetness (X), snow (Y), and dust (Z). Exposure and the coverage limits are applied when each surface starts.
+		</member>
+		<member name="startup_coating_mode" type="int" setter="set_startup_coating_mode" getter="get_startup_coating_mode" default="0">
+			Selects the starting coating for the accumulating material simulation. Off starts with an empty coating. From Starting Weather seeds local rain, snow, and dust once for each surface, using the resolved starting weather. Custom takes the initial fractions from Startup Coating. Turn on Simulate Material Changes to retain this starting state as weather evolves.
+		</member>
+		<member name="thaw_seconds" type="float" setter="set_thaw_seconds" getter="get_thaw_seconds" default="120.0">
+			Time in seconds for snow to melt once conditions permit thawing.
+		</member>
+		<member name="wash_seconds" type="float" setter="set_wash_seconds" getter="get_wash_seconds" default="16.0">
+			Time in seconds for sustained rain to wash deposited dust away.
+		</member>
+		<member name="wetting_seconds" type="float" setter="set_wetting_seconds" getter="get_wetting_seconds" default="12.0">
+			Time in seconds for surfaces to become wet during sustained rain.
+		</member>
+	</members>
+</class>

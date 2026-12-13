@@ -490,6 +490,7 @@ private:
 	void _sync_cursor_from_transform(const Transform3D &p_transform);
 	void _update_centered_labels();
 	void _disable_follow_mode();
+	void _frame_bounds(const AABB &p_bounds);
 	void _reset_follow_mode_count();
 	void _toggle_camera_preview(bool);
 	void _toggle_pilot_preview(bool);
@@ -569,6 +570,7 @@ public:
 
 	void focus_selection();
 	void focus_aabb();
+	void focus_aabb(const AABB &p_bounds);
 
 	void assign_pending_data_pointers(
 			Node3D *p_preview_node,
@@ -577,6 +579,8 @@ public:
 
 	SubViewport *get_viewport_node() { return viewport; }
 	Camera3D *get_camera_3d() { return camera; } // return the default camera object.
+	bool is_transform_gizmo_dragging() const { return _edit.mode != TRANSFORM_NONE; }
+	bool is_transform_gizmo_hit(const Vector2 &p_position) { return transform_gizmo_visible && _transform_gizmo_select(p_position, true); }
 	Control *get_surface() { return surface; }
 	Ref<View3DController> get_controller() { return view_3d_controller; }
 

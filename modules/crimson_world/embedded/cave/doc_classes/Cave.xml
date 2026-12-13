@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Cave" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Builds a cave mesh and collision from a graph, local edits, and a rock material.
+	</brief_description>
+	<members>
+		<member name="cave_environment" type="Environment">
+			Optional environment used for the view inside the cave. Leave it empty to keep the environment already active in the world.
+		</member>
+		<member name="cave_seed" type="int">
+			Controls reproducible rock shape and density variation when the cave is regenerated.
+		</member>
+		<member name="graph" type="CaveGraph">
+			Waypoint, passage, and rock edit data used to generate this cave. Edit its layout in the Caves workspace.
+		</member>
+	</members>
+</class>

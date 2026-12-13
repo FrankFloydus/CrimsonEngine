@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldReverbProfile" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Reusable reverb parameters for an acoustic space.
+	</brief_description>
+	<description>
+		Defines the values applied by the audio manager to the standard [AudioEffectReverb] when this space becomes active. Several acoustic spaces can share one profile.
+	</description>
+	<methods>
+		<method name="create_effect" qualifiers="const">
+			<return type="AudioEffectReverb" />
+			<description>
+				Creates a separate standard reverb effect initialized with this profile's values.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="damping" type="float" setter="set_damping" getter="get_damping" default="0.5">
+			Amount of high-frequency absorption in the reflections. Lower settings keep the tail brighter.
+		</member>
+		<member name="dry" type="float" setter="set_dry" getter="get_dry" default="1.0">
+			Level of the direct, unprocessed sound mixed into the effect output.
+		</member>
+		<member name="hipass" type="float" setter="set_hipass" getter="get_hipass" default="0.0">
+			Normalized high-pass setting. Higher values remove more low frequencies from the reverberation.
+		</member>
+		<member name="predelay_feedback" type="float" setter="set_predelay_feedback" getter="get_predelay_feedback" default="0.4">
+			Fraction of the predelay signal fed back into its delay line. Higher values create more audible early echoes.
+		</member>
+		<member name="predelay_msec" type="float" setter="set_predelay_msec" getter="get_predelay_msec" default="150.0">
+			Delay in milliseconds before the early reflections arrive.
+		</member>
+		<member name="room_size" type="float" setter="set_room_size" getter="get_room_size" default="0.8">
+			Normalized size of the simulated space. Larger values produce a longer reverberation tail.
+		</member>
+		<member name="spread" type="float" setter="set_spread" getter="get_spread" default="1.0">
+			Stereo spread of the reflections. Lower values narrow the reverberation across the two channels.
+		</member>
+		<member name="wet" type="float" setter="set_wet" getter="get_wet" default="0.5">
+			Level of the reverberated signal mixed into the effect output.
+		</member>
+	</members>
+</class>

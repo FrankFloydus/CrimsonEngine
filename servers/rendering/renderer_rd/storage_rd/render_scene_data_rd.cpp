@@ -30,6 +30,7 @@
 
 #include "render_scene_data_rd.h"
 
+#include "core/config/project_settings.h"
 #include "servers/rendering/renderer_rd/renderer_scene_render_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/light_storage.h"
 #include "servers/rendering/renderer_rd/storage_rd/texture_storage.h"
@@ -110,6 +111,7 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 	}
 
 	RendererRD::MaterialStorage::store_transform(main_cam_transform, ubo.main_cam_inv_view_matrix);
+	RendererRD::MaterialStorage::store_camera(main_cam_projection, ubo.main_cam_projection_matrix);
 
 	ubo.taa_jitter[0] = taa_jitter.x;
 	ubo.taa_jitter[1] = taa_jitter.y;
@@ -120,6 +122,8 @@ void RenderSceneDataRD::update_ubo(RID p_uniform_buffer, RSE::ViewportDebugDraw 
 
 	ubo.flags = 0;
 	ubo.flags |= cam_orthogonal ? SCENE_DATA_FLAGS_ORTHOGONAL_CAMERA : 0;
+	ubo.flags |= GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/fixed_sample_mask") ? SCENE_DATA_FLAGS_FIXED_DIRECTIONAL_MASK : 0;
+	ubo.flags |= GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/stable_pcf_kernel") ? SCENE_DATA_FLAGS_STABLE_DIRECTIONAL_PCF : 0;
 	ubo.fog_height_falloff = -1.0f;
 
 	ubo.flags |= p_pancake_shadows ? SCENE_DATA_FLAGS_USE_PANCAKE_SHADOWS : 0;

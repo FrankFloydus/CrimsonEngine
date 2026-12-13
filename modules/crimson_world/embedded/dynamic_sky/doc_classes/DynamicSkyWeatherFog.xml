@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherFog" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Physical distance fog and normalized atmospheric fog strength.
+	</brief_description>
+	<members>
+		<member name="fog_density" type="float" setter="set_fog_density" getter="get_fog_density" default="0.0">
+			Exponential distance fog density. Zero disables distance fog.
+		</member>
+		<member name="fog_height_falloff" type="float" setter="set_fog_height_falloff" getter="get_fog_height_falloff" default="0.0">
+			Integrated fog's vertical extinction falloff in inverse meters. Zero gives uniform density with altitude.
+			Used when the DynamicSky rig drives native height fog from this weather profile.
+		</member>
+		<member name="fog_start_distance" type="float" setter="set_fog_start_distance" getter="get_fog_start_distance" default="0.0">
+			Fog-free distance along each camera ray, in meters, before native integrated fog begins.
+			Used when the DynamicSky rig drives native height fog from this weather profile.
+		</member>
+		<member name="fog_amount" type="float" setter="set_fog_amount" getter="get_fog_amount" default="0.0">
+			Normalized weather fog strength for atmospheric effects, from zero to source Fog 10.
+			The separate exponential fog density controls distance visibility.
+		</member>
+	</members>
+</class>

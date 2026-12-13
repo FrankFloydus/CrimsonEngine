@@ -126,7 +126,10 @@ void RenderForwardClustered::RenderBufferDataForwardClustered::free_data() {
 		render_buffers->clear_context(RB_SCOPE_SSAO);
 		render_buffers->clear_context(RB_SCOPE_SSR);
 		render_buffers->clear_context(RB_SCOPE_SSCS);
+		render_buffers->clear_context(RB_SCOPE_DIRECTIONAL_SHADOW_RESOLVE);
+		render_buffers->clear_context(RB_SCOPE_DIRECTIONAL_SHADOW_TEMPORAL);
 	}
+	directional_shadow_history = {};
 
 	if (cluster_builder) {
 		memdelete(cluster_builder);
@@ -700,7 +703,7 @@ void RenderForwardClustered::_render_list_with_draw_list(RenderListParameters *p
 	RD::get_singleton()->draw_list_end();
 }
 
-uint32_t RenderForwardClustered::_setup_environment(const RenderDataRD *p_render_data, bool p_no_fog, const Size2i &p_screen_size, const Size2 &p_viewport_size, const Color &p_default_bg_color, bool p_opaque_render_buffers, bool p_apply_alpha_multiplier, bool p_pancake_shadows, bool p_prepass_roughness_decals) {
+uint32_t RenderForwardClustered::_setup_environment(const RenderDataRD *p_render_data, bool p_no_fog, const Size2i &p_screen_size, const Size2 &p_viewport_size, const Color &p_default_bg_color, bool p_opaque_render_buffers, bool p_apply_alpha_multiplier, bool p_pancake_shadows, bool p_prepass_roughness_decals, bool p_resolved_directional_shadow) {
 	RendererRD::LightStorage *light_storage = RendererRD::LightStorage::get_singleton();
 
 	Ref<RenderSceneBuffersRD> rd = p_render_data->render_buffers;
@@ -787,6 +790,9 @@ uint32_t RenderForwardClustered::_setup_environment(const RenderDataRD *p_render
 		scene_state.ubo.ss_effects_flags = ss_flags;
 	} else {
 		scene_state.ubo.ss_effects_flags = 0;
+	}
+	if (p_opaque_render_buffers && p_resolved_directional_shadow) {
+		scene_state.ubo.ss_effects_flags |= SCREEN_SPACE_EFFECTS_FLAGS_RESOLVE_DIRECTIONAL_SHADOW;
 	}
 
 	if (uniform_buffer_index >= scene_state.implementation_uniform_buffers.size()) {
@@ -1662,7 +1668,7 @@ void RenderForwardClustered::_pre_opaque_render(RenderDataRD *p_render_data, boo
 			RENDER_TIMESTAMP("Render OmniLight Shadows");
 			// Cube shadows are rendered in their own way.
 			for (const int &index : p_render_data->cube_shadows) {
-				_render_shadow_pass(p_render_data->render_shadows[index].light, p_render_data->shadow_atlas, p_render_data->render_shadows[index].pass, p_render_data->render_shadows[index].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, true, true, true, p_render_data->render_info, viewport_size, p_render_data->scene_data->cam_transform);
+				_render_shadow_pass(p_render_data->render_shadows[index].light, p_render_data->shadow_atlas, p_render_data->render_shadows[index].pass, p_render_data->render_shadows[index].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, true, true, true, p_render_data->render_info, viewport_size, p_render_data->scene_data->main_cam_transform, p_render_data->scene_data->main_cam_projection);
 			}
 		}
 
@@ -1693,11 +1699,11 @@ void RenderForwardClustered::_pre_opaque_render(RenderDataRD *p_render_data, boo
 
 		//render directional shadows
 		for (uint32_t i = 0; i < p_render_data->directional_shadows.size(); i++) {
-			_render_shadow_pass(p_render_data->render_shadows[p_render_data->directional_shadows[i]].light, p_render_data->shadow_atlas, p_render_data->render_shadows[p_render_data->directional_shadows[i]].pass, p_render_data->render_shadows[p_render_data->directional_shadows[i]].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, false, i == p_render_data->directional_shadows.size() - 1, false, p_render_data->render_info, viewport_size, p_render_data->scene_data->cam_transform);
+			_render_shadow_pass(p_render_data->render_shadows[p_render_data->directional_shadows[i]].light, p_render_data->shadow_atlas, p_render_data->render_shadows[p_render_data->directional_shadows[i]].pass, p_render_data->render_shadows[p_render_data->directional_shadows[i]].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, false, i == p_render_data->directional_shadows.size() - 1, false, p_render_data->render_info, viewport_size, p_render_data->scene_data->main_cam_transform, p_render_data->scene_data->main_cam_projection);
 		}
 		//render positional shadows
 		for (uint32_t i = 0; i < p_render_data->shadows.size(); i++) {
-			_render_shadow_pass(p_render_data->render_shadows[p_render_data->shadows[i]].light, p_render_data->shadow_atlas, p_render_data->render_shadows[p_render_data->shadows[i]].pass, p_render_data->render_shadows[p_render_data->shadows[i]].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, i == 0, i == p_render_data->shadows.size() - 1, true, p_render_data->render_info, viewport_size, p_render_data->scene_data->cam_transform);
+			_render_shadow_pass(p_render_data->render_shadows[p_render_data->shadows[i]].light, p_render_data->shadow_atlas, p_render_data->render_shadows[p_render_data->shadows[i]].pass, p_render_data->render_shadows[p_render_data->shadows[i]].instances, lod_distance_multiplier, p_render_data->scene_data->screen_mesh_lod_threshold, i == 0, i == p_render_data->shadows.size() - 1, true, p_render_data->render_info, viewport_size, p_render_data->scene_data->main_cam_transform, p_render_data->scene_data->main_cam_projection);
 		}
 
 		_render_shadow_process();
@@ -2238,7 +2244,12 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 
 	bool debug_voxelgis = get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_VOXEL_GI_ALBEDO || get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_VOXEL_GI_LIGHTING || get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_VOXEL_GI_EMISSION;
 	bool debug_sdfgi_probes = get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_SDFGI_PROBES;
-	bool force_depth_pre_pass = scene_state.used_opaque_stencil || using_ssao || using_ssr || using_sscs || using_ssil;
+	const bool full_render_region = p_render_data->render_region == Rect2i() || p_render_data->render_region == Rect2i(Point2i(), rb->get_internal_size());
+	const bool resolve_directional = rb_data.is_valid() && !is_reflection_probe && !is_multiview && !use_msaa &&
+			full_render_region && get_debug_draw_mode() == RSE::VIEWPORT_DEBUG_DRAW_DISABLED &&
+			bool(GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/fixed_sample_mask")) &&
+			bool(GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/screen_space_resolve"));
+	bool force_depth_pre_pass = scene_state.used_opaque_stencil || using_ssao || using_ssr || using_sscs || using_ssil || resolve_directional;
 	bool depth_pre_pass = (force_depth_pre_pass || scene_shader.depth_prepass_enabled) && depth_framebuffer.is_valid();
 
 	SceneShaderForwardClustered::ShaderSpecialization base_specialization = scene_shader.default_specialization;
@@ -2326,6 +2337,84 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	}
 	_pre_opaque_render(p_render_data, using_ssao, using_ssil, using_ssr, using_sscs, using_sdfgi || using_voxelgi, normal_roughness_views, voxel_gi_views, prepass_roughness_decals);
 
+	RID resolved_directional_shadow;
+	if (resolve_directional && depth_pre_pass && ss_effects && !p_render_data->directional_shadows.is_empty() && p_render_data->directional_light_count > 0) {
+		RENDER_TIMESTAMP("Resolve Directional Shadow Mask");
+		Projection correction;
+		correction.set_depth_correction(p_render_data->scene_data->flip_y);
+		correction.add_jitter_offset(p_render_data->scene_data->taa_jitter);
+		const Projection projection = correction * p_render_data->scene_data->cam_projection;
+		const RID directional_atlas = light_storage->directional_shadow_get_texture();
+		resolved_directional_shadow = ss_effects->resolve_directional_shadow(rb, projection, directional_atlas,
+				light_storage->get_directional_light_buffer(), scene_shader.shadow_sampler, p_render_data->directional_light_count,
+				bool(GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/screen_space_resolve_receiver_normal")));
+		if (resolved_directional_shadow.is_valid() && bool(GLOBAL_GET_CACHED(bool, "rendering/lights_and_shadows/directional_shadow/screen_space_resolve_temporal"))) {
+			RENDER_TIMESTAMP("Stabilize Directional Shadow Mask");
+			RenderBufferDataForwardClustered::DirectionalShadowHistory &history = rb_data->directional_shadow_history;
+			RenderBufferDataForwardClustered::DirectionalShadowHistory::LightState current_lights[2];
+			uint32_t light_count = 0;
+			// Match the first two directional slots populated by LightStorage::update_light_buffers().
+			for (uint32_t light_index = 0; light_index < p_render_data->lights->size() && light_count < 2; ++light_index) {
+				const RID instance = (*p_render_data->lights)[light_index];
+				const RID base = light_storage->light_instance_get_base_light(instance);
+				if (base.is_null() || light_storage->light_get_type(base) != RSE::LIGHT_DIRECTIONAL ||
+						light_storage->light_directional_get_sky_mode(base) == RSE::LIGHT_DIRECTIONAL_SKY_MODE_SKY_ONLY) {
+					continue;
+				}
+				auto &light = current_lights[light_count++];
+				light.instance = instance;
+				light.version = light_storage->light_get_version(base);
+				light.uses_pcf = light_storage->light_has_shadow(base) &&
+						light_storage->light_get_param(base, RSE::LIGHT_PARAM_SIZE) <= 0.0f &&
+						light_storage->light_get_param(base, RSE::LIGHT_PARAM_SHADOW_OPACITY) > 0.001f;
+				if (light.uses_pcf) {
+					light.shadow_direction = light_storage->light_instance_get_shadow_transform(instance, 0).basis.get_column(2).normalized();
+				}
+			}
+
+			const auto &scene = *p_render_data->scene_data;
+			const uint64_t frame = RSG::rasterizer->get_frame_number();
+			const bool may_reproject = history.valid && history.frame + 1 == frame && history.atlas == directional_atlas &&
+					scene.cam_transform.origin.distance_squared_to(scene.prev_cam_transform.origin) < 1.0f &&
+					scene.cam_transform.basis.get_column(2).dot(scene.prev_cam_transform.basis.get_column(2)) > 0.96f &&
+					scene.cam_transform.basis.get_column(0).dot(scene.prev_cam_transform.basis.get_column(0)) > 0.96f &&
+					Math::is_equal_approx(scene.cam_projection.columns[2][3], scene.prev_cam_projection.columns[2][3]) &&
+					Math::abs(scene.cam_projection.columns[0][0] - scene.prev_cam_projection.columns[0][0]) < Math::abs(scene.cam_projection.columns[0][0]) * 0.05f &&
+					Math::abs(scene.cam_projection.columns[1][1] - scene.prev_cam_projection.columns[1][1]) < Math::abs(scene.cam_projection.columns[1][1]) * 0.05f;
+			uint32_t eligible_lights = 0;
+			if (may_reproject) {
+				for (uint32_t i = 0; i < light_count; ++i) {
+					const auto &current = current_lights[i];
+					const auto &previous = history.lights[i];
+					if (current.uses_pcf && previous.uses_pcf && current.instance == previous.instance &&
+							current.version == previous.version && current.shadow_direction.dot(previous.shadow_direction) > 0.99939f) {
+						eligible_lights |= 1u << i;
+					}
+				}
+			}
+
+			Projection previous_correction;
+			previous_correction.set_depth_correction(scene.flip_y);
+			previous_correction.add_jitter_offset(scene.prev_taa_jitter);
+			const Projection previous_from_current = previous_correction * scene.prev_cam_projection *
+					Projection(scene.prev_cam_transform.affine_inverse() * scene.cam_transform) * projection.inverse();
+			const RID stabilized = ss_effects->stabilize_directional_shadow(rb, resolved_directional_shadow, previous_from_current, eligible_lights, history.write_index);
+			history.valid = stabilized.is_valid();
+			if (history.valid) {
+				resolved_directional_shadow = stabilized;
+				history.atlas = directional_atlas;
+				history.frame = frame;
+				history.write_index ^= 1u;
+				history.lights[0] = current_lights[0];
+				history.lights[1] = current_lights[1];
+			}
+		} else {
+			rb_data->directional_shadow_history.valid = false;
+		}
+	} else if (rb_data.is_valid()) {
+		rb_data->directional_shadow_history.valid = false;
+	}
+
 	if (draw_sky || draw_sky_fog_only) {
 		// The fog grid may have been created or resized during the pre-opaque pass.
 		sky.update_volumetric_fog(rb);
@@ -2346,9 +2435,9 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 	// Shadow pass can change the base uniform set samplers.
 	_update_render_base_uniform_set();
 
-	uint32_t opaque_pass_uniform_buffer_index = _setup_environment(p_render_data, is_reflection_probe, screen_size, screen_size, p_default_bg_color, true, using_motion_pass);
+	uint32_t opaque_pass_uniform_buffer_index = _setup_environment(p_render_data, is_reflection_probe, screen_size, screen_size, p_default_bg_color, true, using_motion_pass, false, false, resolved_directional_shadow.is_valid());
 
-	RID rp_uniform_set = _setup_render_pass_uniform_set(RENDER_LIST_OPAQUE, p_render_data, is_multiview, radiance_texture, samplers, opaque_pass_uniform_buffer_index, true);
+	RID rp_uniform_set = _setup_render_pass_uniform_set(RENDER_LIST_OPAQUE, p_render_data, is_multiview, radiance_texture, samplers, opaque_pass_uniform_buffer_index, true, RID(), RID(), resolved_directional_shadow);
 
 	{
 		bool render_motion_pass = !render_list[RENDER_LIST_MOTION].elements.is_empty();
@@ -2822,7 +2911,7 @@ void RenderForwardClustered::_render_buffers_debug_draw(const RenderDataRD *p_re
 	}
 }
 
-void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas, int p_pass, const PagedArray<RenderGeometryInstance *> &p_instances, float p_lod_distance_multiplier, float p_screen_mesh_lod_threshold, bool p_open_pass, bool p_close_pass, bool p_clear_region, RenderingServerTypes::RenderInfo *p_render_info, const Size2i &p_viewport_size, const Transform3D &p_main_cam_transform) {
+void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas, int p_pass, const PagedArray<RenderGeometryInstance *> &p_instances, float p_lod_distance_multiplier, float p_screen_mesh_lod_threshold, bool p_open_pass, bool p_close_pass, bool p_clear_region, RenderingServerTypes::RenderInfo *p_render_info, const Size2i &p_viewport_size, const Transform3D &p_main_cam_transform, const Projection &p_main_cam_projection) {
 	RendererRD::LightStorage *light_storage = RendererRD::LightStorage::get_singleton();
 
 	ERR_FAIL_COND(!light_storage->owns_light_instance(p_light));
@@ -2851,37 +2940,36 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
 	Transform3D light_transform;
 
 	if (light_storage->light_get_type(base) == RSE::LIGHT_DIRECTIONAL) {
-		//set pssm stuff
-		uint64_t last_scene_shadow_pass = light_storage->light_instance_get_shadow_pass(p_light);
-		if (last_scene_shadow_pass != get_scene_pass()) {
-			light_storage->light_instance_set_directional_rect(p_light, light_storage->get_directional_shadow_rect());
-			light_storage->directional_shadow_increase_current_light();
-			light_storage->light_instance_set_shadow_pass(p_light, get_scene_pass());
-		}
-
 		use_pancake = light_storage->light_get_param(base, RSE::LIGHT_PARAM_SHADOW_PANCAKE_SIZE) > 0;
 		light_projection = light_storage->light_instance_get_shadow_camera(p_light, p_pass);
 		light_transform = light_storage->light_instance_get_shadow_transform(p_light, p_pass);
 
-		atlas_rect = light_storage->light_instance_get_directional_rect(p_light);
-
-		if (light_storage->light_directional_get_shadow_mode(base) == RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_4_SPLITS) {
-			atlas_rect.size.width /= 2;
-			atlas_rect.size.height /= 2;
-
-			if (p_pass == 1) {
-				atlas_rect.position.x += atlas_rect.size.width;
-			} else if (p_pass == 2) {
-				atlas_rect.position.y += atlas_rect.size.height;
-			} else if (p_pass == 3) {
-				atlas_rect.position += atlas_rect.size;
+		atlas_rect = light_storage->get_directional_shadow_first_split_priority_rect(p_light, p_pass);
+		if (!atlas_rect.has_area()) {
+			uint64_t last_scene_shadow_pass = light_storage->light_instance_get_shadow_pass(p_light);
+			if (last_scene_shadow_pass != get_scene_pass()) {
+				light_storage->light_instance_set_directional_rect(p_light, light_storage->get_directional_shadow_rect());
+				light_storage->directional_shadow_increase_current_light();
+				light_storage->light_instance_set_shadow_pass(p_light, get_scene_pass());
 			}
-		} else if (light_storage->light_directional_get_shadow_mode(base) == RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_2_SPLITS) {
-			atlas_rect.size.height /= 2;
 
-			if (p_pass == 0) {
-			} else {
-				atlas_rect.position.y += atlas_rect.size.height;
+			atlas_rect = light_storage->light_instance_get_directional_rect(p_light);
+			const RSE::LightDirectionalShadowMode mode = light_storage->light_directional_get_shadow_mode(base);
+			if (mode == RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_4_SPLITS) {
+				atlas_rect.size /= 2;
+
+				if (p_pass == 1) {
+					atlas_rect.position.x += atlas_rect.size.width;
+				} else if (p_pass == 2) {
+					atlas_rect.position.y += atlas_rect.size.height;
+				} else if (p_pass == 3) {
+					atlas_rect.position += atlas_rect.size;
+				}
+			} else if (mode == RSE::LIGHT_DIRECTIONAL_SHADOW_PARALLEL_2_SPLITS) {
+				atlas_rect.size.height /= 2;
+				if (p_pass != 0) {
+					atlas_rect.position.y += atlas_rect.size.height;
+				}
 			}
 		}
 
@@ -2991,7 +3079,7 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
 
 	if (render_cubemap) {
 		//rendering to cubemap
-		_render_shadow_append(render_fb, p_instances, light_projection, light_transform, zfar, 0, 0, reverse_cull_face, false, false, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, Rect2(), false, true, true, true, p_render_info, p_viewport_size, p_main_cam_transform);
+		_render_shadow_append(render_fb, p_instances, light_projection, light_transform, zfar, 0, 0, reverse_cull_face, false, false, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, Rect2(), false, true, true, true, p_render_info, p_viewport_size, p_main_cam_transform, p_main_cam_projection);
 		if (finalize_cubemap) {
 			_render_shadow_process();
 			_render_shadow_end();
@@ -3009,7 +3097,7 @@ void RenderForwardClustered::_render_shadow_pass(RID p_light, RID p_shadow_atlas
 
 	} else {
 		//render shadow
-		_render_shadow_append(render_fb, p_instances, light_projection, light_transform, zfar, 0, 0, reverse_cull_face, using_dual_paraboloid, using_dual_paraboloid_flip, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, atlas_rect, flip_y, p_clear_region, p_open_pass, p_close_pass, p_render_info, p_viewport_size, p_main_cam_transform);
+		_render_shadow_append(render_fb, p_instances, light_projection, light_transform, zfar, 0, 0, reverse_cull_face, using_dual_paraboloid, using_dual_paraboloid_flip, use_pancake, p_lod_distance_multiplier, p_screen_mesh_lod_threshold, atlas_rect, flip_y, p_clear_region, p_open_pass, p_close_pass, p_render_info, p_viewport_size, p_main_cam_transform, p_main_cam_projection);
 	}
 }
 
@@ -3023,7 +3111,7 @@ void RenderForwardClustered::_render_shadow_begin() {
 	// because _fill_instance_data will do that if it detects p_offset == 0u.
 }
 
-void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const PagedArray<RenderGeometryInstance *> &p_instances, const Projection &p_projection, const Transform3D &p_transform, float p_zfar, float p_bias, float p_normal_bias, bool p_reverse_cull_face, bool p_use_dp, bool p_use_dp_flip, bool p_use_pancake, float p_lod_distance_multiplier, float p_screen_mesh_lod_threshold, const Rect2i &p_rect, bool p_flip_y, bool p_clear_region, bool p_begin, bool p_end, RenderingServerTypes::RenderInfo *p_render_info, const Size2i &p_viewport_size, const Transform3D &p_main_cam_transform) {
+void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const PagedArray<RenderGeometryInstance *> &p_instances, const Projection &p_projection, const Transform3D &p_transform, float p_zfar, float p_bias, float p_normal_bias, bool p_reverse_cull_face, bool p_use_dp, bool p_use_dp_flip, bool p_use_pancake, float p_lod_distance_multiplier, float p_screen_mesh_lod_threshold, const Rect2i &p_rect, bool p_flip_y, bool p_clear_region, bool p_begin, bool p_end, RenderingServerTypes::RenderInfo *p_render_info, const Size2i &p_viewport_size, const Transform3D &p_main_cam_transform, const Projection &p_main_cam_projection) {
 	SceneState::ShadowPass shadow_pass;
 
 	RenderSceneDataRD scene_data;
@@ -3039,6 +3127,7 @@ void RenderForwardClustered::_render_shadow_append(RID p_framebuffer, const Page
 	scene_data.time = time;
 	scene_data.time_step = time_step;
 	scene_data.main_cam_transform = p_main_cam_transform;
+	scene_data.main_cam_projection = p_main_cam_projection;
 	scene_data.shadow_pass = true;
 
 	RenderDataRD render_data;
@@ -3143,6 +3232,7 @@ void RenderForwardClustered::_render_particle_collider_heightfield(RID p_fb, con
 	scene_data.time = time;
 	scene_data.time_step = time_step;
 	scene_data.main_cam_transform = p_cam_transform;
+	scene_data.main_cam_projection = scene_data.cam_projection;
 	scene_data.shadow_pass = true; // Not a shadow pass, but should be treated like one.
 
 	RenderDataRD render_data;
@@ -3190,6 +3280,7 @@ void RenderForwardClustered::_render_material(const Transform3D &p_cam_transform
 	scene_data.time = time;
 	scene_data.time_step = time_step;
 	scene_data.main_cam_transform = p_cam_transform;
+	scene_data.main_cam_projection = scene_data.cam_projection;
 
 	RenderDataRD render_data;
 	render_data.scene_data = &scene_data;
@@ -3597,7 +3688,7 @@ void RenderForwardClustered::_update_render_base_uniform_set() {
 	}
 }
 
-RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_render_list, const RenderDataRD *p_render_data, bool p_is_multiview, RID p_radiance_texture, const RendererRD::MaterialStorage::Samplers &p_samplers, uint32_t p_uniform_buffer_index, bool p_use_directional_shadow_atlas, RID p_cluster_buffer_override, RID p_back_color_override) {
+RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_render_list, const RenderDataRD *p_render_data, bool p_is_multiview, RID p_radiance_texture, const RendererRD::MaterialStorage::Samplers &p_samplers, uint32_t p_uniform_buffer_index, bool p_use_directional_shadow_atlas, RID p_cluster_buffer_override, RID p_back_color_override, RID p_resolved_directional_shadow) {
 	RendererRD::TextureStorage *texture_storage = RendererRD::TextureStorage::get_singleton();
 	RendererRD::LightStorage *light_storage = RendererRD::LightStorage::get_singleton();
 
@@ -4015,6 +4106,10 @@ RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_rend
 	}
 #endif // MODULE_TEXTURE_STREAMING_ENABLED
 
+	{
+		const RID resolved = p_resolved_directional_shadow.is_valid() ? p_resolved_directional_shadow : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_BLACK);
+		uniforms.push_back(RD::Uniform(RD::UNIFORM_TYPE_TEXTURE, 39, resolved));
+	}
 	return UniformSetCacheRD::get_singleton()->get_cache_vec(scene_shader.get_default_shader_rd(is_multiview), RENDER_PASS_UNIFORM_SET, uniforms);
 }
 
@@ -4237,6 +4332,7 @@ RID RenderForwardClustered::_setup_sdfgi_render_pass_uniform_set(RID p_albedo_te
 		ERR_FAIL_COND_V(scene_shader.default_shader_sdfgi_rd.is_null(), RID());
 	}
 
+	uniforms.push_back(RD::Uniform(RD::UNIFORM_TYPE_TEXTURE, 39, texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_BLACK)));
 	return UniformSetCacheRD::get_singleton()->get_cache_vec(scene_shader.default_shader_sdfgi_rd, RENDER_PASS_UNIFORM_SET, uniforms);
 }
 

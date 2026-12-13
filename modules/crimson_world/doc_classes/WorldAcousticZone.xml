@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldAcousticZone" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Selects acoustic and music contexts inside a level volume.
+	</brief_description>
+	<description>
+		Place this node where the game camera should hear a different ambience or reverb. The volume follows the node's transform. When the camera leaves the volume or the scene unloads, GameAudio releases both contexts and resolves the remaining ones. Acoustic priority selects the space in an overlap. Assigned music participates in the usual Music Type priority and fade rules.
+	</description>
+	<methods>
+		<method name="contains_position" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="world_position" type="Vector3" />
+			<description>
+				Returns [code]true[/code] if the zone is enabled, placed in the scene tree, and contains the world position.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="space" type="WorldAcousticSpaceProfile" setter="set_space" getter="get_space" default="null">
+			Ambience and reverb profile supplied while the camera occupies this zone.
+		</member>
+		<member name="music_type" type="WorldMusicType" setter="set_music_type" getter="get_music_type" default="null">
+			Optional Music Type requested while the camera occupies the zone. Its own priority and transition settings govern the score.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Allows this volume to supply its acoustic and music contexts.
+		</member>
+		<member name="priority" type="int" setter="set_priority" getter="get_priority" default="0">
+			Acoustic precedence for overlapping volumes. A larger value takes precedence.
+		</member>
+		<member name="shape" type="int" setter="set_shape" getter="get_shape" enum="WorldAcousticZone.Shape" default="0">
+			Shape of the volume. Both shapes are centered on the node.
+		</member>
+		<member name="size" type="Vector3" setter="set_size" getter="get_size" default="Vector3(16, 8, 16)">
+			Full width, height, and depth of the box in local meters.
+		</member>
+		<member name="radius" type="float" setter="set_radius" getter="get_radius" default="8.0">
+			Radius of the sphere in local meters.
+		</member>
+	</members>
+	<constants>
+		<constant name="BOX" value="0" enum="Shape">Uses the box dimensions in [member size].</constant>
+		<constant name="SPHERE" value="1" enum="Shape">Uses the sphere radius in [member radius].</constant>
+	</constants>
+</class>

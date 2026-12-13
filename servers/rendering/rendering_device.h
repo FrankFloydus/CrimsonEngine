@@ -40,6 +40,7 @@
 #include "core/variant/type_info.h"
 #include "core/variant/typed_array.h"
 #include "servers/display/display_server_enums.h"
+#include "servers/rendering/independent_buffer_readback.h"
 #include "servers/rendering/rendering_device_commons.h"
 #include "servers/rendering/rendering_device_driver.h"
 #include "servers/rendering/rendering_device_enums.h"
@@ -1879,8 +1880,32 @@ private:
 	// process something on the background).
 	uint32_t frames_pending_resources_for_processing = 0u;
 
+#ifdef TOOLS_ENABLED
+	List<Ref<IndependentBufferReadback>> queued_independent_buffer_readbacks;
+	List<Ref<IndependentBufferReadback>> submitted_independent_buffer_readbacks;
+	SafeNumeric<uint32_t> pending_independent_buffer_readbacks;
+	Thread independent_readback_worker;
+	BinaryMutex independent_readback_requests_mutex;
+	ConditionVariable independent_readback_available;
+	List<Vector<Ref<IndependentBufferReadback>>> independent_readback_requests;
+	bool independent_readback_stopping = false;
+	bool _submit_independent_buffer_readback(IndependentBufferReadback &r_ticket);
+	void _free_independent_buffer_readback(IndependentBufferReadback &r_ticket);
+	void _submit_independent_buffer_readbacks();
+	static void _run_independent_readback_worker(void *p_device);
+	bool _stage_independent_buffer_readback(IndependentBufferReadback &r_ticket);
+	void _stop_independent_readback_worker();
+	void _reap_independent_buffer_readbacks(bool p_wait);
+#endif
+
 public:
 	bool has_pending_resources_for_processing() const { return frames_pending_resources_for_processing != 0u; }
+#ifdef TOOLS_ENABLED
+	void queue_independent_buffer_readback(const Ref<IndependentBufferReadback> &p_ticket);
+	void stage_independent_buffer_readbacks(const Vector<Ref<IndependentBufferReadback>> &p_tickets);
+	bool has_independent_buffer_readbacks() const { return pending_independent_buffer_readbacks.get() != 0; }
+	void reap_independent_buffer_readbacks();
+#endif
 
 private:
 	void _free_pending_resources(int p_frame);

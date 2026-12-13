@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWindShakeSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Editable camera response to outdoor wind. The component is separately enabled.
+	</brief_description>
+	<members>
+		<member name="frequency_hz" type="float" setter="set_frequency_hz" getter="get_frequency_hz" default="2.3">
+			Frequency of the broad camera movement, in oscillations per real second.
+		</member>
+		<member name="full_wind_speed" type="float" setter="set_full_wind_speed" getter="get_full_wind_speed" default="24.0">
+			Wind speed that produces the full authored motion, in meters per second.
+		</member>
+		<member name="maximum_offset_meters" type="Vector2" setter="set_maximum_offset_meters" getter="get_maximum_offset_meters" default="Vector2(0.025, 0.017)">
+			Maximum horizontal and vertical camera offsets in meters at full wind exposure.
+		</member>
+		<member name="response_rate" type="float" setter="set_response_rate" getter="get_response_rate" default="7.0">
+			Rate at which the camera response follows gusts and shelter changes, per second.
+		</member>
+		<member name="roof_probe_distance" type="float" setter="set_roof_probe_distance" getter="get_roof_probe_distance" default="9.0">
+			Distance above the camera to search for a protecting roof, in meters.
+		</member>
+		<member name="shelter_mask" type="int" setter="set_shelter_mask" getter="get_shelter_mask" default="1">
+			Physics layers that block incoming wind and shield the camera. Zero disables the probes.
+		</member>
+		<member name="shelter_sample_interval" type="float" setter="set_shelter_sample_interval" getter="get_shelter_sample_interval" default="0.13">
+			Real seconds between shelter checks.
+		</member>
+		<member name="start_wind_speed" type="float" setter="set_start_wind_speed" getter="get_start_wind_speed" default="8.0">
+			Wind speed below which the camera stays still, in meters per second.
+		</member>
+		<member name="upwind_probe_distance" type="float" setter="set_upwind_probe_distance" getter="get_upwind_probe_distance" default="7.0">
+			Reach of the ray looking into the airflow, in meters.
+		</member>
+	</members>
+</class>

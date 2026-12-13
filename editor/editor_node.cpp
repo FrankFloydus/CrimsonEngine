@@ -2326,7 +2326,7 @@ void EditorNode::_find_node_types(Node *p_node, int &count_2d, int &count_3d) {
 	}
 }
 
-void EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
+Error EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
 	save_scene_progress = memnew(EditorProgress("save", TTR("Saving Scene"), 4));
 
 	if (editor_data.get_edited_scene_root() != nullptr) {
@@ -2402,13 +2402,14 @@ void EditorNode::_save_scene_with_preview(String p_file, int p_idx) {
 	}
 
 	save_scene_progress->step(TTR("Saving Scene"), 4);
-	_save_scene(p_file, p_idx);
+	const Error error = _save_scene(p_file, p_idx);
 
-	if (!singleton->cmdline_mode) {
+	if (error == OK && !singleton->cmdline_mode) {
 		EditorResourcePreview::get_singleton()->check_for_invalidation(p_file);
 	}
 
 	_close_save_scene_progress();
+	return error;
 }
 
 void EditorNode::_close_save_scene_progress() {
@@ -2537,22 +2538,190 @@ static void _reset_animation_mixers(Node *p_node, List<Pair<AnimationMixer *, Re
 	}
 }
 
-void EditorNode::_save_scene(String p_file, int idx) {
-	ERR_FAIL_COND_MSG(!saving_scene.is_empty() && saving_scene == p_file, "Scene saved while already being saved!");
+namespace {
+struct SceneFileWrite {
+	String path;
+	bool close_failed = false;
+};
+
+thread_local SceneFileWrite *active_scene_file_write = nullptr;
+
+String get_absolute_scene_write_path(const String &p_path) {
+	return ProjectSettings::get_singleton()->globalize_path(p_path).replace_char('\\', '/').trim_prefix("//?/").simplify_path();
+}
+
+Error save_scene_resource(const Ref<PackedScene> &p_scene, const String &p_file, const String &p_destination, uint32_t p_flags) {
+	SceneFileWrite write{ get_absolute_scene_write_path(p_destination) };
+	SceneFileWrite *previous = active_scene_file_write;
+	active_scene_file_write = &write;
+	const Error error = ResourceSaver::save(p_scene, p_file, p_flags);
+	active_scene_file_write = previous;
+	return error == OK && write.close_failed ? ERR_FILE_CANT_WRITE : error;
+}
+} // namespace
+
+void EditorNode::ScenePreSave::finish(bool p_saved) const {
+	if (p_saved) {
+		for (const auto &completion : completions) {
+			completion(true);
+		}
+	} else {
+		// Unwind in reverse if more than one terrain wrote into the same folder.
+		for (int i = completions.size() - 1; i >= 0; --i) {
+			completions[i](false);
+		}
+	}
+}
+
+void EditorNode::_prepare_scene_save(ScenePreSave &r_pre_save) {
+	ScenePreSave *previous = scene_pre_save;
+	scene_pre_save = &r_pre_save;
+	r_pre_save.root->propagate_notification(NOTIFICATION_EDITOR_PRE_SAVE);
+	scene_pre_save = previous;
+}
+
+void EditorNode::report_scene_pre_save_failure(Error p_error, const String &p_message) {
+	if (scene_pre_save && scene_pre_save->error == OK && p_error != OK) {
+		scene_pre_save->error = p_error;
+		scene_pre_save->message = p_message;
+	}
+}
+
+String EditorNode::get_scene_save_copy_target() const {
+	return scene_pre_save && scene_pre_save->copy ? scene_pre_save->destination : String();
+}
+
+bool EditorNode::is_saving_detached_scene_copy() const {
+	return scene_pre_save && scene_pre_save->detached_asset;
+}
+
+String EditorNode::get_scene_save_destination() const {
+	return scene_pre_save ? scene_pre_save->destination : String();
+}
+
+bool EditorNode::is_scene_save_copy_owner(const Node *p_node) const {
+	ERR_FAIL_NULL_V(scene_pre_save, false);
+	const Node *root = scene_pre_save->root;
+	if (p_node == root) {
+		return true;
+	}
+	const Node *owner = scene_pre_save->owner;
+	if (p_node->get_owner() != owner || p_node->is_instance()) {
+		return false;
+	}
+	const Ref<SceneState> inherited = owner->get_scene_inherited_state();
+	return inherited.is_null() || inherited->find_node_by_path(owner->get_path_to(p_node)) < 0;
+}
+
+Node *EditorNode::get_scene_save_serialized_node(Node *p_node) const {
+	if (!scene_pre_save || !scene_pre_save->branch_nodes) {
+		return p_node;
+	}
+	Node *const *duplicate = scene_pre_save->branch_nodes->getptr(p_node);
+	return duplicate ? *duplicate : nullptr;
+}
+
+void EditorNode::add_scene_save_completion(std::function<void(bool)> p_completion) {
+	ERR_FAIL_NULL(scene_pre_save);
+	scene_pre_save->completions.push_back(std::move(p_completion));
+}
+
+Error EditorNode::save_scene_branch(Node *p_source, Node *p_branch, const HashMap<const Node *, Node *> &p_duplicates, const String &p_file, uint32_t p_flags) {
+	ScenePreSave pre_save;
+	pre_save.root = p_source;
+	pre_save.owner = editor_data.get_edited_scene_root();
+	pre_save.destination = ProjectSettings::get_singleton()->localize_path(p_file).simplify_path();
+	pre_save.copy = true;
+	pre_save.branch_nodes = &p_duplicates;
+	_prepare_scene_save(pre_save);
+	Error error = pre_save.error;
+	String message = pre_save.message;
+	if (error == OK) {
+		Ref<PackedScene> scene = ResourceCache::get_ref(p_file);
+		Ref<SceneState> previous_state;
+		if (scene.is_valid()) {
+			previous_state = scene->get_state();
+			scene->recreate_state();
+		} else {
+			scene.instantiate();
+		}
+		error = scene->pack(p_branch);
+		if (error == OK) {
+			error = save_scene_resource(scene, p_file, pre_save.destination, p_flags);
+		} else {
+			message = TTR("Couldn't save new scene. Likely dependencies (instances) couldn't be satisfied.");
+		}
+		if (error != OK && previous_state.is_valid()) {
+			scene->replace_state(previous_state);
+		}
+	}
+	pre_save.finish(error == OK);
+	p_source->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
+	if (error != OK) {
+		if (message.is_empty()) {
+			_dialog_display_save_error(p_file, error);
+		} else {
+			show_warning(message);
+		}
+	}
+	return error;
+}
+
+Error EditorNode::duplicate_saved_scene(const Ref<PackedScene> &p_source, const String &p_file, uint32_t p_flags) {
+	ERR_FAIL_COND_V(p_source.is_null(), ERR_INVALID_PARAMETER);
+	Node *source = p_source->instantiate(PackedScene::GEN_EDIT_STATE_MAIN);
+	ERR_FAIL_NULL_V(source, ERR_CANT_CREATE);
+	ScenePreSave pre_save;
+	pre_save.root = source;
+	pre_save.owner = source;
+	pre_save.destination = ProjectSettings::get_singleton()->localize_path(p_file).simplify_path();
+	pre_save.copy = true;
+	pre_save.detached_asset = true;
+	_prepare_scene_save(pre_save);
+	Error error = pre_save.error;
+	if (error == OK) {
+		Ref<PackedScene> scene;
+		scene.instantiate();
+		error = scene->pack(source);
+		if (error == OK) {
+			error = save_scene_resource(scene, p_file, pre_save.destination, p_flags);
+		}
+	}
+	pre_save.finish(error == OK);
+	source->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
+	memdelete(source);
+	return error;
+}
+
+Error EditorNode::_save_scene(String p_file, int idx) {
+	ERR_FAIL_COND_V_MSG(!saving_scene.is_empty() && saving_scene == p_file, ERR_BUSY, "Scene saved while already being saved!");
 
 	Node *scene = editor_data.get_edited_scene_root(idx);
 
 	if (!scene) {
 		show_warning(TTR("This operation can't be done without a tree root."));
-		return;
+		return ERR_CANT_CREATE;
 	}
 
 	if (!scene->get_scene_file_path().is_empty() && _validate_scene_recursive(scene->get_scene_file_path(), scene)) {
 		show_warning(TTR("This scene can't be saved because there is a cyclic instance inclusion.\nPlease resolve it and then attempt to save again."));
-		return;
+		return ERR_CYCLIC_LINK;
 	}
 
-	scene->propagate_notification(NOTIFICATION_EDITOR_PRE_SAVE);
+	ScenePreSave pre_save;
+	pre_save.root = scene;
+	pre_save.owner = scene;
+	const String source = scene->get_scene_file_path();
+	pre_save.destination = ProjectSettings::get_singleton()->localize_path(p_file).simplify_path();
+	pre_save.copy = !source.is_empty() && source.simplify_path() != pre_save.destination &&
+			!DirAccess::create(DirAccess::ACCESS_RESOURCES)->is_equivalent(source, pre_save.destination);
+	_prepare_scene_save(pre_save);
+	if (pre_save.error != OK) {
+		pre_save.finish(false);
+		scene->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
+		show_warning(pre_save.message);
+		return pre_save.error;
+	}
 
 	editor_data.apply_changes_in_editors();
 	save_default_environment();
@@ -2561,6 +2730,7 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	_save_editor_states(p_file, idx);
 
 	Ref<PackedScene> sdata;
+	Ref<SceneState> previous_scene_state;
 
 	if (ResourceCache::has(p_file)) {
 		// Something may be referencing this resource and we are good with that.
@@ -2569,6 +2739,7 @@ void EditorNode::_save_scene(String p_file, int idx) {
 
 		sdata = ResourceCache::get_ref(p_file);
 		if (sdata.is_valid()) {
+			previous_scene_state = sdata->get_state();
 			sdata->recreate_state();
 		} else {
 			sdata.instantiate();
@@ -2576,11 +2747,22 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	} else {
 		sdata.instantiate();
 	}
+	const auto rollback_pre_save = [&]() {
+		if (previous_scene_state.is_valid()) {
+			sdata->replace_state(previous_scene_state);
+		}
+		for (Pair<AnimationMixer *, Ref<AnimatedValuesBackup>> &backup : anim_backups) {
+			backup.first->restore(backup.second);
+		}
+		pre_save.finish(false);
+		scene->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
+	};
 	Error err = sdata->pack(scene);
 
 	if (err != OK) {
+		rollback_pre_save();
 		show_warning(TTR("Couldn't save scene. Likely dependencies (instances or inheritance) couldn't be satisfied."));
-		return;
+		return err;
 	}
 
 	int flg = 0;
@@ -2589,7 +2771,12 @@ void EditorNode::_save_scene(String p_file, int idx) {
 	}
 	flg |= ResourceSaver::FLAG_REPLACE_SUBRESOURCE_PATHS;
 
-	err = ResourceSaver::save(sdata, p_file, flg);
+	err = save_scene_resource(sdata, p_file, pre_save.destination, flg);
+	if (err != OK) {
+		rollback_pre_save();
+		_dialog_display_save_error(p_file, err);
+		return err;
+	}
 
 	// This needs to be emitted before saving external resources.
 	emit_signal(SNAME("scene_saved"), p_file);
@@ -2604,33 +2791,31 @@ void EditorNode::_save_scene(String p_file, int idx) {
 		E.first->restore(E.second);
 	}
 
-	if (err == OK) {
-		scene->set_scene_file_path(ProjectSettings::get_singleton()->localize_path(p_file));
-		editor_data.set_scene_as_saved(idx);
-		editor_data.set_scene_modified_time(idx, FileAccess::get_modified_time(p_file));
+	scene->set_scene_file_path(ProjectSettings::get_singleton()->localize_path(p_file));
+	editor_data.set_scene_as_saved(idx);
+	editor_data.set_scene_modified_time(idx, FileAccess::get_modified_time(p_file));
+	pre_save.finish(true);
 
-		if (EDITOR_GET("filesystem/on_save/warn_on_saving_large_text_resources")) {
-			if (p_file.ends_with(".tscn") || p_file.ends_with(".tres")) {
-				const int64_t file_size = FileAccess::get_size(p_file);
-				if (file_size >= LARGE_RESOURCE_WARNING_SIZE_THRESHOLD) {
-					// File is larger than 500 KiB, likely because it contains binary data serialized as Base64.
-					// This is slow to save and load, so warn the user.
-					EditorToaster::get_singleton()->popup_str(
-							vformat(TTR("The text-based scene at path \"%s\" is large on disk (%s), likely because it has embedded binary data.\nThis slows down scene saving and loading.\nConsider saving its binary subresource(s) to a binary `.res` file or saving the scene as a binary `.scn` file.\nThis warning can be disabled in the Editor Settings (FileSystem > On Save > Warn on Saving Large Text Resources)."), p_file, String::humanize_size(file_size)), EditorToaster::SEVERITY_WARNING);
-				}
+	if (EDITOR_GET("filesystem/on_save/warn_on_saving_large_text_resources")) {
+		if (p_file.ends_with(".tscn") || p_file.ends_with(".tres")) {
+			const int64_t file_size = FileAccess::get_size(p_file);
+			if (file_size >= LARGE_RESOURCE_WARNING_SIZE_THRESHOLD) {
+				// File is larger than 500 KiB, likely because it contains binary data serialized as Base64.
+				// This is slow to save and load, so warn the user.
+				EditorToaster::get_singleton()->popup_str(
+						vformat(TTR("The text-based scene at path \"%s\" is large on disk (%s), likely because it has embedded binary data.\nThis slows down scene saving and loading.\nConsider saving its binary subresource(s) to a binary `.res` file or saving the scene as a binary `.scn` file.\nThis warning can be disabled in the Editor Settings (FileSystem > On Save > Warn on Saving Large Text Resources)."), p_file, String::humanize_size(file_size)), EditorToaster::SEVERITY_WARNING);
 			}
 		}
-
-		editor_folding.save_scene_folding(scene, p_file);
-
-		_update_title();
-		scene_tabs->update_scene_tabs();
-	} else {
-		_dialog_display_save_error(p_file, err);
 	}
+
+	editor_folding.save_scene_folding(scene, p_file);
+
+	_update_title();
+	scene_tabs->update_scene_tabs();
 
 	scene->propagate_notification(NOTIFICATION_EDITOR_POST_SAVE);
 	_update_unsaved_cache();
+	return OK;
 }
 
 void EditorNode::save_all_scenes() {
@@ -2661,35 +2846,43 @@ void EditorNode::save_before_run() {
 	file->set_title(TTR("Save scene before running..."));
 }
 
-void EditorNode::try_autosave() {
+Error EditorNode::try_autosave() {
 	if (!bool(EDITOR_GET("run/auto_save/save_before_running"))) {
-		return;
+		return OK;
 	}
 
 	if (unsaved_cache) {
 		Node *scene = editor_data.get_edited_scene_root();
 
 		if (scene && !scene->get_scene_file_path().is_empty()) { // Only autosave if there is a scene and if it has a path.
-			_save_scene_with_preview(scene->get_scene_file_path());
+			const Error error = _save_scene_with_preview(scene->get_scene_file_path());
+			if (error != OK) {
+				return error;
+			}
 		}
 	}
-	_menu_option(SCENE_SAVE_ALL_SCENES);
+	const Error error = _save_all_scenes();
+	if (error != OK) {
+		return error;
+	}
 	editor_data.save_editor_external_data();
+	return OK;
 }
 
 void EditorNode::restart_editor(bool p_goto_project_manager) {
 	_menu_option_confirm(p_goto_project_manager ? PROJECT_QUIT_TO_PROJECT_MANAGER : PROJECT_RELOAD_CURRENT_PROJECT, false);
 }
 
-void EditorNode::_save_all_scenes() {
+Error EditorNode::_save_all_scenes() {
 	scenes_to_save_as.clear(); // In case saving was canceled before.
+	Error first_error = OK;
 	for (int i = 0; i < editor_data.get_edited_scene_count(); i++) {
 		if (!is_scene_unsaved(i)) {
 			continue;
 		}
 
 		const Node *scene = editor_data.get_edited_scene_root(i);
-		ERR_FAIL_NULL(scene);
+		ERR_FAIL_NULL_V(scene, ERR_INVALID_DATA);
 
 		const String &scene_path = scene->get_scene_file_path();
 		if (scene_path.is_empty() || !DirAccess::exists(scene_path.get_base_dir())) {
@@ -2697,10 +2890,9 @@ void EditorNode::_save_all_scenes() {
 			continue;
 		}
 
-		if (i == editor_data.get_edited_scene()) {
-			_save_scene_with_preview(scene_path);
-		} else {
-			_save_scene(scene_path, i);
+		const Error error = i == editor_data.get_edited_scene() ? _save_scene_with_preview(scene_path) : _save_scene(scene_path, i);
+		if (first_error == OK) {
+			first_error = error;
 		}
 	}
 	save_default_environment();
@@ -2708,6 +2900,7 @@ void EditorNode::_save_all_scenes() {
 	if (!scenes_to_save_as.is_empty()) {
 		_proceed_save_asing_scene_tabs();
 	}
+	return first_error;
 }
 
 void EditorNode::_mark_unsaved_scenes() {
@@ -2800,7 +2993,12 @@ void EditorNode::_dialog_action(String p_file) {
 				}
 
 				save_default_environment();
-				_save_scene_with_preview(p_file, scene_idx);
+				if (_save_scene_with_preview(p_file, scene_idx) != OK) {
+					if (current_menu_option == SCENE_CLOSE || current_menu_option == SCENE_TAB_CLOSE) {
+						_cancel_close_scene_tab();
+					}
+					return;
+				}
 				_add_to_recent_scenes(p_file);
 				save_editor_layout_delayed();
 
@@ -2824,18 +3022,21 @@ void EditorNode::_dialog_action(String p_file) {
 		case SAVE_AND_RUN: {
 			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
 				save_default_environment();
-				_save_scene_with_preview(p_file);
+				if (_save_scene_with_preview(p_file) != OK) {
+					break;
+				}
 				project_run_bar->play_custom_scene(p_file);
 			}
 		} break;
 
 		case SAVE_AND_RUN_MAIN_SCENE: {
-			ProjectSettings::get_singleton()->set("application/run/main_scene", ResourceUID::path_to_uid(p_file));
-			ProjectSettings::get_singleton()->save();
-
 			if (file->get_file_mode() == EditorFileDialog::FILE_MODE_SAVE_FILE) {
 				save_default_environment();
-				_save_scene_with_preview(p_file);
+				if (_save_scene_with_preview(p_file) != OK) {
+					break;
+				}
+				ProjectSettings::get_singleton()->set("application/run/main_scene", ResourceUID::path_to_uid(p_file));
+				ProjectSettings::get_singleton()->save();
 				project_run_bar->play_main_scene((bool)pick_main_scene->get_meta("from_native", false));
 			}
 		} break;
@@ -7248,6 +7449,9 @@ void EditorNode::_add_dropped_files_recursive(const Vector<String> &p_files, Str
 }
 
 void EditorNode::_file_access_close_error_notify(const String &p_str) {
+	if (active_scene_file_write && get_absolute_scene_write_path(p_str) == active_scene_file_write->path) {
+		active_scene_file_write->close_failed = true;
+	}
 	callable_mp_static(&EditorNode::_file_access_close_error_notify_impl).call_deferred(p_str);
 }
 
@@ -8012,7 +8216,9 @@ void EditorNode::_feature_profile_changed() {
 		editor_dock_manager->set_dock_enabled(ImportDock::get_singleton(), !fs_dock_disabled && !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_IMPORT_DOCK));
 		editor_dock_manager->set_dock_enabled(history_dock, !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_HISTORY_DOCK));
 
-		editor_dock_manager->set_dock_enabled(Node3DEditor::get_singleton(), !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_3D));
+		const bool use_3d = !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_3D);
+		editor_dock_manager->set_dock_enabled(Node3DEditor::get_singleton(), use_3d);
+		editor_main_screen->set_3d_workspaces_enabled(use_3d);
 		editor_dock_manager->set_dock_enabled(ScriptEditor::get_singleton(), !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_SCRIPT));
 		if (!Engine::get_singleton()->is_recovery_mode_hint()) {
 			editor_dock_manager->set_dock_enabled(GameView::get_dock(), !profile->is_feature_disabled(EditorFeatureProfile::FEATURE_GAME));
@@ -8027,6 +8233,7 @@ void EditorNode::_feature_profile_changed() {
 		editor_dock_manager->set_dock_enabled(FileSystemDock::get_singleton(), true);
 		editor_dock_manager->set_dock_enabled(history_dock, true);
 		editor_dock_manager->set_dock_enabled(Node3DEditor::get_singleton(), true);
+		editor_main_screen->set_3d_workspaces_enabled(true);
 		editor_dock_manager->set_dock_enabled(ScriptEditor::get_singleton(), true);
 		if (!Engine::get_singleton()->is_recovery_mode_hint() && GameView::get_dock()) {
 			editor_dock_manager->set_dock_enabled(GameView::get_dock(), true);
@@ -9573,6 +9780,9 @@ EditorNode::EditorNode() {
 
 	add_editor_plugin(memnew(CanvasItemEditorPlugin));
 	add_editor_plugin(memnew(Node3DEditorPlugin));
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+	editor_main_screen->register_3d_workspaces();
+#endif
 	add_editor_plugin(memnew(ScriptEditorPlugin));
 
 	if (!Engine::get_singleton()->is_recovery_mode_hint()) {
@@ -9850,7 +10060,12 @@ EditorNode::EditorNode() {
 		if (AssetLibraryEditorPlugin::get_library()) {
 			asset_lib_key = AssetLibraryEditorPlugin::get_library()->get_effective_layout_key();
 		}
-		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_MAIN_SCREEN), vformat("%s,%s,%s,%s,%s", _2d_key, _3d_key, script_key, game_key, asset_lib_key));
+		PackedStringArray screen_keys = { _2d_key, _3d_key };
+		screen_keys.append_array(editor_main_screen->get_3d_workspace_layout_keys());
+		screen_keys.push_back(script_key);
+		screen_keys.push_back(game_key);
+		screen_keys.push_back(asset_lib_key);
+		default_layout->set_value(docks_section, DockTabContainer::get_config_key(EditorDock::DOCK_SLOT_MAIN_SCREEN), String(",").join(screen_keys));
 	}
 
 	int hsplits[] = { 0, dock_hsize, -dock_hsize, 0 };

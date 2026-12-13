@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkyPrecipitationNative" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Places weather emitters around the local camera. Emitted particles move in world space.
+	</brief_description>
+	<members>
+		<member name="camera_override" type="Camera3D" setter="set_camera_override" getter="get_camera_override">
+			Camera used to place the weather emitters. Leave empty to follow the viewport's active camera.
+		</member>
+		<member name="enable_snow_contact" type="bool" setter="set_enable_snow_contact" getter="get_enable_snow_contact" default="false">
+			Leaves a sparse layer of short-lived flakes at snow impacts when surface collision is active.
+		</member>
+		<member name="surface_collision_enabled" type="bool" setter="set_surface_collision_enabled" getter="get_surface_collision_enabled" default="true">
+			Uses nearby opaque meshes from the CollisionField visual mask for shelter and rain impacts.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CliffScree" inherits="MeshInstance3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Generates a cliff or loose rock slope along a drawn terrain stroke.
+	</brief_description>
+	<members>
+		<member name="cliff_material" type="Material">
+			Material for the generated cliff and scree surfaces. Leave it empty to use the stock material.
+		</member>
+		<member name="generate_collision" type="bool">
+			Builds static collision from the generated cliff and scree geometry for gameplay.
+		</member>
+		<member name="preset" type="int">
+			Selects the profile built along the stroke, such as a cliff, loose scree slope, or broken road cut.
+		</member>
+		<member name="seed" type="int">
+			Changes rock shapes and their distribution while retaining the authored stroke.
+		</member>
+	</members>
+</class>

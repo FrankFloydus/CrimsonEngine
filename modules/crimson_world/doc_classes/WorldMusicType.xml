@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldMusicType" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		An ordered set of weighted tracks for a gameplay music context.
+	</brief_description>
+	<description>
+		Music types define background playlists and temporary cues. The audio manager chooses the highest-priority active context and crossfades between contexts.
+	</description>
+	<members>
+		<member name="duck_db" type="float" setter="set_duck_db" getter="get_duck_db" default="-80.0">
+			Gain in decibels for lower-priority music while this context plays. Zero leaves it at its base volume and -80 fades it to silence.
+		</member>
+		<member name="fade_seconds" type="float" setter="set_fade_seconds" getter="get_fade_seconds" default="2.0">
+			Fade duration in seconds when music from this context enters or leaves the foreground.
+		</member>
+		<member name="one_shot" type="bool" setter="set_one_shot" getter="get_one_shot" default="false">
+			Plays a single selected track and then releases this context. Use this for one-off cues and stingers.
+		</member>
+		<member name="priority" type="int" setter="set_priority" getter="get_priority" default="50">
+			Playback precedence. A smaller number wins. If the priorities match, the most recently activated context wins.
+		</member>
+		<member name="silence_max_seconds" type="float" setter="set_silence_max_seconds" getter="get_silence_max_seconds" default="0.0">
+			Maximum random pause in seconds after a non-looping track ends. Set it at or above [member silence_min_seconds].
+		</member>
+		<member name="silence_min_seconds" type="float" setter="set_silence_min_seconds" getter="get_silence_min_seconds" default="0.0">
+			Minimum random pause in seconds after a non-looping track ends.
+		</member>
+		<member name="tracks" type="WorldSoundDescriptor[]" setter="set_tracks" getter="get_tracks" default="[]">
+			Tracks available to this context. Each descriptor defines a stream and its playback settings.
+		</member>
+		<member name="weights" type="PackedFloat32Array" setter="set_weights" getter="get_weights" default="PackedFloat32Array()">
+			Relative selection weights in track order. Entries missing a weight use 1. A weight of zero excludes the corresponding track.
+		</member>
+	</members>
+</class>

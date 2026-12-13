@@ -51,6 +51,7 @@
 #include "core/object/class_db.h"
 #include "core/object/message_queue.h"
 #include "core/object/script_language.h"
+#include "core/object/worker_thread_pool.h"
 #include "core/os/os.h"
 #include "core/os/process_id.h"
 #include "core/os/time.h"
@@ -4802,7 +4803,19 @@ int Main::start() {
 
 			if (!game_path.is_empty()) {
 				Node *scene = nullptr;
-				Ref<PackedScene> scenedata = ResourceLoader::load(local_game_path);
+				Ref<PackedScene> scenedata;
+#if defined(THREADS_ENABLED) && !defined(WEB_ENABLED)
+				// RenderingDevice storage can create rendering resources from loader threads.
+				// Other backends may need the main thread to process rendering requests.
+				if (RenderingServer::get_singleton()->get_rendering_device() && WorkerThreadPool::get_singleton()->get_thread_count() > 1) {
+					if (ResourceLoader::load_threaded_request(local_game_path, "PackedScene", true) == OK) {
+						scenedata = ResourceLoader::load_threaded_get(local_game_path);
+					}
+				}
+#endif
+				if (scenedata.is_null()) {
+					scenedata = ResourceLoader::load(local_game_path);
+				}
 				if (scenedata.is_valid()) {
 					scene = scenedata->instantiate();
 				}

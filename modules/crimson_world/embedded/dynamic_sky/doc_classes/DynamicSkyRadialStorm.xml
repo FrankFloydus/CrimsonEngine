@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRadialStorm" inherits="DynamicSkyWeatherZone" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		A moving horizontal weather region with independent physical and visual fade weights.
+	</brief_description>
+	<methods>
+		<method name="cancel_animation">
+			<return type="void" />
+			<description>
+				Stops travel and fades, retaining the current position and influence.
+			</description>
+		</method>
+		<method name="fade_in">
+			<return type="void" />
+			<param index="0" name="seconds" type="float" />
+			<description>
+				Starts a linear fade from zero. A nonpositive duration activates the storm immediately.
+			</description>
+		</method>
+		<method name="fade_out">
+			<return type="void" />
+			<param index="0" name="seconds" type="float" />
+			<description>
+				Fades from the current weight and frees the storm at zero. A nonpositive duration queues immediate removal.
+			</description>
+		</method>
+		<method name="get_effective_alpha" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the current physical weight of an active storm, before applying positional falloff.
+			</description>
+		</method>
+		<method name="get_full_weather_radius" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the horizontal radius of the full-weight region in world meters.
+			</description>
+		</method>
+		<method name="get_material_state" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Resolves independent material coverage from the profile or the actor's custom target.
+			</description>
+		</method>
+		<method name="get_precipitation_weight" qualifiers="const">
+			<return type="float" />
+			<param index="0" name="weight" type="float" />
+			<param index="1" name="from" type="Dictionary" />
+			<param index="2" name="target" type="Dictionary" />
+			<description>
+				Delays strong precipitation at a dry edge and clears it quickly when leaving a storm.
+			</description>
+		</method>
+		<method name="get_thunder_strength" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the storm profile's thunder strength before local weather blending.
+			</description>
+		</method>
+		<method name="get_visual_alpha" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the particle fade weight, which starts after the physical influence reaches one half.
+			</description>
+		</method>
+		<method name="move_over_time">
+			<return type="void" />
+			<param index="0" name="world_target" type="Vector3" />
+			<param index="1" name="seconds" type="float" />
+			<param index="2" name="fade_out_seconds" type="float" default="-1.0" />
+			<description>
+				Travels linearly to a world position, retaining the current height. A nonnegative fade duration schedules removal.
+			</description>
+		</method>
+		<method name="trigger_obscured_flash_at">
+			<return type="bool" />
+			<param index="0" name="world_position" type="Vector3" />
+			<param index="1" name="strength" type="float" default="1.0" />
+			<description>
+				Starts a localized distant flash at a world position within this storm.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="apply_material_state" type="bool" setter="set_apply_material_state" getter="get_apply_material_state" default="true">
+			Blends the independent material target over weather-aware surfaces in the storm footprint.
+		</member>
+		<member name="distant_fade_range" type="float" setter="set_distant_fade_range" getter="get_distant_fade_range" default="20000.0">
+			Fade band for distant visuals beyond the outer radius, in meters.
+		</member>
+		<member name="distant_fog_motion" type="float" setter="set_distant_fog_motion" getter="get_distant_fog_motion" default="1.0">
+			Rate multiplier for cell animation and advection by resolved wind.
+		</member>
+		<member name="distant_fog_scale" type="float" setter="set_distant_fog_scale" getter="get_distant_fog_scale" default="1.0">
+			Scale of the fog and precipitation structure inside the authored storm footprint.
+		</member>
+		<member name="distant_fog_strength" type="float" setter="set_distant_fog_strength" getter="get_distant_fog_strength" default="1.0">
+			Multiplies the optical thickness of the storm's distant fog and precipitation.
+		</member>
+		<member name="distant_visuals_enabled" type="bool" setter="set_distant_visuals_enabled" getter="get_distant_visuals_enabled" default="true">
+			Renders the distant precipitation shaft and obscured flashes in Volumetric cloud mode.
+		</member>
+		<member name="inner_radius_fraction" type="float" setter="set_inner_radius_fraction" getter="get_inner_radius_fraction" default="0.4">
+			Inner radius divided by outer radius. Full local weather continues through the first 20% of the transition band.
+		</member>
+		<member name="material_state" type="Vector3" setter="set_material_state" getter="get_authored_material_state" default="Vector3(1, 0, 0)">
+			Custom material wetness, snow coverage, and dust coverage, in that order. Fractions range from zero to one.
+		</member>
+		<member name="obscured_lightning_intensity" type="float" setter="set_obscured_lightning_intensity" getter="get_obscured_lightning_intensity" default="1.0">
+			Multiplies localized cloud glow and illumination inside the distant shaft.
+		</member>
+		<member name="obscured_lightning_rate" type="float" setter="set_obscured_lightning_rate" getter="get_obscured_lightning_rate" default="0.7">
+			Mean obscured flash events per second at full thunder strength.
+		</member>
+		<member name="outer_radius" type="float" setter="set_outer_radius" getter="get_outer_radius" default="4000.0">
+			Distance in world meters from the center to the zero-influence boundary. Node scale does not change it.
+		</member>
+		<member name="storm_alpha" type="float" setter="set_storm_alpha" getter="get_storm_alpha" default="1.0">
+			Initial influence of a placed storm. Runtime fades update the same weight.
+		</member>
+		<member name="thunder_enabled" type="bool" setter="set_thunder_enabled" getter="get_thunder_enabled" default="true">
+			Plays the storm's continuous distant thunder independently of individual flashes.
+		</member>
+		<member name="thunder_gain" type="float" setter="set_thunder_gain" getter="get_thunder_gain" default="0.4">
+			Linear gain at the storm center with full weather and thunder strength.
+		</member>
+		<member name="thunder_range" type="float" setter="set_thunder_range" getter="get_thunder_range" default="25000.0">
+			Maximum audible distance from the storm's cloud base, in meters.
+		</member>
+		<member name="thunder_stream" type="AudioStream" setter="set_thunder_stream" getter="get_thunder_stream">
+			A looping WAV uses both spatial voices. A synchronized recording can supply two mono WAVs with matching sample rates, duration, and forward loop markers.
+		</member>
+		<member name="use_custom_material_state" type="bool" setter="set_use_custom_material_state" getter="get_use_custom_material_state" default="false">
+			Uses the authored target below instead of following the current weather profile.
+		</member>
+	</members>
+</class>

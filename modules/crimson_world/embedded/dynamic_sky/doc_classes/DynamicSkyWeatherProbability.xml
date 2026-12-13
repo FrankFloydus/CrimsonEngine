@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherProbability" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Seasonal weights for one weather profile in a climate.
+	</brief_description>
+	<members>
+		<member name="weather" type="DynamicSkyWeather" setter="set_weather" getter="get_weather" default="null">
+			Profile selected when this entry is drawn.
+		</member>
+		<member name="seasonal_weights" type="Vector4" setter="set_seasonal_weights" getter="get_seasonal_weights" default="Vector4(1, 1, 1, 1)">
+			Relative chance in spring, summer, autumn, and winter, in that order.
+		</member>
+	</members>
+</class>

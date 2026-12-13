@@ -72,7 +72,7 @@ String RenderingLightCuller::Data::plane_bitfield_to_string(unsigned int BF) {
 }
 #endif
 
-void RenderingLightCuller::prepare_directional_light_begin(const RendererSceneCull::Instance *p_instance, int32_t p_directional_light_id) {
+void RenderingLightCuller::prepare_directional_light_begin(const Transform3D &p_shadow_transform, int32_t p_directional_light_id) {
 	// Something is probably going wrong, we shouldn't have this many directional lights...
 	ERR_FAIL_COND(p_directional_light_id > 512);
 	DEV_ASSERT(p_directional_light_id >= 0);
@@ -85,15 +85,14 @@ void RenderingLightCuller::prepare_directional_light_begin(const RendererSceneCu
 	DirectionalLightCullData &directional_cull_planes = data.directional_cull_planes[p_directional_light_id];
 	directional_cull_planes.light_source = LightSource();
 	directional_cull_planes.light_source.type = LightSource::ST_DIRECTIONAL;
-	directional_cull_planes.light_source.pos = p_instance->transform.origin;
-	directional_cull_planes.light_source.dir = -p_instance->transform.basis.get_column(2);
-	directional_cull_planes.light_source.dir.normalize();
+	directional_cull_planes.light_source.pos = p_shadow_transform.origin;
+	directional_cull_planes.light_source.dir = -p_shadow_transform.basis.get_column(2);
 	for (LightCullPlanes &planes : directional_cull_planes.planes) {
 		planes.num_cull_planes = 0;
 	}
 }
 
-void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_directional_light_id, int32_t p_cascade, const Vector<Plane> &p_receiver_frustum_planes, const Vector3 *p_receiver_frustum_points) {
+void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_directional_light_id, int32_t p_cascade, const Vector<Plane> &p_receiver_frustum_planes, const Vector3 *p_receiver_frustum_points, real_t p_filter_guard) {
 	ERR_FAIL_INDEX(p_directional_light_id, (int32_t)data.directional_cull_planes.size());
 	ERR_FAIL_INDEX(p_cascade, 4);
 	ERR_FAIL_COND(p_receiver_frustum_planes.size() != NUM_CAM_PLANES);
@@ -103,6 +102,13 @@ void RenderingLightCuller::prepare_directional_light_cascade(int32_t p_direction
 	LightCullPlanes &destination = directional_cull_planes.planes[p_cascade];
 	destination.num_cull_planes = 0;
 	_add_light_camera_planes(destination, directional_cull_planes.light_source, { p_receiver_frustum_planes.ptr(), p_receiver_frustum_points });
+
+	// Sweep the caster hull by the filter disk in the light's image plane.
+	const Vector3 &light_direction = directional_cull_planes.light_source.dir;
+	for (int i = 0; i < destination.num_cull_planes; i++) {
+		Plane &plane = destination.cull_planes[i];
+		plane.d += p_filter_guard * plane.normal.cross(light_direction).length();
+	}
 }
 
 bool RenderingLightCuller::_prepare_light(const RendererSceneCull::Instance &p_instance) {

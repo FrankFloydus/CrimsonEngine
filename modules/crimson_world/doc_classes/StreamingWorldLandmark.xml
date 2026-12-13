@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="StreamingWorldLandmark" inherits="StreamingWorldDistantScene" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Displays a lightweight distant mesh for an authored landmark.
+	</brief_description>
+	<members>
+		<member name="distant_mesh" type="Mesh">
+			Simplified landmark mesh used when the detailed scene is outside the streaming range.
+		</member>
+	</members>
+</class>

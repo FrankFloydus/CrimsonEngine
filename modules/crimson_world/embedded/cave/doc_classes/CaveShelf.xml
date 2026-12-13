@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveShelf" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Builds a rock ledge along an authored surface stroke.
+	</brief_description>
+	<members>
+		<member name="falloff" type="float">
+			Blend distance in meters between the shelf geometry and its supporting wall.
+		</member>
+		<member name="height_offset" type="float">
+			Vertical offset in meters from the painted stroke. Positive values raise the shelf.
+		</member>
+		<member name="material" type="Material">
+			Optional material for the shelf. Leave it empty to use the cave rock material.
+		</member>
+		<member name="protrusion" type="float">
+			Distance in meters the shelf extends away from its supporting rock surface.
+		</member>
+		<member name="thickness" type="float">
+			Vertical thickness of the shelf in meters.
+		</member>
+		<member name="width" type="float">
+			Width in meters of the individual rock shapes that follow the shelf stroke.
+		</member>
+	</members>
+</class>

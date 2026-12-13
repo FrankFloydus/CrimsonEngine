@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldWeatherSoundLayer" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		A weather-driven sound bed or timed one-shot layer.
+	</brief_description>
+	<description>
+		Attach a sound descriptor to a weather profile to play it according to local wind, precipitation, or dust. Looping descriptors form continuous beds. Other descriptors play at randomized intervals while the chosen driver is active.
+	</description>
+	<members>
+		<member name="covered_gain_db" type="float" setter="set_covered_gain_db" getter="get_covered_gain_db" default="-12.0">
+			Additional gain in decibels while the listener is under cover. Negative values make the layer quieter under shelter.
+		</member>
+		<member name="distance_m" type="float" setter="set_distance_m" getter="get_distance_m" default="0.0">
+			Distance in meters from the listener at which to place a one-shot sound. Zero plays a non-spatial sound. Continuous beds ignore this value.
+		</member>
+		<member name="driver" type="int" setter="set_driver" getter="get_driver" enum="WorldWeatherSoundLayer.Driver" default="0">
+			Weather channel that controls the layer's strength. Wind uses meters per second. Rain, Snow and Dust use normalized intensities from 0 to 1.
+		</member>
+		<member name="full_at" type="float" setter="set_full_at" getter="get_full_at" default="1.0">
+			Driver value at which the layer reaches its full level. Use the same units as [member start_at]. Always ignores this setting.
+		</member>
+		<member name="gain_db" type="float" setter="set_gain_db" getter="get_gain_db" default="0.0">
+			Additional playback gain in decibels for this layer. It is applied on top of the sound descriptor's base level.
+		</member>
+		<member name="interval_max_seconds" type="float" setter="set_interval_max_seconds" getter="get_interval_max_seconds" default="25.0">
+			Maximum random interval in seconds between successive one-shot triggers. Continuous beds ignore this value.
+		</member>
+		<member name="interval_min_seconds" type="float" setter="set_interval_min_seconds" getter="get_interval_min_seconds" default="8.0">
+			Minimum random interval in seconds between successive one-shot triggers. Continuous beds ignore this value.
+		</member>
+		<member name="sound" type="WorldSoundDescriptor" setter="set_sound" getter="get_sound">
+			Sound descriptor that supplies the clip or Sound Set and determines whether the layer loops.
+		</member>
+		<member name="start_at" type="float" setter="set_start_at" getter="get_start_at" default="0.0">
+			Driver threshold below which the layer is silent. Always ignores this setting.
+		</member>
+	</members>
+	<constants>
+		<constant name="DRIVER_ALWAYS" value="0" enum="Driver">Uses the weather preset's layer weight directly.</constant>
+		<constant name="DRIVER_WIND" value="1" enum="Driver">Uses local wind speed in meters per second.</constant>
+		<constant name="DRIVER_RAIN" value="2" enum="Driver">Uses local rainfall intensity.</constant>
+		<constant name="DRIVER_SNOW" value="3" enum="Driver">Uses local snowfall intensity.</constant>
+		<constant name="DRIVER_DUST" value="4" enum="Driver">Uses local airborne dust intensity.</constant>
+	</constants>
+</class>

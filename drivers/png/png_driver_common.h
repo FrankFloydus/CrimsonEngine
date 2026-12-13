@@ -32,6 +32,8 @@
 
 #include "core/io/image.h"
 
+class FileAccess;
+
 namespace PNGDriverCommon {
 
 // Attempt to load png from buffer (p_source, p_size) into p_image
@@ -41,4 +43,11 @@ Error png_to_image(const uint8_t *p_source, size_t p_size, bool p_force_linear, 
 // Contents of p_buffer is unspecified if error returned.
 // p_fast is only used internally by the PNGWAV MovieWriter to allow for faster saving, by prioritizing speed over compression.
 Error image_to_png(const Ref<Image> &p_image, Vector<uint8_t> &p_buffer, bool p_fast = false);
+
+#ifdef TOOLS_ENABLED
+// Read and write grayscale data without color-space conversions or reducing 16-bit samples.
+// For 16-bit images the sample buffer uses PNG's big-endian byte order.
+Error read_grayscale(FileAccess &p_file, int p_max_axis, Vector2i &r_size, int &r_bits, Vector<uint8_t> &r_samples);
+Error write_grayscale(FileAccess &p_file, Vector2i p_size, int p_bits, const Vector<uint8_t> &p_samples);
+#endif
 } // namespace PNGDriverCommon

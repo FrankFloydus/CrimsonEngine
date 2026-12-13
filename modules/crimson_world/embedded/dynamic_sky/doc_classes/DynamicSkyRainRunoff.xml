@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRainRunoff" inherits="Path3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Emits rain runoff from a roof edge or other exposed ledge along an editable curve.
+	</brief_description>
+	<members>
+		<member name="collision_head_start" type="float" setter="set_collision_head_start" getter="get_collision_head_start" default="0.025">
+			Distance below the curve where collision traces start, in meters. Skips the supporting ledge.
+		</member>
+		<member name="collision_mask" type="int" setter="set_collision_mask" getter="get_collision_mask" default="1">
+			Static physics layers sampled below the curve for drop impacts. Zero allows free fall.
+		</member>
+		<member name="cull_distance" type="float" setter="set_cull_distance" getter="get_cull_distance" default="30.0">
+			Stops spawning when the active camera is farther than this distance from the path origin.
+		</member>
+		<member name="drain_seconds" type="float" setter="set_drain_seconds" getter="get_drain_seconds" default="2.5">
+			Seconds for the edge to stop dripping after full rain clears.
+		</member>
+		<member name="drop_rate_per_meter" type="float" setter="set_drop_rate_per_meter" getter="get_drop_rate_per_meter" default="9.0">
+			Maximum drops per second per meter of curve at full rain intensity.
+		</member>
+		<member name="drop_sprite_scale" type="float" setter="set_drop_sprite_scale" getter="get_drop_sprite_scale" default="1.0">
+			Multiplier for the rendered drop width and length. One uses the default sprite size.
+		</member>
+		<member name="maximum_fall_distance" type="float" setter="set_maximum_fall_distance" getter="get_maximum_fall_distance" default="9.0">
+			Maximum static contact search distance below the ledge, in meters.
+		</member>
+		<member name="sky_override" type="DynamicSky" setter="set_sky_override" getter="get_sky_override">
+			Local weather source. Leave empty to use Dynamic Sky in this World3D.
+		</member>
+		<member name="splash_frequency" type="float" setter="set_splash_frequency" getter="get_splash_frequency" default="0.74">
+			Fraction of cached drop contacts that produce a visible splash.
+		</member>
+		<member name="wet_drop_rate_per_meter" type="float" setter="set_wet_drop_rate_per_meter" getter="get_wet_drop_rate_per_meter" default="0.0">
+			Residual drops per second per meter of curve when the assigned surface is fully wet.
+		</member>
+		<member name="wet_surface" type="DynamicSkySurface" setter="set_wet_surface" getter="get_wet_surface">
+			Surface whose accumulated wetness sustains residual drips. Empty disables residual drips.
+		</member>
+	</members>
+</class>

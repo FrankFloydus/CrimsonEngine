@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LandscapeSpline" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Builds a terrain-aligned route from spline points and segments.
+	</brief_description>
+	<members>
+		<member name="resolution" type="float">
+			Distance in meters between samples along the spline. Smaller values follow curves more closely and increase the amount of generated geometry.
+		</member>
+	</members>
+</class>

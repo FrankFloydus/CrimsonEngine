@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyCelestialSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authors Sun and Moon directions, visible disks, and independent directional lights.
+	</brief_description>
+	<methods>
+		<method name="get_shader_parameters">
+			<return type="Dictionary" />
+			<param index="0" name="sun_direction" type="Vector3" />
+			<description>
+				Returns the visible disk and star settings that are sent to the sky shader.
+			</description>
+		</method>
+		<method name="resolve_sun_direction">
+			<return type="Vector3" />
+			<param index="0" name="base_sun" type="Vector3" />
+			<description>
+				Returns the Sun direction used by the sky, directional light, and horizon events.
+			</description>
+		</method>
+		<method name="resolve_moon_direction">
+			<return type="Vector3" />
+			<param index="0" name="base_moon" type="Vector3" />
+			<param index="1" name="sun_direction" type="Vector3" />
+			<param index="2" name="latitude" type="float" />
+			<param index="3" name="north_rotation" type="float" />
+			<param index="4" name="simple_orbit" type="bool" />
+			<description>
+				Returns the Moon direction using the selected alignment and local celestial pole.
+			</description>
+		</method>
+		<method name="resolve_moon_phase">
+			<return type="float" />
+			<param index="0" name="base_phase" type="float" />
+			<description>
+				Returns the selected phase without affecting the Sun or Moon paths.
+			</description>
+		</method>
+		<method name="get_moon_light_fraction">
+			<return type="float" />
+			<param index="0" name="illuminated_fraction" type="float" />
+			<description>
+				Maps the illuminated fraction to directional moonlight energy.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="use_manual_sun_direction" type="bool" setter="set_use_manual_sun_direction" getter="get_use_manual_sun_direction" default="false">
+			Uses Manual Sun Direction as the starting point for the Sun path adjustments.
+		</member>
+		<member name="manual_sun_direction" type="Vector3" setter="set_manual_sun_direction" getter="get_manual_sun_direction" default="Vector3(0.0, 0.7071068, -0.7071068)">
+			World-space direction toward the Sun. A zero vector falls back to the clock.
+		</member>
+		<member name="sun_path_yaw" type="float" setter="set_sun_path_yaw" getter="get_sun_path_yaw" default="0.0">
+			Rotates the Sun path around world up, in degrees.
+		</member>
+		<member name="sun_path_pitch" type="float" setter="set_sun_path_pitch" getter="get_sun_path_pitch" default="0.0">
+			Tilts the Sun path around world X before yaw, in degrees.
+		</member>
+		<member name="sun_vertical_offset" type="float" setter="set_sun_vertical_offset" getter="get_sun_vertical_offset" default="0.0">
+			Raises or lowers the Sun along its current bearing, in degrees of elevation.
+		</member>
+		<member name="sun_disk_enabled" type="bool" setter="set_sun_disk_enabled" getter="get_sun_disk_enabled" default="true">
+			Shows the visible Sun disk. The surrounding atmospheric halo has its own rendering path.
+		</member>
+		<member name="sun_light_enabled" type="bool" setter="set_sun_light_enabled" getter="get_sun_light_enabled" default="true">
+			Allows the Sun directional light to illuminate scene geometry.
+		</member>
+		<member name="sun_disk_radius" type="float" setter="set_sun_disk_radius" getter="get_sun_disk_radius" default="0.0">
+			Angular radius of the visible Sun in degrees. Zero uses the radius authored on the sky material.
+		</member>
+		<member name="sun_disk_softness" type="float" setter="set_sun_disk_softness" getter="get_sun_disk_softness" default="0.23">
+			Soft transition on either side of the Sun's radius, as a fraction of that radius.
+		</member>
+		<member name="sun_glow_strength" type="float" setter="set_sun_glow_strength" getter="get_sun_glow_strength" default="0.0">
+			Multiplies the Sun's visible halo. Zero hides the halo, and one uses its stock brightness.
+		</member>
+		<member name="sun_glow_scale" type="float" setter="set_sun_glow_scale" getter="get_sun_glow_scale" default="1.0">
+			Multiplies the angular size of the Sun's visible halo without changing the disk or scene light.
+		</member>
+		<member name="sun_disk_tint" type="Color" setter="set_sun_disk_tint" getter="get_sun_disk_tint" default="Color(1, 1, 1, 1)">
+			Multiplies the displayed Sun disk color after atmospheric filtering.
+		</member>
+		<member name="sun_disk_color_curve" type="Gradient" setter="set_sun_disk_color_curve" getter="get_sun_disk_color_curve">
+			Optional Sun disk color gradient with the Sun overhead at 0 and on the horizon at 1.
+		</member>
+		<member name="sun_disk_intensity" type="float" setter="set_sun_disk_intensity" getter="get_sun_disk_intensity" default="1.0">
+			Brightness multiplier for the visible Sun disk. One uses its stock radiance.
+		</member>
+		<member name="moon_path" type="int" setter="set_moon_path" getter="get_moon_path" default="0" enum="DynamicSkyCelestialSettings.MoonPath">
+			Starting direction model for the Moon.
+		</member>
+		<member name="manual_moon_direction" type="Vector3" setter="set_manual_moon_direction" getter="get_manual_moon_direction" default="Vector3(0.0, 0.7071068, 0.7071068)">
+			World-space direction toward the Moon in Manual mode. A zero vector falls back to the clock.
+		</member>
+		<member name="moon_orbit_offset" type="float" setter="set_moon_orbit_offset" getter="get_moon_orbit_offset" default="0.0">
+			Advances the Moon along its orbit around the local celestial pole, in degrees.
+		</member>
+		<member name="moon_path_yaw" type="float" setter="set_moon_path_yaw" getter="get_moon_path_yaw" default="0.0">
+			Rotates the Moon path around world up, in degrees.
+		</member>
+		<member name="moon_path_pitch" type="float" setter="set_moon_path_pitch" getter="get_moon_path_pitch" default="0.0">
+			Tilts the Moon path around world X before yaw, in degrees.
+		</member>
+		<member name="moon_vertical_offset" type="float" setter="set_moon_vertical_offset" getter="get_moon_vertical_offset" default="0.0">
+			Raises or lowers the Moon along its current bearing, in degrees of elevation.
+		</member>
+		<member name="moon_disk_enabled" type="bool" setter="set_moon_disk_enabled" getter="get_moon_disk_enabled" default="true">
+			Shows the visible Moon disk independently of the Moon directional light.
+		</member>
+		<member name="moon_light_enabled" type="bool" setter="set_moon_light_enabled" getter="get_moon_light_enabled" default="true">
+			Allows the Moon to illuminate the scene and scatter light through the atmosphere and clouds.
+		</member>
+		<member name="moon_disk_radius" type="float" setter="set_moon_disk_radius" getter="get_moon_disk_radius" default="0.0">
+			Angular radius of the visible Moon in degrees. Zero uses the radius authored on the sky material.
+		</member>
+		<member name="moon_disk_softness" type="float" setter="set_moon_disk_softness" getter="get_moon_disk_softness" default="0.04">
+			Soft transition on either side of the lunar limb, as a fraction of the Moon's radius.
+		</member>
+		<member name="use_manual_moon_phase" type="bool" setter="set_use_manual_moon_phase" getter="get_use_manual_moon_phase" default="false">
+			Uses Manual Moon Phase in place of the phase from the clock or astronomy model.
+		</member>
+		<member name="manual_moon_phase" type="float" setter="set_manual_moon_phase" getter="get_manual_moon_phase" default="0.5">
+			Lunar phase. Zero and one are new moon, and 0.5 is full moon.
+		</member>
+		<member name="render_moon_phases" type="bool" setter="set_render_moon_phases" getter="get_render_moon_phases" default="true">
+			Applies the lunar phase to the visible disk and directional moonlight. Disabling it uses full-moon brightness.
+		</member>
+		<member name="moon_phase_contrast" type="float" setter="set_moon_phase_contrast" getter="get_moon_phase_contrast" default="1.6">
+			Sharpens the visible boundary between lit and unlit lunar terrain. Higher values make a crisper edge.
+		</member>
+		<member name="moon_phase_rotation" type="float" setter="set_moon_phase_rotation" getter="get_moon_phase_rotation" default="17.0">
+			Tilts the phase boundary on the Moon disk in degrees. The surface texture has its own rotation.
+		</member>
+		<member name="moon_dark_side_brightness" type="float" setter="set_moon_dark_side_brightness" getter="get_moon_dark_side_brightness" default="0.005">
+			Visible earthshine on the unlit lunar terrain, as a fraction of full brightness.
+		</member>
+		<member name="new_moon_light_brightness" type="float" setter="set_new_moon_light_brightness" getter="get_new_moon_light_brightness" default="0.015">
+			Fraction of full directional moonlight retained at new moon.
+		</member>
+		<member name="moon_light_phase_power" type="float" setter="set_moon_light_phase_power" getter="get_moon_light_phase_power" default="2.6">
+			Controls how rapidly directional moonlight falls off with phase. One follows the visible illuminated area.
+		</member>
+		<member name="moon_clock_vertical_bias" type="float" setter="set_moon_clock_vertical_bias" getter="get_moon_clock_vertical_bias" default="0.0">
+			Vertical offset in direction-vector space for the simple clock orbit.
+		</member>
+		<member name="moon_texture" type="Texture2D" setter="set_moon_texture" getter="get_moon_texture">
+			Lunar surface color and alpha mask. The default is an original Moon image. Empty uses the procedural surface.
+		</member>
+		<member name="moon_texture_rotation" type="float" setter="set_moon_texture_rotation" getter="get_moon_texture_rotation" default="0.0">
+			Rotates the visible lunar surface in degrees without rotating the phase terminator.
+		</member>
+		<member name="moon_disk_tint" type="Color" setter="set_moon_disk_tint" getter="get_moon_disk_tint" default="Color(1, 1, 1, 1)">
+			Multiplies the displayed Moon disk and glow after atmospheric filtering.
+		</member>
+		<member name="moon_day_intensity" type="float" setter="set_moon_day_intensity" getter="get_moon_day_intensity" default="1.0">
+			Brightness multiplier for the visible Moon during daylight.
+		</member>
+		<member name="moon_night_intensity" type="float" setter="set_moon_night_intensity" getter="get_moon_night_intensity" default="1.0">
+			Brightness multiplier for the visible Moon at night and in Space mode.
+		</member>
+		<member name="moon_glow_strength" type="float" setter="set_moon_glow_strength" getter="get_moon_glow_strength" default="0.009">
+			Strength of the visible lunar halo, scaled by the Moon's day or night intensity and illuminated phase.
+		</member>
+		<member name="moon_glow_scale" type="float" setter="set_moon_glow_scale" getter="get_moon_glow_scale" default="1.0">
+			Multiplies the angular size of the visible glow without affecting the Moon disk or its light.
+		</member>
+		<member name="star_brightness_override" type="float" setter="set_star_brightness_override" getter="get_star_brightness_override" default="-1.0">
+			Brightness multiplier for the stars. A negative value uses the active Sky Material's setting.
+		</member>
+		<member name="star_tint" type="Color" setter="set_star_tint" getter="get_star_tint" default="Color(1, 1, 1, 1)">
+			Multiplies the color of the procedural stars or the assigned star texture.
+		</member>
+		<member name="star_size" type="float" setter="set_star_size" getter="get_star_size" default="1.0">
+			Angular size multiplier for individual procedural stars. A value of 1 uses the default size.
+		</member>
+		<member name="star_density" type="float" setter="set_star_density" getter="get_star_density" default="1.0">
+			Number of procedural stars relative to the default field. Zero hides them.
+		</member>
+		<member name="star_texture" type="Texture2D" setter="set_star_texture" getter="get_star_texture">
+			The bundled atlas uses two hemisphere maps. Assign a custom 2:1 equirectangular image, or clear this to use procedural stars.
+		</member>
+		<member name="star_texture_tiling" type="int" setter="set_star_texture_tiling" getter="get_star_texture_tiling" default="1">
+			Longitude repeats for a custom equirectangular star image. One spans the full sky.
+		</member>
+	</members>
+	<constants>
+		<constant name="CLOCK" value="0" enum="MoonPath">
+			Uses the Moon direction sampled by the rig's clock or astronomy model.
+		</constant>
+		<constant name="OPPOSITE_SUN" value="1" enum="MoonPath">
+			Starts opposite the resolved Sun direction.
+		</constant>
+		<constant name="ALIGNED_WITH_SUN" value="2" enum="MoonPath">
+			Starts at the resolved Sun direction.
+		</constant>
+		<constant name="MANUAL" value="3" enum="MoonPath">
+			Uses an authored world-space direction.
+		</constant>
+	</constants>
+</class>

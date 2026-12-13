@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldSoundDescriptor" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		An audio stream with shared playback, routing, and spatial settings.
+	</brief_description>
+	<description>
+		A WorldSoundDescriptor can be played as a 2D sound or at a position in the world. Assign an imported audio clip or an [AudioStreamRandomizer] Sound Set to [member stream] to reuse the same playback settings across variations.
+	</description>
+	<members>
+		<member name="bus" type="StringName" setter="set_bus" getter="get_bus" default="&amp;&quot;Master&quot;">
+			Audio bus used for playback. Choose a bus from the project's mixer. An explicit playback or weather bus override can route this sound elsewhere.
+		</member>
+		<member name="gain_db" type="float" setter="set_gain_db" getter="get_gain_db" default="0.0">
+			Base playback gain in decibels. Zero preserves the stream's recorded level.
+		</member>
+		<member name="loop" type="bool" setter="set_loop" getter="get_loop" default="false">
+			Keeps the sound playing until it is stopped. Set this for ambience beds and continuous machinery. Leave it off for discrete events such as thunder.
+		</member>
+		<member name="max_distance" type="float" setter="set_max_distance" getter="get_max_distance" default="0.0">
+			Distance in meters beyond which this 3D sound becomes inaudible. Zero leaves distance attenuation active without a separate cutoff.
+		</member>
+		<member name="max_polyphony" type="int" setter="set_max_polyphony" getter="get_max_polyphony" default="4">
+			Maximum simultaneous playbacks of this descriptor. Use a smaller value when repeated triggers should replace earlier sounds.
+		</member>
+		<member name="pitch_scale" type="float" setter="set_pitch_scale" getter="get_pitch_scale" default="1.0">
+			Playback pitch multiplier. A value of 1 uses the stream's original pitch. A Sound Set may apply additional random pitch variation.
+		</member>
+		<member name="stream" type="AudioStream" setter="set_stream" getter="get_stream">
+			Audio clip or [AudioStreamRandomizer] Sound Set that supplies the sound.
+		</member>
+		<member name="unit_size" type="float" setter="set_unit_size" getter="get_unit_size" default="1.0">
+			Reference distance in meters for spatial attenuation. Larger values make the sound retain more volume at the same distance.
+		</member>
+	</members>
+</class>

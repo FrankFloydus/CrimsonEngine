@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyFoliageWind" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Attach to geometry whose ShaderMaterial includes foliage_wind.gdshaderinc.
+	</brief_description>
+	<members>
+		<member name="bend_per_wind_speed" type="float" setter="set_bend_per_wind_speed" getter="get_bend_per_wind_speed" default="0.018">
+			Full-height displacement in world meters for each meter per second of wind.
+		</member>
+		<member name="flexible_height" type="float" setter="set_flexible_height" getter="get_flexible_height" default="2.0">
+			Model-space height above the root where bend reaches full strength.
+		</member>
+		<member name="flutter" type="float" setter="set_flutter" getter="get_flutter" default="0.25">
+			Sideways flutter as a fraction of the wind bend. The shader masks it by vertex.
+		</member>
+		<member name="root_height" type="float" setter="set_root_height" getter="get_root_height" default="0.0">
+			Model-space Y at which roots are anchored. Vertices at or below it stay still.
+		</member>
+		<member name="sky_rig" type="DynamicSky" setter="set_sky_rig" getter="get_sky_rig">
+			Optional source for local gusts. Empty uses the first DynamicSky in this World3D.
+		</member>
+	</members>
+</class>

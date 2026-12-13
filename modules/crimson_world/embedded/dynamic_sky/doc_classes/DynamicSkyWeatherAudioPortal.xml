@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherAudioPortal" inherits="Marker3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="enabled" type="bool">
+			Includes this portal in calculations for indoor wind, rain, and thunder.
+		</member>
+		<member name="sample_range" type="float">
+			Distance from the portal over which it can influence the listener.
+		</member>
+		<member name="distance_falloff_exponent" type="float">
+			How quickly the portal's contribution fades as listener distance increases.
+		</member>
+		<member name="global_openness" type="float">
+			Multiplier for the amount of outside sound allowed through the portal.
+		</member>
+		<member name="directional_openness" type="float">
+			Sets how much sound enters along each of the portal's sampled directions.
+		</member>
+	</members>
+</class>

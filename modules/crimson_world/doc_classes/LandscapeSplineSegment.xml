@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LandscapeSplineSegment" inherits="Node" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Connects two spline points and defines the curve, terrain edit, and generated meshes between them.
+	</brief_description>
+	<members>
+		<member name="end_socket" type="StringName">
+			Name of the connection socket on the second point. An empty name uses the point's own transform.
+		</member>
+		<member name="lower_terrain" type="bool">
+			Lets the segment lower terrain down to its spline profile.
+		</member>
+		<member name="mesh_casts_shadow" type="bool">
+			Allows meshes generated along this segment to cast shadows.
+		</member>
+		<member name="mesh_collision" type="bool">
+			Builds static collision for the meshes generated along the segment.
+		</member>
+		<member name="mesh_entries" type="LandscapeSplineMesh[]">
+			Mesh choices available to fill this segment. Each entry supplies its own axes, placement, and optional materials.
+		</member>
+		<member name="mesh_seed" type="int">
+			Controls reproducible mesh selection along this segment.
+		</member>
+		<member name="paint_layer" type="StringName">
+			Terrain paint layer applied along the segment. Leave it empty to skip painting the segment.
+		</member>
+		<member name="raise_terrain" type="bool">
+			Lets the segment raise terrain up to its spline profile.
+		</member>
+		<member name="start_socket" type="StringName">
+			Name of the connection socket on the first point. An empty name uses the point's own transform.
+		</member>
+		<member name="tangent_lengths" type="Vector2">
+			Signed lengths in meters of the first and second curve handles. A negative length reverses that handle.
+		</member>
+	</members>
+</class>

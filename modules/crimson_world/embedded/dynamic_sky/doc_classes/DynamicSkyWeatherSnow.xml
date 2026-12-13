@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherSnow" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Snowfall and surface accumulation limit for a weather condition.
+	</brief_description>
+	<members>
+		<member name="snow" type="float" setter="set_snow" getter="get_snow" default="0.0">
+			Snow emission as a fraction of the saved snow emitter's maximum.
+		</member>
+		<member name="snow_coverage_limit" type="float" setter="set_snow_coverage_limit" getter="get_snow_coverage_limit" default="1.0">
+			Coverage this weather can build on a bare surface. Existing snow melts through temperature.
+		</member>
+	</members>
+</class>

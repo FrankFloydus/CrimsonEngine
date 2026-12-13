@@ -4269,7 +4269,7 @@ void Node3DEditorPlugin::edited_scene_changed() {
 }
 
 void Node3DEditorPlugin::make_visible(bool p_visible) {
-	if (p_visible) {
+	if (p_visible && !EditorNode::get_editor_main_screen()->is_3d_workspace_active()) {
 		spatial_editor->make_visible();
 	}
 }

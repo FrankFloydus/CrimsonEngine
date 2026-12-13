@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyScreenSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authored lens response to local weather and temperature.
+	</brief_description>
+	<members>
+		<member name="droplet_refraction_pixels" type="float" setter="set_droplet_refraction_pixels" getter="get_droplet_refraction_pixels" default="9.0">
+			Peak droplet refraction measured in equivalent pixels at a 1080-pixel viewport height.
+		</member>
+		<member name="droplet_scale" type="float" setter="set_droplet_scale" getter="get_droplet_scale" default="1.0">
+			Size of water beads relative to the reference lens. Larger beads are fewer.
+		</member>
+		<member name="droplets_enabled" type="bool" setter="set_droplets_enabled" getter="get_droplets_enabled" default="true">
+			Accumulates refractive water beads when the lens is exposed to rain.
+		</member>
+		<member name="drying_seconds" type="float" setter="set_drying_seconds" getter="get_drying_seconds" default="17.0">
+			Seconds for a fully wet lens to dry in temperate clear conditions.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables the screen weather component that uses this resource.
+		</member>
+		<member name="freezing_seconds" type="float" setter="set_freezing_seconds" getter="get_freezing_seconds" default="8.0">
+			Seconds to build full frost under full exposure and snowfall.
+		</member>
+		<member name="frost_center_mask" type="float" setter="set_frost_center_mask" getter="get_frost_center_mask" default="0.0">
+			Relative frost at the center of the image during a full storm.
+		</member>
+		<member name="frost_distortion_alpha" type="float" setter="set_frost_distortion_alpha" getter="get_frost_distortion_alpha" default="0.85">
+			How much of the refracted scene is visible through the frost.
+		</member>
+		<member name="frost_edge_mask" type="float" setter="set_frost_edge_mask" getter="get_frost_edge_mask" default="1.0">
+			Relative frost at the edges of the image during a full storm.
+		</member>
+		<member name="frost_enabled" type="bool" setter="set_frost_enabled" getter="get_frost_enabled" default="false">
+			Builds frost around the edges of the camera in snowy weather.
+		</member>
+		<member name="frost_falloff_exponent" type="float" setter="set_frost_falloff_exponent" getter="get_frost_falloff_exponent" default="1.35">
+			How quickly frost falls away from the screen edge toward the center.
+		</member>
+		<member name="frost_falloff_shape" type="float" setter="set_frost_falloff_shape" getter="get_frost_falloff_shape" default="0.5">
+			Screen edge shape, from a rectangular border to a round vignette.
+		</member>
+		<member name="frost_from_snow" type="float" setter="set_frost_from_snow" getter="get_frost_from_snow" default="1.0">
+			Strength of the lens frost requested by full airborne snow.
+		</member>
+		<member name="frost_intensity" type="float" setter="set_frost_intensity" getter="get_frost_intensity" default="1.0">
+			Scales the accumulated frost intensity for animation or art direction.
+		</member>
+		<member name="frost_interior_multiplier" type="float" setter="set_frost_interior_multiplier" getter="get_frost_interior_multiplier" default="0.0">
+			Fraction of outdoor frost under full shelter. Partial shelter blends toward this value.
+		</member>
+		<member name="frost_manual" type="float" setter="set_frost_manual" getter="get_frost_manual" default="0.0">
+			Additional frost requested independently of snowfall.
+		</member>
+		<member name="frost_opacity" type="float" setter="set_frost_opacity" getter="get_frost_opacity" default="0.175">
+			Opacity of the ice tint over the refracted scene.
+		</member>
+		<member name="frost_randomize_offset" type="bool" setter="set_frost_randomize_offset" getter="get_frost_randomize_offset" default="true">
+			Chooses a fresh texture offset each time frost starts forming during gameplay.
+		</member>
+		<member name="frost_refraction_pixels" type="float" setter="set_frost_refraction_pixels" getter="get_frost_refraction_pixels" default="12.0">
+			Maximum frost distortion in equivalent pixels at a 1080-pixel viewport height.
+		</member>
+		<member name="frost_scale" type="float" setter="set_frost_scale" getter="get_frost_scale" default="3.0">
+			Pattern tiling at a 4096-pixel reference width. Higher values make the fragments smaller.
+		</member>
+		<member name="frost_scatter" type="float" setter="set_frost_scatter" getter="get_frost_scatter" default="2.0">
+			How strongly the ice texture breaks up the boundary of the frost.
+		</member>
+		<member name="frost_sharpness" type="float" setter="set_frost_sharpness" getter="get_frost_sharpness" default="12.0">
+			Sharpness of the transition into the irregular frost boundary.
+		</member>
+		<member name="frost_texture" type="Texture2D" setter="set_frost_texture" getter="get_frost_texture">
+			Grayscale ice height texture used to break up the frost and refract the scene.
+		</member>
+		<member name="frost_tint" type="Color" setter="set_frost_tint" getter="get_frost_tint" default="Color(0.751819, 0.779023, 0.794025)">
+			Frost tint in display sRGB. Opacity is controlled separately.
+		</member>
+		<member name="heat_enabled" type="bool" setter="set_heat_enabled" getter="get_heat_enabled" default="true">
+			Enables refractive heat shimmer around the distant horizon in hot exposed conditions.
+		</member>
+		<member name="heat_full_temperature" type="float" setter="set_heat_full_temperature" getter="get_heat_full_temperature" default="43.0">
+			Air temperature producing the full heat response, above the starting temperature.
+		</member>
+		<member name="heat_horizon_width" type="float" setter="set_heat_horizon_width" getter="get_heat_horizon_width" default="0.24">
+			Vertical thickness of the heat layer as a fraction of viewport height.
+		</member>
+		<member name="heat_refraction_pixels" type="float" setter="set_heat_refraction_pixels" getter="get_heat_refraction_pixels" default="2.6">
+			Peak heat refraction measured in equivalent pixels at a 1080-pixel viewport height.
+		</member>
+		<member name="heat_start_temperature" type="float" setter="set_heat_start_temperature" getter="get_heat_start_temperature" default="29.0">
+			Air temperature where heat shimmer begins, in degrees Celsius.
+		</member>
+		<member name="maximum_wetness" type="float" setter="set_maximum_wetness" getter="get_maximum_wetness" default="0.76">
+			Maximum lens wetness during sustained exposed rain, from zero to one.
+		</member>
+		<member name="roof_probe_height" type="float" setter="set_roof_probe_height" getter="get_roof_probe_height" default="12.0">
+			Distance above the camera checked for a roof, in meters. Zero disables shelter checks.
+		</member>
+		<member name="shelter_mask" type="int" setter="set_shelter_mask" getter="get_shelter_mask" default="1">
+			Physics surfaces that shelter the lens from precipitation and direct heat.
+		</member>
+		<member name="thawing_seconds" type="float" setter="set_thawing_seconds" getter="get_thawing_seconds" default="12.0">
+			Seconds to clear full frost when its weather and manual inputs reach zero.
+		</member>
+		<member name="wetting_seconds" type="float" setter="set_wetting_seconds" getter="get_wetting_seconds" default="3.8">
+			Seconds of full rain required to reach the maximum wetness.
+		</member>
+		<member name="lens_flare_enabled" type="bool" setter="set_lens_flare_enabled" getter="get_lens_flare_enabled" default="false">
+			Adds optical ghosts and a halo when the Sun is bright enough in the camera image.
+		</member>
+		<member name="lens_flare_scale" type="float" setter="set_lens_flare_scale" getter="get_lens_flare_scale" default="1.0">
+			Scales the size of all lens ghosts and the light source halo without changing their positions.
+		</member>
+		<member name="lens_flare_strength" type="float" setter="set_lens_flare_strength" getter="get_lens_flare_strength" default="0.3">
+			Scales the light added by Sun lens flare.
+		</member>
+		<member name="lens_flare_style" type="int" setter="set_lens_flare_style" getter="get_lens_flare_style" default="0">
+			Selects chromatic ghosts, a horizontal anamorphic streak, or a six-sided prime lens aperture.
+		</member>
+		<member name="lens_flare_threshold" type="float" setter="set_lens_flare_threshold" getter="get_lens_flare_threshold" default="0.95">
+			Minimum display brightness around the projected Sun for a visible flare. Lower this if camera grading darkens the Sun.
+		</member>
+		<member name="lens_flare_tint" type="Color" setter="set_lens_flare_tint" getter="get_lens_flare_tint" default="Color(1, 0.79, 0.56, 1)">
+			Multiplies the Sun lens flare by this color.
+		</member>
+		<member name="moon_shafts_enabled" type="bool" setter="set_moon_shafts_enabled" getter="get_moon_shafts_enabled" default="false">
+			Adds a radial bloom centered on bright pixels around the visible Moon.
+		</member>
+		<member name="moon_shafts_max_brightness" type="float" setter="set_moon_shafts_max_brightness" getter="get_moon_shafts_max_brightness" default="0.15">
+			Maximum contribution from a sampled pixel in the Moon shaft bloom, after subtracting Threshold.
+		</member>
+		<member name="moon_shafts_strength" type="float" setter="set_moon_shafts_strength" getter="get_moon_shafts_strength" default="0.4">
+			Scales the light added by the Moon shafts.
+		</member>
+		<member name="moon_shafts_threshold" type="float" setter="set_moon_shafts_threshold" getter="get_moon_shafts_threshold" default="0.15">
+			Exposed pixel brightness required to contribute to the Moon shafts.
+		</member>
+		<member name="moon_shafts_tint" type="Color" setter="set_moon_shafts_tint" getter="get_moon_shafts_tint" default="Color(1, 1, 1, 1)">
+			Multiplies the sampled light in Moon shafts by this color.
+		</member>
+		<member name="sun_shafts_enabled" type="bool" setter="set_sun_shafts_enabled" getter="get_sun_shafts_enabled" default="false">
+			Adds a radial bloom centered on bright pixels around the visible Sun.
+		</member>
+		<member name="sun_shafts_max_brightness" type="float" setter="set_sun_shafts_max_brightness" getter="get_sun_shafts_max_brightness" default="0.35">
+			Maximum contribution from a sampled pixel in the Sun shaft bloom, after subtracting Threshold.
+		</member>
+		<member name="sun_shafts_strength" type="float" setter="set_sun_shafts_strength" getter="get_sun_shafts_strength" default="0.3">
+			Scales the light added by the Sun shafts.
+		</member>
+		<member name="sun_shafts_threshold" type="float" setter="set_sun_shafts_threshold" getter="get_sun_shafts_threshold" default="0.75">
+			Exposed pixel brightness required to contribute to the Sun shafts.
+		</member>
+		<member name="sun_shafts_tint" type="Color" setter="set_sun_shafts_tint" getter="get_sun_shafts_tint" default="Color(1, 1, 1, 1)">
+			Multiplies the sampled light in Sun shafts by this color.
+		</member>
+	</members>
+</class>

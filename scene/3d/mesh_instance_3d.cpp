@@ -118,6 +118,10 @@ void MeshInstance3D::_get_property_list(List<PropertyInfo> *p_list) const {
 }
 
 void MeshInstance3D::set_mesh(const Ref<Mesh> &p_mesh) {
+	_set_mesh(p_mesh, true);
+}
+
+void MeshInstance3D::_set_mesh(const Ref<Mesh> &p_mesh, bool p_notify_property_list) {
 	if (mesh == p_mesh) {
 		return;
 	}
@@ -141,7 +145,9 @@ void MeshInstance3D::set_mesh(const Ref<Mesh> &p_mesh) {
 		update_gizmos();
 	}
 
-	notify_property_list_changed();
+	if (p_notify_property_list) {
+		notify_property_list_changed();
+	}
 	update_configuration_warnings();
 }
 

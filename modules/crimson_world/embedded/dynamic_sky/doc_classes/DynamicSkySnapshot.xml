@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnapshot" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Captures the global sky and weather state for an explicit save or restore.
+	</brief_description>
+	<members>
+		<member name="time_of_day" type="float" setter="set_time_of_day" getter="get_time_of_day" default="14.0">
+			Local clock hour in the range [0, 24).
+		</member>
+		<member name="day_offset" type="int" setter="set_day_offset" getter="get_day_offset" default="0">
+			Calendar days elapsed from the rig's configured starting date.
+		</member>
+		<member name="day_length_seconds" type="float" setter="set_day_length_seconds" getter="get_day_length_seconds" default="0.0">
+			Real seconds for a full day. Zero leaves the clock paused.
+		</member>
+		<member name="use_system_time" type="bool" setter="set_use_system_time" getter="get_use_system_time" default="false">
+			Whether runtime resumes following the computer clock after restore.
+		</member>
+		<member name="cloud_offset" type="Vector2" setter="set_cloud_offset" getter="get_cloud_offset" default="Vector2(0, 0)">
+			Signed horizontal pattern displacement accumulated by wind travel.
+		</member>
+		<member name="cloud_motion_seconds" type="float" setter="set_cloud_motion_seconds" getter="get_cloud_motion_seconds" default="0.0">
+			Elapsed seconds of authored cloud formation and static dome motion.
+		</member>
+		<member name="wisp_motion" type="Vector3" setter="set_wisp_motion" getter="get_wisp_motion" default="Vector3(0, 0, 0)">
+			Upstream UV direction and the repeating Dynamic 2D wisp phase.
+		</member>
+		<member name="cloud_clock_hours" type="float" setter="set_cloud_clock_hours" getter="get_cloud_clock_hours" default="0.0">
+			Elapsed civil hours accumulated for clock-driven cloud motion.
+		</member>
+		<member name="cloud_startup_offsets" type="Vector3" setter="set_cloud_startup_offsets" getter="get_cloud_startup_offsets" default="Vector3(0, 0, 0)">
+			Generated starting offsets for volumetric phase, 2D motion, and the static dome.
+		</member>
+		<member name="wind_phase" type="float" setter="set_wind_phase" getter="get_wind_phase" default="0.0">
+			Elapsed segments of the local wind gust field.
+		</member>
+		<member name="wind_direction_elapsed_seconds" type="float" setter="set_wind_direction_elapsed_seconds" getter="get_wind_direction_elapsed_seconds" default="-1.0">
+			Seconds elapsed on the independent wind-direction clock. Negative restores from a legacy gust phase.
+		</member>
+		<member name="rainbow_moisture" type="float" setter="set_rainbow_moisture" getter="get_rainbow_moisture" default="0.0">
+			Lingering rainbow moisture before sunlight, clouds, and observer visibility masks.
+		</member>
+		<member name="cloud_mode" type="int" setter="set_cloud_mode" getter="get_cloud_mode" default="0">
+			Cloud rendering mode selected on the rig.
+		</member>
+		<member name="color_mode" type="int" setter="set_color_mode" getter="get_color_mode" default="0">
+			Sky color rendering mode selected on the rig.
+		</member>
+		<member name="volumetric_quality" type="int" setter="set_volumetric_quality" getter="get_volumetric_quality" default="0">
+			Half-resolution Balanced or full-resolution High volumetric sampling.
+		</member>
+		<member name="current_weather" type="DynamicSkyWeather" setter="set_current_weather" getter="get_current_weather" default="null">
+			Global weather channels visible at the instant of capture.
+		</member>
+		<member name="transition_from" type="DynamicSkyWeather" setter="set_transition_from" getter="get_transition_from" default="null">
+			Weather channels at the start of a running transition. Empty when idle.
+		</member>
+		<member name="transition_to" type="DynamicSkyWeather" setter="set_transition_to" getter="get_transition_to" default="null">
+			Weather channels at the end of a running transition. Empty when idle.
+		</member>
+		<member name="transition_elapsed" type="float" setter="set_transition_elapsed" getter="get_transition_elapsed" default="0.0">
+			Real seconds already spent in the running transition.
+		</member>
+		<member name="transition_seconds" type="float" setter="set_transition_seconds" getter="get_transition_seconds" default="0.0">
+			Total real seconds of the running transition. Zero indicates no transition.
+		</member>
+		<member name="current_modifier_weights" type="Dictionary" setter="set_current_modifier_weights" getter="get_current_modifier_weights" default="{}">
+			Global sky modifier weights at the instant of capture.
+		</member>
+		<member name="transition_from_modifier_weights" type="Dictionary" setter="set_transition_from_modifier_weights" getter="get_transition_from_modifier_weights" default="{}">
+			Global sky modifier weights at the start of the active blend, including any interrupted blend.
+		</member>
+	</members>
+</class>

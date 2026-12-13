@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyClimateMonth" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Defines one civil month's forecast for a [DynamicSkyClimate].
+	</brief_description>
+	<members>
+		<member name="temperature_ranges" type="PackedVector2Array" setter="set_temperature_ranges" getter="get_temperature_ranges" default="PackedVector2Array(5, 9, 6, 12, 15, 21, 8, 15)">
+			Four minimum and maximum temperatures in degrees Celsius at 02:00, 06:00, 14:00, and 20:00. The forecast interpolates through these times and across calendar days.
+		</member>
+		<member name="temperature_weights" type="Vector3" setter="set_temperature_weights" getter="get_temperature_weights" default="Vector3(1, 3, 1)">
+			Relative probabilities of a cooler, typical, or warmer day. A single daily rank applies to all four temperature ranges.
+		</member>
+		<member name="weather" type="DynamicSkySeasonWeather[]" setter="set_weather" getter="get_weather" default="[]">
+			Daily weather presets with relative weights. An empty table or a table with no positive weight uses the climate's seasonal weather schedule.
+		</member>
+	</members>
+</class>

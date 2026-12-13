@@ -5795,6 +5795,24 @@ void EditorInspector::_edit_set(const String &p_name, const Variant &p_value, bo
 	}
 
 	Object *object = ObjectDB::get_instance(edited_object_id);
+	ERR_FAIL_NULL(object);
+
+	// Detached tool inspectors edit working resources in their own history.
+	if (UndoRedo *history = get_root_inspector()->local_undo_redo) {
+		bool valid = false;
+		const Variant previous = object->get(p_name, &valid);
+		history->create_action(vformat(TTR("Set %s"), p_name), UndoRedo::MERGE_ENDS);
+		history->add_do_property(object, p_name, p_value);
+		if (valid) {
+			history->add_undo_property(object, p_name, previous);
+		}
+		const Callable refresh = callable_mp(this, &EditorInspector::_edit_request_change).bind(object, p_refresh_all ? String() : p_name);
+		history->add_do_method(refresh);
+		history->add_undo_method(refresh);
+		history->commit_action();
+		emit_signal(_prop_edited, p_name);
+		return;
+	}
 	Variant new_value = p_value;
 
 	// Check if we are setting a built-in resource from another scene.
@@ -5962,9 +5980,15 @@ void EditorInspector::_multiple_properties_changed(const Vector<String> &p_paths
 		}
 		names += p_paths[i];
 	}
+	UndoRedo *local_history = get_root_inspector()->local_undo_redo;
 	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
 	// TRANSLATORS: This is describing a change to multiple properties at once. The parameter is a list of property names.
-	undo_redo->create_action(vformat(TTR("Set Multiple: %s"), names), UndoRedo::MERGE_ENDS);
+	const String action_name = vformat(TTR("Set Multiple: %s"), names);
+	if (local_history) {
+		local_history->create_action(action_name, UndoRedo::MERGE_ENDS);
+	} else {
+		undo_redo->create_action(action_name, UndoRedo::MERGE_ENDS);
+	}
 	for (int i = 0; i < p_paths.size(); i++) {
 		_edit_set(p_paths[i], p_values[i], false, "");
 		if (restart_request_props.has(p_paths[i])) {
@@ -5974,7 +5998,11 @@ void EditorInspector::_multiple_properties_changed(const Vector<String> &p_paths
 	if (p_changing) {
 		changing++;
 	}
-	undo_redo->commit_action();
+	if (local_history) {
+		local_history->commit_action();
+	} else {
+		undo_redo->commit_action();
+	}
 	if (p_changing) {
 		changing--;
 	}

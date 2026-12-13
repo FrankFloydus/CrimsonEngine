@@ -32,6 +32,7 @@
 
 #ifdef TOOLS_ENABLED
 #include "core/config/engine.h"
+#include "core/io/file_access.h"
 #endif
 
 #include <png.h>
@@ -207,4 +208,120 @@ Error image_to_png(const Ref<Image> &p_image, Vector<uint8_t> &p_buffer, bool p_
 
 	return OK;
 }
+
+#ifdef TOOLS_ENABLED
+static void grayscale_png_error(png_structp p_png, png_const_charp p_message) {
+	png_longjmp(p_png, 1);
+}
+
+static void grayscale_png_warning(png_structp p_png, png_const_charp p_message) {
+}
+
+static void grayscale_png_read(png_structp p_png, png_bytep p_bytes, png_size_t p_length) {
+	FileAccess *file = static_cast<FileAccess *>(png_get_io_ptr(p_png));
+	if (file->get_buffer(p_bytes, p_length) != p_length) {
+		png_error(p_png, "Incomplete PNG data");
+	}
+}
+
+static void grayscale_png_write(png_structp p_png, png_bytep p_bytes, png_size_t p_length) {
+	FileAccess *file = static_cast<FileAccess *>(png_get_io_ptr(p_png));
+	if (!file->store_buffer(p_bytes, p_length)) {
+		png_error(p_png, "Cannot write PNG data");
+	}
+}
+
+static void grayscale_png_flush(png_structp p_png) {
+	static_cast<FileAccess *>(png_get_io_ptr(p_png))->flush();
+}
+
+static Error read_grayscale_data(FileAccess &p_file, int p_max_axis, Vector2i &r_size, int &r_bits, Vector<uint8_t> &r_samples, Vector<png_bytep> &r_rows) {
+	png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, nullptr, grayscale_png_error, grayscale_png_warning);
+	if (!png) {
+		return ERR_OUT_OF_MEMORY;
+	}
+	png_infop info = png_create_info_struct(png);
+	if (!info) {
+		png_destroy_read_struct(&png, nullptr, nullptr);
+		return ERR_OUT_OF_MEMORY;
+	}
+	if (setjmp(png_jmpbuf(png))) {
+		png_destroy_read_struct(&png, &info, nullptr);
+		return ERR_FILE_CORRUPT;
+	}
+	png_set_read_fn(png, &p_file, grayscale_png_read);
+	png_set_user_limits(png, p_max_axis, p_max_axis);
+	png_read_info(png, info);
+	const int color_type = png_get_color_type(png, info);
+	if (color_type != PNG_COLOR_TYPE_GRAY && color_type != PNG_COLOR_TYPE_GRAY_ALPHA) {
+		png_destroy_read_struct(&png, &info, nullptr);
+		return ERR_UNAVAILABLE;
+	}
+	if (color_type == PNG_COLOR_TYPE_GRAY_ALPHA) {
+		png_set_strip_alpha(png);
+	}
+	if (png_get_bit_depth(png, info) < 8) {
+		png_set_expand_gray_1_2_4_to_8(png);
+	}
+	png_set_interlace_handling(png);
+	png_read_update_info(png, info);
+	const Vector2i size(png_get_image_width(png, info), png_get_image_height(png, info));
+	const int bits = png_get_bit_depth(png, info);
+	const size_t stride = png_get_rowbytes(png, info);
+	const Error sample_error = r_samples.resize(stride * size.y);
+	const Error row_error = r_rows.resize(size.y);
+	if (sample_error != OK || row_error != OK) {
+		png_destroy_read_struct(&png, &info, nullptr);
+		return ERR_OUT_OF_MEMORY;
+	}
+	for (int y = 0; y < size.y; y++) {
+		r_rows.write[y] = r_samples.ptrw() + y * stride;
+	}
+	png_read_image(png, r_rows.ptrw());
+	png_read_end(png, info);
+	png_destroy_read_struct(&png, &info, nullptr);
+	r_size = size;
+	r_bits = bits;
+	return OK;
+}
+
+Error read_grayscale(FileAccess &p_file, int p_max_axis, Vector2i &r_size, int &r_bits, Vector<uint8_t> &r_samples) {
+	// Keep the owning row buffer outside the libpng error jump frame.
+	Vector<png_bytep> rows;
+	return read_grayscale_data(p_file, p_max_axis, r_size, r_bits, r_samples, rows);
+}
+
+Error write_grayscale(FileAccess &p_file, Vector2i p_size, int p_bits, const Vector<uint8_t> &p_samples) {
+	if (p_size.x < 1 || p_size.y < 1 || (p_bits != 8 && p_bits != 16)) {
+		return ERR_INVALID_PARAMETER;
+	}
+	const size_t stride = size_t(p_size.x) * (p_bits / 8);
+	if (size_t(p_samples.size()) != stride * p_size.y) {
+		return ERR_INVALID_PARAMETER;
+	}
+	png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr, grayscale_png_error, grayscale_png_warning);
+	if (!png) {
+		return ERR_OUT_OF_MEMORY;
+	}
+	png_infop info = png_create_info_struct(png);
+	if (!info) {
+		png_destroy_write_struct(&png, nullptr);
+		return ERR_OUT_OF_MEMORY;
+	}
+	if (setjmp(png_jmpbuf(png))) {
+		png_destroy_write_struct(&png, &info);
+		return ERR_FILE_CANT_WRITE;
+	}
+	png_set_write_fn(png, &p_file, grayscale_png_write, grayscale_png_flush);
+	png_set_IHDR(png, info, p_size.x, p_size.y, p_bits, PNG_COLOR_TYPE_GRAY, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+	png_write_info(png, info);
+	const uint8_t *samples = p_samples.ptr();
+	for (int y = 0; y < p_size.y; y++) {
+		png_write_row(png, samples + y * stride);
+	}
+	png_write_end(png, info);
+	png_destroy_write_struct(&png, &info);
+	return OK;
+}
+#endif
 } // namespace PNGDriverCommon

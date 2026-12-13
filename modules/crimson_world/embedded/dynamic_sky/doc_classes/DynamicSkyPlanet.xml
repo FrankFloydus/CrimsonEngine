@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyPlanet" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		A textured celestial disk and optional directional light placed in the terrestrial or Space sky.
+	</brief_description>
+	<methods>
+		<method name="resolve" qualifiers="static">
+			<return type="Dictionary" />
+			<param index="0" name="planets" type="Array[DynamicSkyPlanet]" />
+			<param index="1" name="sun_direction" type="Vector3" />
+			<param index="2" name="moon_direction" type="Vector3" />
+			<description>
+				Resolves the visible disks and independent lights at their authored sky positions.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Draws the textured disk. Hidden planets can still cast light and serve as placement references.
+		</member>
+		<member name="planet_id" type="StringName" setter="set_planet_id" getter="get_planet_id">
+			Optional unique identifier. Enter this name on another planet to use this planet as its anchor.
+		</member>
+		<member name="placement" type="int" setter="set_placement" getter="get_placement" default="0" enum="DynamicSkyPlanet.Placement">
+			Places this planet manually or relative to the selected Sun, Moon, or planet.
+		</member>
+		<member name="azimuth_degrees" type="float" setter="set_azimuth_degrees" getter="get_azimuth_degrees" default="25.0">
+			Clockwise azimuth from world north (-Z), used for Manual placement and as a fallback.
+		</member>
+		<member name="elevation_degrees" type="float" setter="set_elevation_degrees" getter="get_elevation_degrees" default="22.0">
+			Angle above the horizon, used for Manual placement and as a fallback.
+		</member>
+		<member name="relative_target" type="int" setter="set_relative_target" getter="get_relative_target" default="0" enum="DynamicSkyPlanet.RelativeTarget">
+			Follows the Sun, the Moon, or the authored planet named in Relative To.
+		</member>
+		<member name="relative_to" type="StringName" setter="set_relative_to" getter="get_relative_to">
+			Identifier of the authored planet. Only used when Relative Target is Planet.
+		</member>
+		<member name="azimuth_offset_degrees" type="float" setter="set_azimuth_offset_degrees" getter="get_azimuth_offset_degrees" default="15.0">
+			Clockwise azimuth offset from the anchor planet.
+		</member>
+		<member name="elevation_offset_degrees" type="float" setter="set_elevation_offset_degrees" getter="get_elevation_offset_degrees" default="0.0">
+			Elevation offset from the anchor planet. The resulting angle stops at the poles.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			Square color image for the planet's disk. Transparent pixels reveal the sky behind it.
+			Leave this empty to render a solid disk in the Color below.
+		</member>
+		<member name="radius_degrees" type="float" setter="set_radius_degrees" getter="get_radius_degrees" default="4.0">
+			Apparent radius of the disk in the sky in degrees. Zero hides the disk.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 1, 1, 1)">
+			Colors a solid disk or tints the assigned texture. White preserves the image's colors.
+		</member>
+		<member name="texture_rotation_degrees" type="float" setter="set_texture_rotation_degrees" getter="get_texture_rotation_degrees" default="0.0">
+			Counterclockwise rotation of the image around the center of the disk, in degrees.
+		</member>
+		<member name="disk_softness" type="float" setter="set_disk_softness" getter="get_disk_softness" default="0.04">
+			Soft transition around the disk edge, as a fraction of the planet's angular radius.
+		</member>
+		<member name="glow_strength" type="float" setter="set_glow_strength" getter="get_glow_strength" default="0.0">
+			Brightness of the visible colored halo. Zero draws only the disk.
+		</member>
+		<member name="glow_color" type="Color" setter="set_glow_color" getter="get_glow_color" default="Color(1, 1, 1, 1)">
+			Multiplies the halo color separately from the visible disk and the directional light.
+		</member>
+		<member name="glow_scale" type="float" setter="set_glow_scale" getter="get_glow_scale" default="1.0">
+			Multiplies the angular size of the halo without changing the disk.
+		</member>
+		<member name="light_enabled" type="bool" setter="set_light_enabled" getter="get_light_enabled" default="false">
+			Adds a directional light from this planet's position, even when its disk is hidden.
+		</member>
+		<member name="light_color" type="Color" setter="set_light_color" getter="get_light_color" default="Color(1, 1, 1, 1)">
+			Color of the light cast on the scene and scattered by clouds and fog.
+		</member>
+		<member name="light_energy" type="float" setter="set_light_energy" getter="get_light_energy" default="0.15">
+			Energy of the directional light before atmospheric attenuation.
+		</member>
+		<member name="light_shadows_enabled" type="bool" setter="set_light_shadows_enabled" getter="get_light_shadows_enabled" default="false">
+			Enables shadows cast by this light.
+		</member>
+		<member name="weather_lighting" type="float" setter="set_weather_lighting" getter="get_weather_lighting" default="1.0">
+			Multiplies the light scattered by clouds and fog. Set to zero for scene lighting only.
+		</member>
+	</members>
+	<constants>
+		<constant name="MAX_VISIBLE_PLANETS" value="4">
+			Maximum visible disks drawn in the sky.
+		</constant>
+		<constant name="MAX_LIGHT_SOURCES" value="4">
+			Maximum additional directional lights.
+		</constant>
+		<constant name="MANUAL" value="0" enum="Placement">
+			Uses this planet's manual azimuth and elevation.
+		</constant>
+		<constant name="RELATIVE" value="1" enum="Placement">
+			Places this planet at an angular offset from its selected target.
+		</constant>
+		<constant name="PLANET" value="0" enum="RelativeTarget">
+			Uses another authored planet with the ID in Relative To.
+		</constant>
+		<constant name="SUN" value="1" enum="RelativeTarget">
+			Uses the Sun's current direction.
+		</constant>
+		<constant name="MOON" value="2" enum="RelativeTarget">
+			Uses the Moon's current direction.
+		</constant>
+	</constants>
+</class>

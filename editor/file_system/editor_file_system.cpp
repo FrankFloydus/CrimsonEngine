@@ -50,6 +50,7 @@
 #include "editor/settings/editor_settings.h"
 #include "editor/settings/project_settings_editor.h"
 #include "scene/main/scene_tree.h"
+#include "modules/modules_enabled.gen.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/display/display_server.h"
 
@@ -1084,6 +1085,11 @@ void EditorFileSystem::scan() {
 		return;
 	}
 
+	if (importing) {
+		pending_scan = PendingScan::FULL;
+		set_process(true);
+		return;
+	}
 	if (scanning || scanning_changes || thread.is_started()) {
 		return;
 	}
@@ -1705,9 +1711,11 @@ String EditorFileSystem::_get_file_by_class_name(EditorFileSystemDirectory *p_di
 }
 
 void EditorFileSystem::scan_changes() {
-	if (first_scan || // Prevent a premature changes scan from inhibiting the first full scan
+	if (importing || first_scan || // Prevent a premature changes scan from inhibiting the first full scan.
 			scanning || scanning_changes || thread.is_started()) {
-		scan_changes_pending = true;
+		if (pending_scan == PendingScan::NONE) {
+			pending_scan = PendingScan::CHANGES;
+		}
 		set_process(true);
 		return;
 	}
@@ -1762,6 +1770,11 @@ void EditorFileSystem::_notification(int p_what) {
 		} break;
 
 		case NOTIFICATION_PROCESS: {
+			// The import dialog runs the main loop, including filesystem notifications.
+			if (importing) {
+				break;
+			}
+
 			if (use_threads) {
 				/** This hack exists because of the EditorProgress nature
 				 *  of processing events recursively. This needs to be rewritten
@@ -1776,8 +1789,6 @@ void EditorFileSystem::_notification(int p_what) {
 
 				prevent_recursive_process_hack = true;
 
-				bool done_importing = false;
-
 				if (scanning_changes) {
 					if (scanning_changes_done.is_set()) {
 						set_process(false);
@@ -1790,7 +1801,6 @@ void EditorFileSystem::_notification(int p_what) {
 						// in editor_node to start the export if needed.
 						first_scan = false;
 						scanning_changes = false;
-						done_importing = true;
 						ResourceImporter::load_on_startup = nullptr;
 						if (changed) {
 							emit_signal(SNAME("filesystem_changed"));
@@ -1816,12 +1826,18 @@ void EditorFileSystem::_notification(int p_what) {
 					emit_signal(SNAME("sources_changed"), sources_changed.size() > 0);
 				}
 
-				if (done_importing && scan_changes_pending) {
-					scan_changes_pending = false;
+				prevent_recursive_process_hack = false;
+			}
+
+			if (pending_scan != PendingScan::NONE && !is_scanning() && !thread.is_started()) {
+				const PendingScan request = pending_scan;
+				pending_scan = PendingScan::NONE;
+				set_process(false);
+				if (request == PendingScan::FULL) {
+					scan();
+				} else {
 					scan_changes();
 				}
-
-				prevent_recursive_process_hack = false;
 			}
 		} break;
 	}
@@ -3419,13 +3435,12 @@ void EditorFileSystem::reimport_files(const Vector<String> &p_files) {
 
 	importing = false;
 
-	ep = memnew(EditorProgress("reimport", TTR("(Re)Importing Assets"), p_files.size()));
-	ep->step(TTR("Executing post-reimport operations..."), 0, true);
+	// Import notifications can cause more work to be queued. End the modal
+	// task before notifying listeners and before allowing another import.
 	if (!is_scanning()) {
 		emit_signal(SNAME("filesystem_changed"));
 	}
 	emit_signal(SNAME("resources_reimported"), reloads);
-	memdelete(ep);
 }
 
 Error EditorFileSystem::reimport_append(const String &p_file, const HashMap<StringName, Variant> &p_custom_options, const String &p_custom_importer, Variant p_generator_parameters) {
@@ -3585,8 +3600,47 @@ Error EditorFileSystem::make_dir_recursive(const String &p_path, const String &p
 	return OK;
 }
 
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+static bool has_scene_owned_crimson_terrain(const Ref<SceneState> &p_state) {
+	if (p_state.is_null() || p_state->get_node_count() == 0) {
+		return false;
+	}
+	const NodePath root_path = p_state->get_node_path(0);
+	for (int i = 0; i < p_state->get_node_count(); i++) {
+		if (ClassDB::get_compatibility_remapped_class(p_state->get_node_type(i)) == SNAME("Terrain") && (i == 0 || p_state->get_node_owner_path(i) == root_path)) {
+			return true;
+		}
+	}
+	// Only an inherited terrain root is scene-owned. Its inherited children
+	// continue to share their external scene and its assets.
+	for (Ref<SceneState> base = p_state->get_base_scene_state(); base.is_valid() && base->get_node_count() != 0; base = base->get_base_scene_state()) {
+		if (ClassDB::get_compatibility_remapped_class(base->get_node_type(0)) == SNAME("Terrain")) {
+			return true;
+		}
+	}
+	return false;
+}
+#endif
+
 Error EditorFileSystem::copy_file(const String &p_from, const String &p_to) {
-	RETURN_IF_ERROR(_copy_file(p_from, p_to));
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+	Ref<PackedScene> terrain_scene;
+	const String extension = p_from.get_extension().to_lower();
+	if ((extension == "tscn" || extension == "scn") && !FileAccess::exists(p_from + ".import")) {
+		// FileSystem copies the saved asset. The live editor tree can contain
+		// pending terrain and scene edits that belong only to the original.
+		Ref<PackedScene> source = ResourceLoader::load(p_from, "PackedScene", ResourceFormatLoader::CACHE_MODE_IGNORE);
+		if (source.is_valid() && has_scene_owned_crimson_terrain(source->get_state())) {
+			terrain_scene = source;
+		}
+	}
+	if (terrain_scene.is_valid()) {
+		RETURN_IF_ERROR(EditorNode::get_singleton()->duplicate_saved_scene(terrain_scene, p_to, ResourceSaver::FLAG_COMPRESS));
+	} else
+#endif
+	{
+		RETURN_IF_ERROR(_copy_file(p_from, p_to));
+	}
 
 	EditorFileSystemDirectory *parent = get_filesystem_path(p_to.get_base_dir());
 	ERR_FAIL_NULL_V(parent, ERR_FILE_NOT_FOUND);

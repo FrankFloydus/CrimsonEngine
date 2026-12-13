@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="LandscapeSplinePoint" inherits="Marker3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Sets the local width and terrain blending around a spline control point.
+	</brief_description>
+	<members>
+		<member name="end_falloff" type="float">
+			Distance in meters over which terrain effects fade along a free end of the spline.
+		</member>
+		<member name="half_width" type="float">
+			Distance in meters from the center of the spline to one side of the core strip at this point.
+		</member>
+		<member name="layer_side_factors" type="Vector2">
+			Left and right multipliers for the side falloff of the paint blend.
+		</member>
+		<member name="layer_width_ratio" type="float">
+			Ratio of the paint strip width to the base spline strip width at this point.
+		</member>
+		<member name="lower_terrain" type="bool">
+			Lets the spline point lower terrain above its profile.
+		</member>
+		<member name="mesh_casts_shadow" type="bool">
+			Allows the mesh placed at this point to cast shadows.
+		</member>
+		<member name="mesh_collision" type="bool">
+			Adds static collision to the mesh placed at this point.
+		</member>
+		<member name="mesh_scale" type="Vector3">
+			Per-axis scale multiplier for the mesh placed at this point.
+		</member>
+		<member name="mesh_static" type="Mesh">
+			Optional static mesh placed at this spline point, such as a road junction or a support.
+		</member>
+		<member name="mesh_vertical_offset" type="float">
+			Vertical offset in meters for the point's mesh. The spline point position itself stays the same.
+		</member>
+		<member name="paint_layer" type="StringName">
+			Name of the terrain paint layer applied at the point. Leave it empty to skip painting here.
+		</member>
+		<member name="raise_terrain" type="bool">
+			Lets the spline point raise terrain below its profile.
+		</member>
+		<member name="side_factors" type="Vector2">
+			Left and right multipliers for the side falloff of the height edit. Zero removes the transition on that side.
+		</member>
+		<member name="side_falloff" type="float">
+			Width in meters of the side blend beyond the core strip. The side factor controls how much is applied on each side.
+		</member>
+	</members>
+</class>

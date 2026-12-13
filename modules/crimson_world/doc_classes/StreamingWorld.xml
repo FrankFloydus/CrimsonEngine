@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="StreamingWorld" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Streams an authored world around a moving source.
+	</brief_description>
+	<members>
+		<member name="cell_size" type="int">
+			Width of a streaming cell in meters. Use the same cell size on the child terrain.
+		</member>
+		<member name="load_distance" type="int">
+			Distance around the streaming source used to decide which nearby cells stay loaded.
+		</member>
+		<member name="show_cell_coordinates" type="bool">
+			Labels the debug cell grid with its grid coordinates.
+		</member>
+		<member name="show_cell_grid" type="bool">
+			Draws streaming cell boundaries as an editor aid.
+		</member>
+		<member name="show_runtime_debug" type="bool">
+			Starts the game with the streaming debug overlay enabled.
+		</member>
+		<member name="streaming_source" type="NodePath">
+			Node path to the moving object, normally the player, used to choose nearby cells.
+		</member>
+		<member name="world_size" type="Vector2i">
+			X and Z dimensions of the world in meters before division into streaming cells.
+		</member>
+	</members>
+</class>

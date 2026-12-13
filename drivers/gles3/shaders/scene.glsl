@@ -193,6 +193,7 @@ struct SceneData {
 
 	// Used for billboards to cast correct shadows.
 	highp mat4 main_cam_inv_view_matrix;
+	highp mat4 main_cam_projection_matrix;
 
 	vec2 viewport_size;
 	vec2 screen_pixel_size;
@@ -1230,6 +1231,7 @@ struct SceneData {
 
 	// Used for billboards to cast correct shadows.
 	highp mat4 main_cam_inv_view_matrix;
+	highp mat4 main_cam_projection_matrix;
 
 	vec2 viewport_size;
 	vec2 screen_pixel_size;
@@ -2290,6 +2292,12 @@ void main() {
 #if defined(CUSTOM_RADIANCE_USED)
 	vec4 custom_radiance = vec4(0.0);
 #endif
+#ifdef CUSTOM_REFLECTION_USED
+	vec4 custom_reflection = vec4(0.0);
+#endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+	vec4 custom_reflection_weight = vec4(0.0);
+#endif
 #if defined(CUSTOM_IRRADIANCE_USED)
 	vec4 custom_irradiance = vec4(0.0);
 #endif
@@ -2802,9 +2810,11 @@ void main() {
 	ao = mix(1.0, ao, ao_light_affect);
 #ifndef AMBIENT_LIGHT_DISABLED
 	{
+#ifdef CUSTOM_REFLECTION_USED
+		specular_light = mix(specular_light, custom_reflection.rgb, clamp(custom_reflection.a, 0.0, 1.0));
+#endif
 #if defined(DIFFUSE_TOON)
-		//simplify for toon, as
-		specular_light *= specular * metallic * albedo * 2.0;
+		vec3 reflection_weight = specular * metallic * albedo * 2.0;
 #else
 
 		// scales the specular reflections, needs to be be computed before lighting happens,
@@ -2818,8 +2828,12 @@ void main() {
 
 		float a004 = min(r.x * r.x, exp2(-9.28 * ndotv)) * r.x + r.y;
 		vec2 env = vec2(-1.04, 1.04) * a004 + r.zw;
-		specular_light *= env.x * f0 + env.y * clamp(50.0 * f0.g, metallic, 1.0);
+		vec3 reflection_weight = env.x * f0 + env.y * clamp(50.0 * f0.g, metallic, 1.0);
 #endif
+#ifdef CUSTOM_REFLECTION_WEIGHT_USED
+		reflection_weight = mix(reflection_weight, custom_reflection_weight.rgb, clamp(custom_reflection_weight.a, 0.0, 1.0));
+#endif
+		specular_light *= reflection_weight;
 	}
 #endif // !AMBIENT_LIGHT_DISABLED
 	specular_light += lightmap_specular_light;

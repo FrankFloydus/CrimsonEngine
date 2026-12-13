@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherClouds" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Cloud cover and weather-dependent daylight cloud lighting.
+	</brief_description>
+	<members>
+		<member name="cloud_coverage" type="float" setter="set_cloud_coverage" getter="get_cloud_coverage" default="0.0">
+			Cloud coverage, from a clear sky to a continuous cloud layer.
+		</member>
+		<member name="daylight_cloud_transport" type="float" setter="set_daylight_cloud_transport" getter="get_daylight_cloud_transport" default="0.0">
+			Blends in source-calibrated atmosphere scattering and material emission inside daylight volumetric clouds.
+			Zero retains the sky material's ordinary cloud lighting. Camera exposure and scene lights remain authored separately.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SkyWeatherAudioNative" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<methods>
+		<method name="play_thunder">
+			<return type="void" />
+			<param index="0" name="world_position" type="Vector3" />
+			<param index="1" name="intensity" type="float" default="1.0" />
+			<param index="2" name="sound" type="AudioStream" default="null" />
+			<param index="3" name="sheltered_sound" type="AudioStream" default="null" />
+			<description>
+				Queues a thunder event with distance-based propagation. An optional [param sheltered_sound] supplies a separately recorded covered version. If only [param sound] is assigned, the sheltered route uses the chosen recording through the indoor filter.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="listener_override" type="Object">
+			Optional listener node used instead of the active camera.
+		</member>
+		<member name="clips" type="DynamicSkyWeatherAudioClips">
+			Loop and thunder recordings used for weather audio.
+		</member>
+		<member name="occlusion_mask" type="int">
+			Physics layers included in audio shelter probes.
+		</member>
+		<member name="use_cardinal_occlusion" type="bool">
+			Measures how much outside sound can reach the listener from each cardinal direction.
+		</member>
+		<member name="cover_probe_distance" type="float">
+			Length of rays used to measure acoustic shelter.
+		</member>
+		<member name="cover_probe_spread" type="float">
+			Spacing of the samples used to estimate directional shelter.
+		</member>
+		<member name="cover_sample_interval" type="float">
+			Seconds between refreshes of the acoustic shelter probes.
+		</member>
+		<member name="mix_response_seconds" type="float">
+			Time before sound levels approach the newly sampled mix.
+		</member>
+		<member name="full_wind_speed" type="float">
+			Wind speed at which the ambient wind mix reaches full intensity.
+		</member>
+		<member name="speed_of_sound" type="float">
+			Propagation speed in meters per second used to delay thunder.
+		</member>
+		<member name="thunder_range" type="float">
+			Maximum range of thunder playback.
+		</member>
+	</members>
+</class>

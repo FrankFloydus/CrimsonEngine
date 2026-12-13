@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherRain" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Rain intensity for a weather condition.
+	</brief_description>
+	<members>
+		<member name="rain" type="float" setter="set_rain" getter="get_rain" default="0.0">
+			Rain emission as a fraction of the saved rain emitter's maximum.
+		</member>
+		<member name="rain_dust_wash" type="float" setter="set_rain_dust_wash" getter="get_rain_dust_wash" default="1.0">
+			Scales how quickly rain removes deposited dust. Zero preserves deposited dust while rain still wets the surface.
+		</member>
+	</members>
+</class>

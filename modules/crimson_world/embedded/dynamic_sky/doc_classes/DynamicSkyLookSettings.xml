@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyLookSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Art direction for the sky, celestial lighting, and the weather fog palette.
+	</brief_description>
+	<methods>
+		<method name="get_shader_parameters">
+			<return type="Dictionary" />
+			<param index="0" name="cloud_coverage" type="float" />
+			<description>
+				Returns the look inputs for the visible sky and lighting cubemap.
+			</description>
+		</method>
+		<method name="get_lighting_brightness">
+			<return type="float" />
+			<param index="0" name="sun_elevation" type="float" />
+			<param index="1" name="cloud_coverage" type="float" />
+			<description>
+				Returns the same night multiplier used for the lighting cubemap.
+			</description>
+		</method>
+		<method name="get_lighting_color">
+			<return type="Color" />
+			<param index="0" name="color" type="Color" />
+			<description>
+				Adjusts an authored celestial light color in linear light.
+			</description>
+		</method>
+		<method name="adjust_fog_color">
+			<return type="Color" />
+			<param index="0" name="color" type="Color" />
+			<param index="1" name="time_of_day" type="float" />
+			<param index="2" name="sun_elevation" type="float" />
+			<param index="3" name="cloud_coverage" type="float" />
+			<param index="4" name="fog_amount" type="float" default="0.0" />
+			<description>
+				Grades the resolved weather fog palette before Environment and shader overrides.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="sky_intensity" type="float" setter="set_sky_intensity" getter="get_sky_intensity" default="1.0">
+			Brightness multiplier for the visible sky and clouds. One preserves their base intensity.
+		</member>
+		<member name="sky_contrast" type="float" setter="set_sky_contrast" getter="get_sky_contrast" default="1.0">
+			Contrast around middle gray in the visible sky and clouds. Above one deepens shadows and raises highlights.
+		</member>
+		<member name="saturation" type="float" setter="set_saturation" getter="get_saturation" default="1.0">
+			Color saturation of the visible sky, sky lighting and celestial lights. Zero produces grayscale.
+		</member>
+		<member name="skylight_energy" type="float" setter="set_skylight_energy" getter="get_skylight_energy" default="1.0">
+			Brightness of the captured sky used for ambient illumination and reflections.
+		</member>
+		<member name="override_lower_hemisphere" type="bool" setter="set_override_lower_hemisphere" getter="get_override_lower_hemisphere" default="false">
+			Uses a fixed color for the direction below the horizon in the lighting capture.
+		</member>
+		<member name="lower_hemisphere_color" type="Color" setter="set_lower_hemisphere_color" getter="get_lower_hemisphere_color" default="Color(0, 0, 0, 1)">
+			Color contributed from below the horizon. Black removes reflected light from below.
+		</member>
+		<member name="night_brightness" type="float" setter="set_night_brightness" getter="get_night_brightness" default="1.0">
+			Brightness multiplier for the visible sky and celestial lighting after sunset.
+		</member>
+		<member name="night_lighting_scale" type="float" setter="set_night_lighting_scale" getter="get_night_lighting_scale" default="1.0">
+			Additional lighting-only multiplier after sunset. This changes scene illumination without changing the visible sky.
+		</member>
+		<member name="extra_cloudy_night_brightness" type="float" setter="set_extra_cloudy_night_brightness" getter="get_extra_cloudy_night_brightness" default="0.0">
+			Amount added to Night Brightness as clouds become overcast. Negative values darken an overcast night.
+		</member>
+		<member name="night_sky_horizon" type="Color" setter="set_night_sky_horizon" getter="get_night_sky_horizon" default="Color(0.16, 0.24, 0.43)">
+			Color of the atmospheric glow near the horizon on a clear night.
+		</member>
+		<member name="night_sky_zenith" type="Color" setter="set_night_sky_zenith" getter="get_night_sky_zenith" default="Color(0.115, 0.18, 0.34)">
+			Color of the atmospheric glow overhead on a clear night.
+		</member>
+		<member name="night_sky_glow" type="float" setter="set_night_sky_glow" getter="get_night_sky_glow" default="1.0">
+			Strength of the clear-night background glow, independent of the stars and the Moon.
+		</member>
+		<member name="night_sky_glow_lighting" type="float" setter="set_night_sky_glow_lighting" getter="get_night_sky_glow_lighting" default="0.0">
+			Fraction of the background glow captured in ambient light and reflections.
+		</member>
+		<member name="fog_brightness" type="float" setter="set_fog_brightness" getter="get_fog_brightness" default="1.0">
+			Brightness multiplier for the weather fog color. Fog density and visibility distance stay independent.
+		</member>
+		<member name="overcast_fog_brightness_day" type="float" setter="set_overcast_fog_brightness_day" getter="get_overcast_fog_brightness_day" default="1.0">
+			Multiplies the resolved fog color as clouds become overcast in daylight.
+		</member>
+		<member name="overcast_fog_brightness_night" type="float" setter="set_overcast_fog_brightness_night" getter="get_overcast_fog_brightness_night" default="1.0">
+			Multiplies the resolved fog color as clouds become overcast after sunset.
+		</member>
+		<member name="fog_desaturation" type="float" setter="set_fog_desaturation" getter="get_fog_desaturation" default="0.0">
+			Blends the distance fog color toward grayscale as the weather profile's Fog Amount rises.
+		</member>
+		<member name="overcast_fog_desaturation" type="float" setter="set_overcast_fog_desaturation" getter="get_overcast_fog_desaturation" default="0.0">
+			Adds fog desaturation as the cloud layer becomes overcast.
+		</member>
+		<member name="ambient_fog_tint_by_hour" type="Gradient" setter="set_ambient_fog_tint_by_hour" getter="get_ambient_fog_tint_by_hour">
+			Optional tint multiplied over the weather fog color from 00:00 at the left through 24:00 at the right.
+			White retains the base fog color. Use matching endpoints for a seamless midnight transition.
+		</member>
+	</members>
+</class>

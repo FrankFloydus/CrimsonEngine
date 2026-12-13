@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyStartWeatherOverrides" inherits="DynamicSkyWeather" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Selected property values layered over the scene's starting preset.
+	</brief_description>
+	<methods>
+		<method name="initialize_from">
+			<return type="void" />
+			<param index="0" name="profile" type="DynamicSkyWeather" />
+			<description>
+				Copies the starting profile's field values into the override resource for editing. Keeps the current field selection.
+			</description>
+		</method>
+		<method name="resolve">
+			<return type="DynamicSkyWeather" />
+			<param index="0" name="profile" type="DynamicSkyWeather" />
+			<description>
+				Applies the selected field values to a copy of the starting profile. Returns the original profile when the selection is empty.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="override_fields" type="int" setter="set_override_fields" getter="get_override_fields" default="0">
+			Select the properties this scene should override. Every other value comes from Start Weather.
+		</member>
+	</members>
+</class>

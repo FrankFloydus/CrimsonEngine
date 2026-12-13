@@ -35,12 +35,14 @@
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "core/os/os.h"
 #include "core/profiling/profiling.h"
 #include "core/templates/fixed_vector.h"
 #include "servers/rendering/renderer_rd/uniform_set_cache_rd.h"
 #include "servers/rendering/rendering_device_binds.h"
+#include "servers/rendering/rendering_server.h"
 #include "servers/rendering/rendering_shader_container.h"
 #include "servers/rendering/shader_include_db.h"
 
@@ -8457,6 +8459,10 @@ void RenderingDevice::_execute_frame(bool p_present) {
 	// used, the CPU needs to wait on the work to be completed.
 	frames[frame].fence_signaled = true;
 
+#ifdef TOOLS_ENABLED
+	_submit_independent_buffer_readbacks();
+#endif
+
 	if (frame_can_present) {
 		if (separate_present_queue) {
 			// Issue the presentation separately if the presentation queue is different from the main queue.
@@ -8466,6 +8472,246 @@ void RenderingDevice::_execute_frame(bool p_present) {
 		frames[frame].swap_chains_to_present.clear();
 	}
 }
+
+#ifdef TOOLS_ENABLED
+struct IndependentBufferReadback::Resources {
+	RenderingDeviceDriver::BufferID upload;
+	RenderingDeviceDriver::BufferID download;
+	RenderingDeviceDriver::CommandPoolID command_pool;
+	RenderingDeviceDriver::FenceID fence;
+};
+
+void RenderingDevice::queue_independent_buffer_readback(const Ref<IndependentBufferReadback> &p_ticket) {
+	ERR_FAIL_COND(p_ticket.is_null());
+	if (render_thread_id != Thread::get_caller_id()) {
+		RenderingServer *server = RenderingServer::get_singleton();
+		if (server && this == get_singleton()) {
+			server->call_on_render_thread(callable_mp(this, &RenderingDevice::queue_independent_buffer_readback).bind(p_ticket));
+		} else {
+			p_ticket->use_fallback();
+		}
+		return;
+	}
+	using State = IndependentBufferReadback::State;
+	if (p_ticket->state.load(std::memory_order_relaxed) != State::NEW) {
+		return;
+	}
+#ifdef THREADS_ENABLED
+	if (get_device_api_name() == "Vulkan" && !frames.is_empty() && !p_ticket->data.is_empty() && p_ticket->data.size() % sizeof(uint32_t) == 0) {
+		p_ticket->state.store(State::QUEUED, std::memory_order_release);
+		queued_independent_buffer_readbacks.push_back(p_ticket);
+		pending_independent_buffer_readbacks.increment();
+		frames_pending_resources_for_processing = frames.size();
+		return;
+	}
+#endif
+	p_ticket->use_fallback();
+}
+
+bool RenderingDevice::_submit_independent_buffer_readback(IndependentBufferReadback &r_ticket) {
+	r_ticket.resources = memnew(IndependentBufferReadback::Resources);
+	IndependentBufferReadback::Resources &resources = *r_ticket.resources;
+	const uint64_t byte_count = r_ticket.data.size();
+	const uint64_t allocation_size = (byte_count + 15) & ~uint64_t(15);
+	resources.upload = driver->buffer_create(allocation_size, RDD::BUFFER_USAGE_TRANSFER_FROM_BIT, RDD::MEMORY_ALLOCATION_TYPE_CPU, frames_drawn);
+	if (!resources.upload) {
+		return false;
+	}
+	resources.download = driver->buffer_create(allocation_size, RDD::BUFFER_USAGE_TRANSFER_TO_BIT, RDD::MEMORY_ALLOCATION_TYPE_CPU, frames_drawn);
+	if (!resources.download) {
+		return false;
+	}
+	uint8_t *upload = driver->buffer_map(resources.upload);
+	if (!upload) {
+		return false;
+	}
+	memcpy(upload, r_ticket.data.ptr(), byte_count);
+	driver->buffer_unmap(resources.upload);
+
+	resources.command_pool = driver->command_pool_create(main_queue_family, RDD::COMMAND_BUFFER_TYPE_PRIMARY);
+	resources.fence = driver->fence_create();
+	if (!resources.command_pool || !resources.fence) {
+		return false;
+	}
+	const RDD::CommandBufferID commands = driver->command_buffer_create(resources.command_pool);
+	if (!commands || !driver->command_buffer_begin(commands)) {
+		return false;
+	}
+	const RDD::BufferCopyRegion copy{ 0, 0, byte_count };
+	driver->command_copy_buffer(commands, resources.upload, resources.download, copy);
+	const RDD::BufferBarrier host_visibility{ resources.download, RDD::BARRIER_ACCESS_COPY_WRITE_BIT, RDD::BARRIER_ACCESS_HOST_READ_BIT, 0, byte_count };
+	driver->command_pipeline_barrier(commands, RDD::PIPELINE_STAGE_COPY_BIT, RDD::PIPELINE_STAGE_HOST_BIT, {}, host_visibility, {}, {});
+	driver->command_buffer_end(commands);
+	return driver->command_queue_execute_and_present(main_queue, {}, commands, {}, resources.fence, {}) == OK;
+}
+
+void RenderingDevice::_free_independent_buffer_readback(IndependentBufferReadback &r_ticket) {
+	IndependentBufferReadback::Resources *resources = r_ticket.resources;
+	if (resources->command_pool) {
+		driver->command_pool_free(resources->command_pool);
+	}
+	if (resources->fence) {
+		driver->fence_free(resources->fence);
+	}
+	if (resources->upload) {
+		driver->buffer_free(resources->upload);
+	}
+	if (resources->download) {
+		driver->buffer_free(resources->download);
+	}
+	memdelete(resources);
+	r_ticket.resources = nullptr;
+}
+
+void RenderingDevice::_submit_independent_buffer_readbacks() {
+	using State = IndependentBufferReadback::State;
+	while (!queued_independent_buffer_readbacks.is_empty()) {
+		Ref<IndependentBufferReadback> ticket = std::move(queued_independent_buffer_readbacks.front()->get());
+		queued_independent_buffer_readbacks.pop_front();
+		if (ticket->get_reference_count() == 1 || ticket->fallback.is_set()) {
+			pending_independent_buffer_readbacks.decrement();
+			continue;
+		}
+		if (_submit_independent_buffer_readback(*ticket.ptr())) {
+			ticket->state.store(State::SUBMITTED, std::memory_order_release);
+			submitted_independent_buffer_readbacks.push_back(std::move(ticket));
+			continue;
+		}
+		_free_independent_buffer_readback(*ticket.ptr());
+		ticket->state.store(State::FAILED, std::memory_order_release);
+		pending_independent_buffer_readbacks.decrement();
+	}
+}
+
+void RenderingDevice::stage_independent_buffer_readbacks(const Vector<Ref<IndependentBufferReadback>> &p_tickets) {
+	if (p_tickets.is_empty()) {
+		return;
+	}
+#ifdef THREADS_ENABLED
+	{
+		MutexLock lock(independent_readback_requests_mutex);
+		if (!independent_readback_stopping) {
+			if (!independent_readback_worker.is_started()) {
+				independent_readback_worker.start(_run_independent_readback_worker, this);
+			}
+			independent_readback_requests.push_back(p_tickets);
+			independent_readback_available.notify_one();
+			return;
+		}
+	}
+#endif
+	for (const Ref<IndependentBufferReadback> &ticket : p_tickets) {
+		ticket->use_fallback();
+	}
+}
+
+void RenderingDevice::_run_independent_readback_worker(void *p_device) {
+	RenderingDevice *device = static_cast<RenderingDevice *>(p_device);
+	Thread::set_name("Independent readback");
+	while (true) {
+		Vector<Ref<IndependentBufferReadback>> tickets;
+		{
+			MutexLock lock(device->independent_readback_requests_mutex);
+			while (!device->independent_readback_stopping && device->independent_readback_requests.is_empty()) {
+				device->independent_readback_available.wait(lock);
+			}
+			if (device->independent_readback_stopping) {
+				break;
+			}
+			tickets = std::move(device->independent_readback_requests.front()->get());
+			device->independent_readback_requests.pop_front();
+		}
+		for (const Ref<IndependentBufferReadback> &ticket : tickets) {
+			if (!device->_stage_independent_buffer_readback(*ticket.ptr())) {
+				break;
+			}
+		}
+	}
+}
+
+bool RenderingDevice::_stage_independent_buffer_readback(IndependentBufferReadback &r_ticket) {
+	using State = IndependentBufferReadback::State;
+	const State state = r_ticket.state.load(std::memory_order_acquire);
+	if (r_ticket.fallback.is_set() || state == State::STAGED || state == State::STAGED_FALLBACK) {
+		return true;
+	}
+	if (state == State::FAILED) {
+		r_ticket.state.store(State::STAGED_FALLBACK, std::memory_order_release);
+		return true;
+	}
+	if (state != State::SUBMITTED) {
+		return false;
+	}
+	const IndependentBufferReadback::Resources &resources = *r_ticket.resources;
+	const RDD::ReadbackFenceStatus status = driver->readback_fence_status(resources.fence, false);
+	if (status == RDD::ReadbackFenceStatus::PENDING) {
+		return false;
+	}
+	if (status == RDD::ReadbackFenceStatus::SIGNALED && r_ticket.staged.resize(r_ticket.data.size()) == OK) {
+		// The Vulkan CPU buffer is coherent, and the copy has a host-read barrier.
+		// VMA synchronizes mapping internally. No other thread maps this buffer.
+		const uint8_t *mapped = driver->buffer_map(resources.download);
+		if (mapped) {
+			memcpy(r_ticket.staged.ptrw(), mapped, r_ticket.staged.size());
+			driver->buffer_unmap(resources.download);
+			r_ticket.state.store(State::STAGED, std::memory_order_release);
+			return true;
+		}
+	}
+	r_ticket.state.store(State::STAGED_FALLBACK, std::memory_order_release);
+	return true;
+}
+
+void RenderingDevice::_stop_independent_readback_worker() {
+	{
+		MutexLock lock(independent_readback_requests_mutex);
+		independent_readback_stopping = true;
+		independent_readback_requests.clear();
+		independent_readback_available.notify_one();
+	}
+	if (independent_readback_worker.is_started()) {
+		independent_readback_worker.wait_to_finish();
+	}
+	for (const Ref<IndependentBufferReadback> &ticket : queued_independent_buffer_readbacks) {
+		ticket->use_fallback();
+		pending_independent_buffer_readbacks.decrement();
+	}
+	queued_independent_buffer_readbacks.clear();
+}
+
+void RenderingDevice::_reap_independent_buffer_readbacks(bool p_wait) {
+	using State = IndependentBufferReadback::State;
+	for (auto *entry = submitted_independent_buffer_readbacks.front(); entry;) {
+		auto *next = entry->next();
+		const Ref<IndependentBufferReadback> &ticket = entry->get();
+		const State state = ticket->state.load(std::memory_order_acquire);
+		if (state != State::STAGED && state != State::STAGED_FALLBACK) {
+			// Reap a discarded ticket without a stage request once its copy retires.
+			// Otherwise the worker alone may read or map the submitted transfer.
+			if (!p_wait && ticket->get_reference_count() != 1) {
+				entry = next;
+				continue;
+			}
+			if (driver->readback_fence_status(ticket->resources->fence, p_wait) == RDD::ReadbackFenceStatus::PENDING) {
+				entry = next;
+				continue;
+			}
+		}
+		if (p_wait && state != State::STAGED) {
+			ticket->use_fallback();
+		}
+		_free_independent_buffer_readback(*ticket.ptr());
+		submitted_independent_buffer_readbacks.erase(entry);
+		pending_independent_buffer_readbacks.decrement();
+		entry = next;
+	}
+}
+
+void RenderingDevice::reap_independent_buffer_readbacks() {
+	ERR_RENDER_THREAD_GUARD();
+	_reap_independent_buffer_readbacks(false);
+}
+#endif
 
 void RenderingDevice::_stall_for_frame(uint32_t p_frame) {
 	thread_local PackedByteArray packed_byte_array;
@@ -9124,10 +9370,16 @@ uint64_t RenderingDevice::limit_get(Limit p_limit) const {
 void RenderingDevice::finalize() {
 	ERR_RENDER_THREAD_GUARD();
 
+#ifdef TOOLS_ENABLED
+	_stop_independent_readback_worker();
+#endif
 	if (!frames.is_empty()) {
 		// Wait for all frames to have finished rendering.
 		_flush_and_stall_for_all_frames(false);
 	}
+#ifdef TOOLS_ENABLED
+	_reap_independent_buffer_readbacks(true);
+#endif
 
 	// Wait for transfer workers to finish.
 	_submit_transfer_workers();

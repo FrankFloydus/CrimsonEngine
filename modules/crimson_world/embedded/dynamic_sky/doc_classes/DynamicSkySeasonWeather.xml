@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySeasonWeather" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		A weighted weather choice in one season of a [DynamicSkyClimate].
+	</brief_description>
+	<members>
+		<member name="weather" type="DynamicSkyWeather" setter="set_weather" getter="get_weather">
+			Weather preset that can be chosen from this season's table.
+		</member>
+		<member name="weight" type="float" setter="set_weight" getter="get_weight" default="1.0">
+			Relative likelihood among the entries of this season. Zero excludes the choice. Two entries weighted 1 and 3 have a 25% and 75% chance when their season has full influence.
+		</member>
+	</members>
+</class>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyModifier" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Ordered sky and environment adjustments with manual or clock-driven influence.
+	</brief_description>
+	<methods>
+		<method name="has_valid_clock_window">
+			<return type="bool" />
+			<description>
+				True when the non-overlapping fade ranges describe one positive interval per 24-hour cycle.
+			</description>
+		</method>
+		<method name="sample_clock">
+			<return type="float" />
+			<param index="0" name="hour" type="float" />
+			<description>
+				Samples raw clock alpha, with optional instantaneous fade boundaries when an interval is zero.
+			</description>
+		</method>
+		<method name="ease_weight">
+			<return type="float" />
+			<param index="0" name="raw_weight" type="float" />
+			<description>
+				Applies the selected easing curve and maximum alpha to a normalized raw weight.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables this modifier. Disabling it immediately restores the outputs below this layer.
+		</member>
+		<member name="weight_mode" type="int" setter="set_weight_mode" getter="get_weight_mode" default="0" enum="DynamicSkyModifier.WeightMode">
+			Manual alpha control or a repeating time-of-day window.
+		</member>
+		<member name="weight" type="float" setter="set_weight" getter="get_weight" default="1.0">
+			Raw manual alpha from zero to one. Changes use the corresponding fade duration.
+		</member>
+		<member name="fade_in_seconds" type="float" setter="set_fade_in_seconds" getter="get_fade_in_seconds" default="0.0">
+			Real seconds to move manual alpha from zero to one. Zero applies an increase immediately.
+		</member>
+		<member name="fade_out_seconds" type="float" setter="set_fade_out_seconds" getter="get_fade_out_seconds" default="0.0">
+			Real seconds to move manual alpha from one to zero. Zero applies a decrease immediately.
+		</member>
+		<member name="clock_fade_in" type="Vector2" setter="set_clock_fade_in" getter="get_clock_fade_in" default="Vector2(17.0, 19.0)">
+			Hours at the start and end of the clock fade-in. End must be at or after start, within 0–24.
+		</member>
+		<member name="clock_fade_out" type="Vector2" setter="set_clock_fade_out" getter="get_clock_fade_out" default="Vector2(5.0, 7.0)">
+			Hours at the start and end of fade-out. This range may occur before fade-in for overnight use.
+		</member>
+		<member name="max_alpha" type="float" setter="set_max_alpha" getter="get_max_alpha" default="1.0">
+			Maximum influence after the easing curve, allowing partially applied modifiers at full raw alpha.
+		</member>
+		<member name="easing" type="int" setter="set_easing" getter="get_easing" default="0" enum="DynamicSkyModifier.Easing">
+			Alpha interpolation curve used by both manual fades and clock ranges.
+		</member>
+		<member name="blend_exponent" type="float" setter="set_blend_exponent" getter="get_blend_exponent" default="2.0">
+			Power controlling acceleration for Ease In, Ease Out, and Ease In Out.
+		</member>
+		<member name="properties" type="DynamicSkyModifierProperty[]" setter="set_properties" getter="get_properties" default="[]">
+			Property adjustments applied in array order. Later adjustments see the previous result.
+		</member>
+	</members>
+	<constants>
+		<constant name="MANUAL" value="0" enum="WeightMode">
+			Uses the authored weight or the stack's per-instance weight and timed fade API.
+		</constant>
+		<constant name="CLOCK_WINDOW" value="1" enum="WeightMode">
+			Samples the two clock ranges directly, including ranges applied overnight.
+		</constant>
+		<constant name="LINEAR" value="0" enum="Easing">
+			Keeps alpha linear.
+		</constant>
+		<constant name="SMOOTHSTEP" value="1" enum="Easing">
+			Smooth acceleration and deceleration using a cubic curve.
+		</constant>
+		<constant name="EASE_IN" value="2" enum="Easing">
+			Accelerates according to the blend exponent.
+		</constant>
+		<constant name="EASE_OUT" value="3" enum="Easing">
+			Decelerates according to the blend exponent.
+		</constant>
+		<constant name="EASE_IN_OUT" value="4" enum="Easing">
+			Applies the blend exponent symmetrically on both halves of the fade.
+		</constant>
+	</constants>
+</class>

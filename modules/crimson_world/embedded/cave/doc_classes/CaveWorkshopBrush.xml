@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveWorkshopBrush" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Base properties shared by the rock addition and cutting brushes.
+	</brief_description>
+	<members>
+		<member name="shape" type="int">
+			The primitive volume affected by this brush, with sphere, box, and cylinder choices.
+		</member>
+		<member name="size" type="Vector3">
+			Full extent of the brush in local X, Y, and Z, in meters.
+		</member>
+		<member name="softness" type="float">
+			Distance in meters over which the brush fades into the neighboring rock. Zero uses a hard edge.
+		</member>
+	</members>
+</class>

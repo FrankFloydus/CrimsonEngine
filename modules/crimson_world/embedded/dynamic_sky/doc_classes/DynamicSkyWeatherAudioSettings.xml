@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeatherAudioSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authored spatial weather mix, cover sampling, and thunder propagation settings.
+	</brief_description>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="true">
+			Enables the weather audio mix, including delayed strikes and distant storm thunder.
+		</member>
+		<member name="master_gain_db" type="float" setter="set_master_gain_db" getter="get_master_gain_db" default="0.0">
+			Level of the whole weather mix in decibels. Zero keeps the authored levels.
+		</member>
+		<member name="rain_gain_db" type="float" setter="set_rain_gain_db" getter="get_rain_gain_db" default="0.0">
+			Level of Rain, including an active close rain layer.
+		</member>
+		<member name="snow_gain_db" type="float" setter="set_snow_gain_db" getter="get_snow_gain_db" default="0.0">
+			Level of the Snow bed.
+		</member>
+		<member name="wind_gain_db" type="float" setter="set_wind_gain_db" getter="get_wind_gain_db" default="0.0">
+			Level of the Wind bed in Basic and Cardinal modes.
+		</member>
+		<member name="dust_gain_db" type="float" setter="set_dust_gain_db" getter="get_dust_gain_db" default="0.0">
+			Level of the windborne Dust bed.
+		</member>
+		<member name="whistle_gain_db" type="float" setter="set_whistle_gain_db" getter="get_whistle_gain_db" default="0.0">
+			Level of the separate Wind Whistle cue. Basic uses it when replacement Wind and Whistle clips are assigned.
+		</member>
+		<member name="thunder_gain_db" type="float" setter="set_thunder_gain_db" getter="get_thunder_gain_db" default="0.0">
+			Level of delayed lightning strikes and distant Radial Storm thunder.
+		</member>
+		<member name="mix_response_seconds" type="float" setter="set_mix_response_seconds" getter="get_mix_response_seconds" default="0.32">
+			Real seconds for weather and shelter changes to settle in the mix.
+		</member>
+		<member name="full_wind_speed" type="float" setter="set_full_wind_speed" getter="get_full_wind_speed" default="12.0">
+			Wind speed in meters per second at which the wind bed reaches its authored volume.
+		</member>
+		<member name="clips" type="DynamicSkyWeatherAudioClips" setter="set_clips" getter="get_clips">
+			Audio clips for rain, wind, snow, dust, the near-listener layers, and lightning strikes.
+			Empty uses the recordings saved on the weather audio component.
+		</member>
+		<member name="occlusion_enabled" type="bool" setter="set_occlusion_enabled" getter="get_occlusion_enabled" default="true">
+			Lets colliders and audio portals blend between outdoor and sheltered recordings. Underwater muffling is independent.
+		</member>
+		<member name="occlusion_mask" type="int" setter="set_occlusion_mask" getter="get_occlusion_mask" default="1">
+			Physics layers that can block outdoor sound. Zero bypasses geometry probes.
+		</member>
+		<member name="use_cardinal_occlusion" type="bool" setter="set_use_cardinal_occlusion" getter="get_use_cardinal_occlusion" default="false">
+			Gives Rain and Wind separate emitters facing four directions. Off uses the Basic mix.
+		</member>
+		<member name="indoor_gain_db" type="float" setter="set_indoor_gain_db" getter="get_indoor_gain_db" default="0.0">
+			Extra attenuation of geometrically sheltered recordings. Zero keeps the authored sheltered levels.
+		</member>
+		<member name="indoor_cutoff_hz" type="float" setter="set_indoor_cutoff_hz" getter="get_indoor_cutoff_hz" default="20000.0">
+			Low-pass cutoff for an outdoor clip reused under cover. Distinct sheltered clips in Clips keep their own timbre.
+			Without a Clips resource this also supports the legacy extra sheltered filter. 20000 Hz bypasses it.
+		</member>
+		<member name="cover_probe_spread" type="float" setter="set_cover_probe_spread" getter="get_cover_probe_spread" default="0.55">
+			Spacing in meters between thunder occlusion rays and between the Basic mix's overhead rays.
+		</member>
+		<member name="cover_probe_distance" type="float" setter="set_cover_probe_distance" getter="get_cover_probe_distance" default="24.0">
+			Search distance in meters for the overhead and surrounding probes in the default mix.
+		</member>
+		<member name="cover_sample_interval" type="float" setter="set_cover_sample_interval" getter="get_cover_sample_interval" default="0.55">
+			Real seconds between shelter samples in the Basic mix.
+		</member>
+		<member name="cardinal_probe_distance" type="float" setter="set_cardinal_probe_distance" getter="get_cardinal_probe_distance" default="45.0">
+			Search distance in meters for the directional shelter probes in Cardinal mode.
+		</member>
+		<member name="cardinal_sample_interval" type="float" setter="set_cardinal_sample_interval" getter="get_cardinal_sample_interval" default="0.55">
+			Real seconds between directional shelter samples in Cardinal mode.
+		</member>
+		<member name="speed_of_sound" type="float" setter="set_speed_of_sound" getter="get_speed_of_sound" default="343.0">
+			Sound propagation speed in meters per second. Used to delay thunder after a strike.
+		</member>
+		<member name="thunder_range" type="float" setter="set_thunder_range" getter="get_thunder_range" default="6400.0">
+			Maximum distance from which thunder can be heard, in meters.
+		</member>
+	</members>
+</class>

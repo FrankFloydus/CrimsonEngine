@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyClimate" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Defines automatic weather schedules and temperature for the world or a [DynamicSkyWeatherZone]. Supports seasonal schedules and deterministic monthly forecasts.
+	</brief_description>
+	<members>
+		<member name="automatic_weather_enabled" type="bool" setter="set_automatic_weather_enabled" getter="get_automatic_weather_enabled" default="true">
+			Allow the schedule to choose and blend weather profiles automatically. Turning this off keeps the clock and seasonal temperature active.
+		</member>
+		<member name="schedule" type="int" setter="set_schedule" getter="get_schedule" default="0">
+			Check schedule. Hour and day schedules advance with the rig's simulation clock.
+		</member>
+		<member name="minimum_interval" type="float" setter="set_minimum_interval" getter="get_minimum_interval" default="50.0">
+			Shortest interval between checks when using real seconds.
+		</member>
+		<member name="maximum_interval" type="float" setter="set_maximum_interval" getter="get_maximum_interval" default="110.0">
+			Longest interval between checks when using real seconds.
+		</member>
+		<member name="blend_seconds" type="float" setter="set_blend_seconds" getter="get_blend_seconds" default="9.0">
+			Real seconds to blend to the chosen weather.
+		</member>
+		<member name="season_mode" type="int" setter="set_season_mode" getter="get_season_mode" default="0">
+			Use discrete calendar seasons, continuous calendar blending, or a manual blend.
+		</member>
+		<member name="season" type="int" setter="set_season" getter="get_season" default="1">
+			Manual season, or the fallback season when no civil calendar is available.
+		</member>
+		<member name="manual_season_blend" type="float" setter="set_manual_season_blend" getter="get_manual_season_blend" default="0.0">
+			Portion of the following season to use in Manual mode. Winter blends back toward spring.
+		</member>
+		<member name="seasonal_temperature_offsets" type="Vector4" setter="set_seasonal_temperature_offsets" getter="get_seasonal_temperature_offsets" default="Vector4(0, 0, 0, 0)">
+			Additive clear-weather temperature in degrees Celsius for spring, summer, autumn, and winter.
+			Both day and night use the weighted offset. Zero keeps the level's authored baseline.
+		</member>
+		<member name="probabilities" type="DynamicSkyWeatherProbability[]" setter="set_probabilities" getter="get_probabilities" default="[]">
+			Fallback weather weights for any season without a populated list. Resources saved before the separate seasonal lists keep using these values.
+		</member>
+		<member name="spring_weather" type="DynamicSkySeasonWeather[]" setter="set_spring_weather" getter="get_spring_weather" default="[]">
+			Spring's independently weighted weather table. Edit it while any season is active. An empty table inherits [member probabilities].
+		</member>
+		<member name="summer_weather" type="DynamicSkySeasonWeather[]" setter="set_summer_weather" getter="get_summer_weather" default="[]">
+			Summer's independently weighted weather table. Edit it while any season is active. An empty table inherits [member probabilities].
+		</member>
+		<member name="autumn_weather" type="DynamicSkySeasonWeather[]" setter="set_autumn_weather" getter="get_autumn_weather" default="[]">
+			Autumn's independently weighted weather table. Edit it while any season is active. An empty table inherits [member probabilities].
+		</member>
+		<member name="winter_weather" type="DynamicSkySeasonWeather[]" setter="set_winter_weather" getter="get_winter_weather" default="[]">
+			Winter's independently weighted weather table. Edit it while any season is active. An empty table inherits [member probabilities].
+		</member>
+		<member name="forecast_months" type="DynamicSkyClimateMonth[]" setter="set_forecast_months" getter="get_forecast_months" default="[]">
+			Twelve monthly climate definitions in calendar order, January through December. Each definition holds four temperature ranges and a weighted daily weather table.
+		</member>
+		<member name="monthly_forecast_enabled" type="bool" setter="set_monthly_forecast_enabled" getter="get_monthly_forecast_enabled" default="false">
+			Use absolute temperatures and daily weather probabilities from [member forecast_months]. The forecast needs a complete calendar table. A month without a selectable weather uses the seasonal schedule.
+		</member>
+		<member name="monthly_forecast_seed" type="int" setter="set_monthly_forecast_seed" getter="get_monthly_forecast_seed" default="0">
+			Seed for the repeatable daily forecast. The same seed and civil date produce the same temperature rank and weather draw.
+		</member>
+	</members>
+</class>

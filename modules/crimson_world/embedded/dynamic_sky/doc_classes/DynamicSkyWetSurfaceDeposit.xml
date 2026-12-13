@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWetSurfaceDeposit" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="albedo_texture" type="Texture2D">
+			Color map of the wet surface layer when available.
+		</member>
+		<member name="normal_texture" type="Texture2D">
+			Normal map of the wet surface layer.
+		</member>
+		<member name="orm_texture" type="Texture2D">
+			Texture that packs wet-layer occlusion, roughness, and metallic values in RGB.
+		</member>
+		<member name="tint" type="Color">
+			Color multiplier used while the surface is wet.
+		</member>
+		<member name="roughness" type="float">
+			Roughness the material approaches at full wetness.
+		</member>
+		<member name="metallic_scale" type="float">
+			Multiplier for the base material's metallic value when wet.
+		</member>
+		<member name="specular_scale" type="float">
+			Multiplier for the specular response when wet.
+		</member>
+		<member name="occlusion_strength" type="float">
+			Strength of the wet-layer occlusion map.
+		</member>
+		<member name="normal_strength" type="float">
+			Amount of detail supplied by the wet-layer normal map.
+		</member>
+		<member name="texture_scale" type="float">
+			Sampling scale of the wet-surface textures.
+		</member>
+		<member name="clearcoat" type="float">
+			Strength of the reflective water film on a fully wet surface.
+		</member>
+		<member name="ripple_strength" type="float">
+			Amplitude of rain-impact ripples on the wet layer.
+		</member>
+		<member name="coverage_scale" type="float">
+			Multiplier for how much of the material becomes wet.
+		</member>
+		<member name="wall_coverage" type="float">
+			Controls wetness on vertical surfaces relative to level surfaces.
+		</member>
+		<member name="dust_water_absorption" type="float">
+			Amount of water absorbed by deposited dust.
+		</member>
+	</members>
+</class>

@@ -598,6 +598,7 @@ void EditorDockManager::load_docks_from_config(Ref<ConfigFile> p_layout, const S
 		int selected_tab_idx = p_layout->get_value(p_section, DockTabContainer::get_config_key(i) + "_selected_tab_idx", -1);
 		dock_slots[i]->load_selected_tab(selected_tab_idx);
 	}
+	EditorNode::get_editor_main_screen()->restore_3d_workspace_order();
 
 	// Load SplitContainer offsets.
 
@@ -711,6 +712,22 @@ void EditorDockManager::open_dock(EditorDock *p_dock, bool p_set_current) {
 	_update_layout();
 }
 
+void EditorDockManager::move_dock_to_slot(EditorDock *p_dock, EditorDock::DockSlot p_slot) {
+	ERR_FAIL_NULL(p_dock);
+	ERR_FAIL_INDEX(p_slot, EditorDock::DOCK_SLOT_MAX);
+	ERR_FAIL_COND(!all_docks.has(p_dock));
+	if (p_dock->dock_slot_index == p_slot && !p_dock->dock_window) {
+		return;
+	}
+	if (!p_dock->is_open) {
+		p_dock->dock_slot_index = p_slot;
+		p_dock->previous_tab_index = -1;
+		return;
+	}
+	_move_dock(p_dock, dock_slots[p_slot]);
+	_update_layout();
+}
+
 void EditorDockManager::make_dock_floating(EditorDock *p_dock) {
 	ERR_FAIL_NULL(p_dock);
 	ERR_FAIL_COND_MSG(!all_docks.has(p_dock), vformat("Cannot make unknown dock '%s' floating.", p_dock->get_display_title()));
@@ -739,7 +756,7 @@ void EditorDockManager::_make_dock_visible(EditorDock *p_dock, bool p_grab_focus
 		p_dock->emit_signal("_focused");
 	}
 
-	if (!p_dock->is_visible_in_tree()) {
+	if (tab_container->get_current_tab_control() != p_dock) {
 		int tab_index = tab_container->get_tab_idx_from_control(p_dock);
 		tab_container->set_current_tab(tab_index);
 	}

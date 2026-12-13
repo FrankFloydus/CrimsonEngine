@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyInteriorAdjustments" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Camera-relative lighting, fog, and exposure in shelters and caves.
+	</brief_description>
+	<description>
+		The rig samples surrounding 3D collision in several directions from the current camera. Open shelters give a partial response. Enclosed rooms approach the full adjustments. Outdoor values are blended back as the camera leaves the interior.
+	</description>
+	<members>
+		<member name="ambient_multiplier" type="float" setter="set_ambient_multiplier" getter="get_ambient_multiplier" default="1.0">
+			Multiplier of the resolved Environment ambient energy at full interior influence.
+		</member>
+		<member name="blend_seconds" type="float" setter="set_blend_seconds" getter="get_blend_seconds" default="0.35">
+			Time in seconds to cover about 95 percent of a detection change. Zero uses the next probe result immediately.
+		</member>
+		<member name="collision_mask" type="int" setter="set_collision_mask" getter="get_collision_mask" default="1">
+			3D physics layers probed for walls and roofs. The observer's parent colliders are excluded. Zero disables collision probes.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Enables shelter detection and drives the authored adjustments for the active camera.
+		</member>
+		<member name="exposure_bias" type="float" setter="set_exposure_bias" getter="get_exposure_bias" default="0.0">
+			Exposure offset in stops at full interior influence. The offset is added to the active weather exposure bias.
+		</member>
+		<member name="fog_density_multiplier" type="float" setter="set_fog_density_multiplier" getter="get_fog_density_multiplier" default="1.0">
+			Multiplier for weather-driven distance and volumetric fog densities at full interior influence.
+		</member>
+		<member name="fog_start_offset" type="float" setter="set_fog_start_offset" getter="get_fog_start_offset" default="0.0">
+			Meters added to the integrated height-fog starting distance at full interior influence. Requires the custom Forward+ renderer.
+		</member>
+		<member name="moon_multiplier" type="float" setter="set_moon_multiplier" getter="get_moon_multiplier" default="1.0">
+			Multiplier of the resolved direct Moon energy at full interior influence.
+		</member>
+		<member name="moon_scattering_offset" type="float" setter="set_moon_scattering_offset" getter="get_moon_scattering_offset" default="0.0">
+			Energy added to the Moon's volumetric scattering at full interior influence. Negative values reduce scattering.
+		</member>
+		<member name="probe_distance" type="float" setter="set_probe_distance" getter="get_probe_distance" default="45.0">
+			Maximum reach of the shelter probes in meters from the observer.
+		</member>
+		<member name="probe_interval" type="float" setter="set_probe_interval" getter="get_probe_interval" default="0.55">
+			Seconds between collision samples. A camera switch triggers an immediate new sample.
+		</member>
+		<member name="sun_multiplier" type="float" setter="set_sun_multiplier" getter="get_sun_multiplier" default="1.0">
+			Multiplier of the resolved direct Sun energy at full interior influence.
+		</member>
+		<member name="sun_scattering_offset" type="float" setter="set_sun_scattering_offset" getter="get_sun_scattering_offset" default="0.0">
+			Energy added to the Sun's volumetric scattering at full interior influence. Negative values reduce scattering.
+		</member>
+	</members>
+</class>

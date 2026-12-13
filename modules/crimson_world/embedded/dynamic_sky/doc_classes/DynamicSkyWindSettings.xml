@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWindSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Resolves horizontal wind direction and spatially coherent gusts for all wind receivers.
+	</brief_description>
+	<methods>
+		<method name="phase_speed">
+			<return type="float" />
+			<description>
+				Returns the number of gust segments traversed per real second.
+			</description>
+		</method>
+		<method name="sample_wind">
+			<return type="Vector3" />
+			<param index="0" name="base_wind" type="Vector2" />
+			<param index="1" name="gustiness" type="float" />
+			<param index="2" name="position" type="Vector3" />
+			<param index="3" name="phase" type="float" />
+			<param index="4" name="rig" type="Node3D" />
+			<param index="5" name="direction_elapsed_seconds" type="float" default="-1.0" />
+			<description>
+				Samples wind velocity in world meters per second. The phase is an unbounded count of gust segments.
+			</description>
+		</method>
+		<method name="sample_wind_and_gust">
+			<return type="Vector4" />
+			<param index="0" name="base_wind" type="Vector2" />
+			<param index="1" name="gustiness" type="float" />
+			<param index="2" name="position" type="Vector3" />
+			<param index="3" name="phase" type="float" />
+			<param index="4" name="rig" type="Node3D" />
+			<param index="5" name="direction_elapsed_seconds" type="float" default="-1.0" />
+			<description>
+				Returns world wind velocity in XYZ and its longitudinal gust multiplier in W.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="direction_degrees" type="float" setter="set_direction_degrees" getter="get_direction_degrees" default="0.0">
+			Airflow heading clockwise from world negative Z, in degrees. Ninety flows along positive X.
+		</member>
+		<member name="direction_node" type="NodePath" setter="set_direction_node" getter="get_direction_node" default='NodePath("")'>
+			Node3D path relative to DynamicSky. Its world negative Z axis gives the direction of airflow.
+		</member>
+		<member name="direction_source" type="int" enum="DynamicSkyWindSettings.DirectionSource" setter="set_direction_source" getter="get_direction_source" default="0">
+			Selects the profile vector, a compass angle, or an authored direction node.
+		</member>
+		<member name="direction_variation_speed" type="float" setter="set_direction_variation_speed" getter="get_direction_variation_speed" default="1.0">
+			Heading variation rate. One picks a new target every twelve real seconds. Zero holds the prevailing heading.
+		</member>
+		<member name="directional_source_enabled" type="bool" setter="set_directional_source_enabled" getter="get_directional_source_enabled" default="true">
+			Sends the resolved weather wind to foliage receivers. Clouds, particles, and audio use the simulation directly.
+		</member>
+		<member name="directional_source_speed_scale" type="float" setter="set_directional_source_speed_scale" getter="get_directional_source_speed_scale" default="1.0">
+			Multiplies the wind speed sent to foliage. One uses the original speed at each receiver.
+		</member>
+		<member name="directional_source_update_period" type="float" setter="set_directional_source_update_period" getter="get_directional_source_update_period" default="0.0">
+			Seconds between foliage wind samples. Zero updates every frame.
+		</member>
+		<member name="enable_direction_variation" type="bool" setter="set_enable_direction_variation" getter="get_enable_direction_variation" default="false">
+			Slowly varies the prevailing heading around the selected direction, even with gusts disabled.
+		</member>
+		<member name="gust_intensity" type="float" setter="set_gust_intensity" getter="get_gust_intensity" default="0.45">
+			Upper limit for gust speed variation when the weather's Wind module has Gustiness set to 1.
+		</member>
+		<member name="gust_period_seconds" type="float" setter="set_gust_period_seconds" getter="get_gust_period_seconds" default="2.0">
+			Real seconds between random gust targets. This clock continues while the solar clock is paused.
+		</member>
+		<member name="gust_seed" type="int" setter="set_gust_seed" getter="get_gust_seed" default="8179">
+			Stable random gust sequence. Changing the seed creates a different sequence for this wind field.
+		</member>
+		<member name="gust_wavelength_meters" type="float" setter="set_gust_wavelength_meters" getter="get_gust_wavelength_meters" default="72.0">
+			Distance between coherent gust fronts measured along the wind direction, in meters.
+		</member>
+		<member name="gusts_enabled" type="bool" setter="set_gusts_enabled" getter="get_gusts_enabled" default="true">
+			Adds speed fluctuations and sideways turbulence to local wind. Prevailing heading variation is independent.
+		</member>
+		<member name="lateral_variation" type="float" setter="set_lateral_variation" getter="get_lateral_variation" default="0.13">
+			Sideways direction variation as a fraction of wind speed and local Gustiness.
+		</member>
+		<member name="maximum_direction_variation" type="float" setter="set_maximum_direction_variation" getter="get_maximum_direction_variation" default="60.0">
+			Maximum deviation to either side of the prevailing heading. Local gusts can add sideways movement.
+		</member>
+	</members>
+	<constants>
+		<constant name="WEATHER" value="0" enum="DirectionSource">
+			Use the wind vector resolved from the weather profile and local zones.
+		</constant>
+		<constant name="ANGLE" value="1" enum="DirectionSource">
+			Use the authored compass angle at the resolved local wind speed.
+		</constant>
+		<constant name="NODE" value="2" enum="DirectionSource">
+			Use the negative Z axis of the direction node at the resolved local wind speed.
+		</constant>
+	</constants>
+</class>

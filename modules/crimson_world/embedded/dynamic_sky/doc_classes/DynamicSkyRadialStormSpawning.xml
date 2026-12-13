@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRadialStormSpawning" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Opt-in schedule for traveling Radial Storm actors owned by one DynamicSky rig.
+	</brief_description>
+	<members>
+		<member name="direction_variation" type="float" setter="set_direction_variation" getter="get_direction_variation" default="60.0">
+			Full width of the random heading interval. At 60 degrees the route can turn up to 30 degrees either way.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Enables future automatic storms. A storm already traveling completes its normal lifecycle.
+		</member>
+		<member name="fade_fraction" type="float" setter="set_fade_fraction" getter="get_fade_fraction" default="0.2">
+			Fraction of the lifetime used by both fades together. At 0.2 each fade takes 10% of the lifetime.
+		</member>
+		<member name="first_wait_multiplier" type="float" setter="set_first_wait_multiplier" getter="get_first_wait_multiplier" default="0.5">
+			Multiplier applied to the first wait after enabling. Zero schedules the first check after 0.1 seconds.
+		</member>
+		<member name="inner_radius_fraction" type="float" setter="set_inner_radius_fraction" getter="get_inner_radius_fraction" default="0.3">
+			Authored material core fraction of the outer radius. The radial actor resolves its physical core separately.
+		</member>
+		<member name="lifetime_seconds" type="Vector2" setter="set_lifetime_seconds" getter="get_lifetime_seconds" default="Vector2(500.0, 700.0)">
+			Shortest and longest travel durations, in game-time seconds.
+		</member>
+		<member name="manual_season" type="float" setter="set_manual_season" getter="get_manual_season" default="0.0">
+			Seasonal phase when Manual is selected or the rig has no date. 0 is spring and 4 returns to spring.
+		</member>
+		<member name="meteorological_seasons" type="bool" setter="set_meteorological_seasons" getter="get_meteorological_seasons" default="true">
+			Aligns seasons near March, June, September and December starts. Disable for solstice/equinox timing.
+		</member>
+		<member name="outer_radius" type="float" setter="set_outer_radius" getter="get_outer_radius" default="13000.0">
+			Distance from the center where a scheduled storm stops influencing weather, in world meters.
+		</member>
+		<member name="probabilities" type="DynamicSkyWeatherProbability[]" setter="set_probabilities" getter="get_probabilities" default="[]">
+			Candidate weather profiles and their relative weights in spring, summer, autumn and winter.
+		</member>
+		<member name="random_seed" type="int" setter="set_random_seed" getter="get_random_seed" default="-1">
+			Fixed isolated spawn-sequence seed. A value of −1 chooses a fresh seed when the schedule starts.
+		</member>
+		<member name="route_offset" type="float" setter="set_route_offset" getter="get_route_offset" default="0.0">
+			Optional offset of the route center at a random azimuth, in world meters.
+		</member>
+		<member name="season_day_offset" type="int" setter="set_season_day_offset" getter="get_season_day_offset" default="0">
+			Advances season selection by whole days relative to the current civil date.
+		</member>
+		<member name="season_mode" type="int" setter="set_season_mode" getter="get_season_mode" enum="DynamicSkyRadialStormSpawning.SeasonMode" default="0">
+			Uses the rig's civil date, or a manually authored season.
+		</member>
+		<member name="travel_distances" type="Vector2" setter="set_travel_distances" getter="get_travel_distances" default="Vector2(25000.0, 25000.0)">
+			Distances upstream and downstream of the control point, in world meters.
+		</member>
+		<member name="wait_seconds" type="Vector2" setter="set_wait_seconds" getter="get_wait_seconds" default="Vector2(1000.0, 2000.0)">
+			Shortest and longest wait between storms, in game-time seconds.
+		</member>
+	</members>
+	<constants>
+		<constant name="RIG_DATE" value="0" enum="SeasonMode">
+			Derive the season from the rig's calendar date and latitude.
+		</constant>
+		<constant name="MANUAL" value="1" enum="SeasonMode">
+			Use the authored manual season phase.
+		</constant>
+	</constants>
+</class>

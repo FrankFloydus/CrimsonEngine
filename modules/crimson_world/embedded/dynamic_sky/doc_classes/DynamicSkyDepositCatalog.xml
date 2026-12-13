@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyDepositCatalog" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="snow" type="DynamicSkySurfaceDeposit">
+			Material maps and response used by snow deposits.
+		</member>
+		<member name="dust" type="DynamicSkySurfaceDeposit">
+			Material maps and response used by dust deposits.
+		</member>
+		<member name="wet_surface" type="DynamicSkyWetSurfaceDeposit">
+			Surface response sampled when rain or melting snow wets a material.
+		</member>
+		<member name="puddles" type="DynamicSkyPuddleDeposit">
+			Coverage and reflection settings for standing water on wet surfaces.
+		</member>
+	</members>
+</class>

@@ -770,8 +770,11 @@ Error ResourceLoaderText::load() {
 				// EOF, Done parsing.
 				error = OK;
 				if (cache_mode != ResourceFormatLoader::CACHE_MODE_IGNORE) {
-					if (!ResourceCache::has(res_path)) {
-						resource->set_path(res_path);
+					{
+						MutexLock lock(ResourceCache::lock);
+						if (!ResourceCache::has(res_path)) {
+							resource->set_path(res_path);
+						}
 					}
 					resource->set_as_translation_remapped(translation_remapped);
 				} else {
@@ -880,6 +883,7 @@ Error ResourceLoaderText::load() {
 		//get it here
 		resource = packed_scene;
 		if (cache_mode != ResourceFormatLoader::CACHE_MODE_IGNORE) {
+			MutexLock lock(ResourceCache::lock);
 			if (!ResourceCache::has(res_path)) {
 				packed_scene->set_path(res_path);
 			}

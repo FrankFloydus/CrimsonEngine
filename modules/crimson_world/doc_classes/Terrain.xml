@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Terrain" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Stores a landscape with editable terrain layers, foliage, and an optional water surface.
+	</brief_description>
+	<members>
+		<member name="auto_far_blend" type="Vector2">
+			Start and end distances in meters for transitioning to the distant automatic material blend.
+		</member>
+		<member name="auto_ground_cover_amount" type="float">
+			Amount of the legacy automatic ground-cover material blended into eligible terrain.
+		</member>
+		<member name="auto_ground_cover_material" type="BaseMaterial3D">
+			Extra material applied as mottled ground cover by the legacy automatic blend.
+		</member>
+		<member name="auto_height_blend" type="float">
+			Amount of texture height detail used to shape the legacy automatic material transitions.
+		</member>
+		<member name="auto_macro_variation" type="float">
+			Strength of broad color and pattern variation across the legacy automatic material.
+		</member>
+		<member name="auto_material_enabled" type="bool">
+			Enables the legacy rule-based terrain blend. A dedicated automatic terrain material stores its own material configuration.
+		</member>
+		<member name="auto_mud_material" type="BaseMaterial3D">
+			Material used by the legacy automatic blend in the shore band near water.
+		</member>
+		<member name="auto_pattern_scale" type="float">
+			Size in meters of the large-scale pattern used by the legacy automatic terrain blend.
+		</member>
+		<member name="auto_rock_elevation" type="Vector2">
+			Height thresholds in meters for the extra rock blend on elevated ground.
+		</member>
+		<member name="auto_rock_elevation_enabled" type="bool">
+			Allows elevated ground to receive the legacy rock material even where the slope is gentle.
+		</member>
+		<member name="auto_rock_material" type="BaseMaterial3D">
+			Material used by the legacy automatic blend on steep surfaces and eligible raised areas.
+		</member>
+		<member name="auto_shore_height" type="float">
+			Height in meters of the shore material blend above the standing water plane.
+		</member>
+		<member name="auto_slope_degrees" type="Vector2">
+			Start and end slope angles for blending the legacy rock material into steep terrain.
+		</member>
+		<member name="auto_terrain_material" type="TerrainAutoMaterial">
+			Resource that defines the materials and rules for automatically painting this terrain.
+		</member>
+		<member name="auto_transition_breakup" type="float">
+			Strength of the variation that roughens boundaries between materials in the legacy blend.
+		</member>
+		<member name="foliage_types" type="FoliageType[]">
+			Palette of paintable foliage resources. Stored placements refer to their positions in this array.
+		</member>
+		<member name="sculpt_resolution" type="int">
+			Number of heightfield quads across one terrain component. Higher values allow finer sculpting and use more storage.
+		</member>
+		<member name="show_terrain_overview" type="bool">
+			Shows the terrain overview overlay at runtime.
+		</member>
+		<member name="water_enabled" type="bool">
+			Activates the terrain's standing water surface and its water-dependent placement rules.
+		</member>
+		<member name="water_flow_map" type="Texture2D">
+			Texture encoding the direction and strength of local X/Z flow in its red and green channels.
+		</member>
+		<member name="water_flow_speed" type="float">
+			Speed in meters per second used to scale the motion from the water flow map.
+		</member>
+		<member name="water_level" type="float">
+			Height in meters of the terrain water plane in terrain coordinates.
+		</member>
+		<member name="water_profile" type="WaterProfile">
+			Clear water color, reflected light, refraction, and other optical settings for the water surface.
+		</member>
+		<member name="water_scene_reflections" type="bool">
+			Allows the standing water to reflect nearby scene geometry where supported by the renderer.
+		</member>
+	</members>
+</class>

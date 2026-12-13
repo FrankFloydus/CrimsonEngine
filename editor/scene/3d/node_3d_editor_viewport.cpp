@@ -73,10 +73,15 @@
 #include "scene/property_utils.h"
 #include "scene/resources/gradient.h"
 #include "scene/resources/immediate_mesh.h"
+#include "modules/modules_enabled.gen.h"
 #include "scene/resources/packed_scene.h"
 #include "servers/physics_3d/physics_server_3d_types.h"
 #include "servers/rendering/editor_overlay_layers.h"
 #include "servers/rendering/rendering_server.h"
+
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+#include "modules/crimson_world/crimson_landscape_spline_editor.h"
+#endif
 
 #ifndef PHYSICS_3D_DISABLED
 #include "servers/physics_3d/direct_states/physics_direct_space_state_3d.h"
@@ -2193,6 +2198,21 @@ void Node3DEditorViewport::_sinput(const Ref<InputEvent> &p_event) {
 		}
 	}
 
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+	if (_edit.mode == TRANSFORM_TRANSLATE) {
+		const Ref<InputEventKey> key = p_event;
+		if (key.is_valid() && key->is_pressed() && ED_IS_SHORTCUT("spatial_editor/cancel_transform", key)) {
+			for (const Node *node : editor_selection->get_top_selected_node_list()) {
+				if (CrimsonLandscapeSplineEditorPlugin::is_active_control_point(node)) {
+					cancel_transform();
+					get_viewport()->set_input_as_handled();
+					return;
+				}
+			}
+		}
+	}
+#endif
+
 	EditorPlugin::AfterGUIInput after = EditorPlugin::AFTER_GUI_INPUT_PASS;
 	{
 		EditorNode *en = EditorNode::get_singleton();
@@ -2613,7 +2633,11 @@ void Node3DEditorViewport::_sinput(const Ref<InputEvent> &p_event) {
 							se->gizmo->commit_subgizmos(ids, restore, false);
 							finish_transform();
 						} else {
-							if (_edit.original_mouse_pos != _edit.mouse_pos) {
+							bool commit = _edit.original_mouse_pos != _edit.mouse_pos;
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+							commit = commit || CrimsonLandscapeSplineEditorPlugin::has_control_point_connection_changes(this);
+#endif
+							if (commit) {
 								commit_transform();
 							}
 						}
@@ -5505,6 +5529,26 @@ void Node3DEditorViewport::focus_aabb() {
 	}
 }
 
+void Node3DEditorViewport::focus_aabb(const AABB &p_bounds) {
+	_disable_follow_mode();
+	focused_node_id = ObjectID();
+	_frame_bounds(p_bounds);
+}
+
+void Node3DEditorViewport::_frame_bounds(const AABB &p_bounds) {
+	const Vector3 center = p_bounds.get_center();
+	const real_t radius = p_bounds.size.length() * 0.5f;
+	const Size2 viewport_size = surface->get_size();
+	const real_t aspect = viewport_size.y > 0 ? CLAMP(viewport_size.aspect(), real_t(0.1), real_t(1.0)) : real_t(1.0);
+	const real_t half_fov_tan = Math::tan(Math::deg_to_rad(get_fov()) * 0.5f) * aspect;
+	const real_t distance = CLAMP(radius / half_fov_tan * 1.2f, real_t(get_znear() * 2.0f), real_t(get_zfar() * 0.8f));
+
+	view_3d_controller->cursor.pos_x = center.x;
+	view_3d_controller->cursor.pos_y = center.y;
+	view_3d_controller->cursor.pos_z = center.z;
+	view_3d_controller->cursor.distance = distance;
+}
+
 void Node3DEditorViewport::assign_pending_data_pointers(Node3D *p_preview_node, AABB *p_preview_bounds, AcceptDialog *p_accept) {
 	preview_node = p_preview_node;
 	preview_bounds = p_preview_bounds;
@@ -6410,6 +6454,9 @@ void Node3DEditorViewport::commit_transform() {
 		}
 	}
 
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+	CrimsonLandscapeSplineEditorPlugin::finish_control_point_move(this, undo_redo);
+#endif
 	undo_redo->commit_action();
 
 	collision_reposition = false;
@@ -6453,7 +6500,16 @@ void Node3DEditorViewport::apply_transform(Vector3 p_motion, double p_snap) {
 			}
 		} else {
 			Transform3D new_xform = _compute_transform(_edit.mode, se->original, se->original_local, p_motion, p_snap, local_coords, sp->get_rotation_edit_mode() != Node3D::ROTATION_EDIT_MODE_BASIS && _edit.plane != TRANSFORM_VIEW, is_global_view_plane);
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+			const bool spline_move = _edit.mode == TRANSFORM_TRANSLATE && CrimsonLandscapeSplineEditorPlugin::is_active_control_point(sp);
+			const Transform3D before = spline_move ? sp->get_transform() : Transform3D();
+#endif
 			_transform_gizmo_apply(se->sp, new_xform, local_coords);
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+			if (spline_move && sp->get_transform() != before) {
+				CrimsonLandscapeSplineEditorPlugin::update_control_point_connections(this, sp);
+			}
+#endif
 		}
 	}
 
@@ -6826,6 +6882,9 @@ void Node3DEditorViewport::update_transform_numeric() {
 
 // Perform cleanup after a transform operation is committed or canceled.
 void Node3DEditorViewport::finish_transform() {
+#ifdef MODULE_CRIMSON_WORLD_ENABLED
+	CrimsonLandscapeSplineEditorPlugin::finish_control_point_move(this);
+#endif
 	_edit.mode = TRANSFORM_NONE;
 	_edit.instant = false;
 	_edit.numeric_input = 0;

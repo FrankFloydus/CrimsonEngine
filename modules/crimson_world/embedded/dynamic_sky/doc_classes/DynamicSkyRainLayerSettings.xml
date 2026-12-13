@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRainLayerSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Emitter and optical controls for one authored rain distance layer.
+	</brief_description>
+	<members>
+		<member name="amount" type="int" setter="set_amount" getter="get_amount" default="8900">
+			Maximum particles in this distance layer. Emission scales with normalized rain raised to 1.7.
+		</member>
+		<member name="contact_chance" type="float" setter="set_contact_chance" getter="get_contact_chance" default="0.92">
+			Chance that a valid hit shows a contact. The near layer controls the surface sampler, and the middle layer controls spray.
+		</member>
+		<member name="contact_surface_offset" type="float" setter="set_contact_surface_offset" getter="get_contact_surface_offset" default="0.004">
+			Lift along the surface normal from the reconstructed contact point, in meters.
+		</member>
+		<member name="drop_scale_range" type="Vector2" setter="set_drop_scale_range" getter="get_drop_scale_range" default="Vector2(0.833, 1.167)">
+			Minimum and maximum random sprite scale before velocity and exposure stretching.
+		</member>
+		<member name="fall_speed_range" type="Vector2" setter="set_fall_speed_range" getter="get_fall_speed_range" default="Vector2(4.875, 9.0)">
+			Minimum and maximum downward speed in meters per second.
+		</member>
+		<member name="lifetime" type="float" setter="set_lifetime" getter="get_lifetime" default="1.53">
+			Particle lifetime in seconds. Use a lifetime long enough to cross the authored vertical volume.
+		</member>
+		<member name="minimum_pixel_width" type="float" setter="set_minimum_pixel_width" getter="get_minimum_pixel_width" default="1.25">
+			Minimum raster coverage before opacity compensation for thin streaks at a distance.
+		</member>
+		<member name="opacity" type="float" setter="set_opacity" getter="get_opacity" default="0.34">
+			Base optical alpha before the streak profile, depth fades, transmission, and storm boost.
+		</member>
+		<member name="refraction_pixels" type="float" setter="set_refraction_pixels" getter="get_refraction_pixels" default="0.82">
+			Screen-color displacement across the streak in pixels.
+		</member>
+		<member name="shutter_seconds" type="float" setter="set_shutter_seconds" getter="get_shutter_seconds" default="0.024">
+			Exposure time used to stretch streaks along their projected velocity.
+		</member>
+		<member name="spawn_half_height" type="float" setter="set_spawn_half_height" getter="get_spawn_half_height" default="3.8">
+			Half the vertical spawn volume, in meters.
+		</member>
+		<member name="spawn_radii" type="Vector2" setter="set_spawn_radii" getter="get_spawn_radii" default="Vector2(0.0, 13.6)">
+			Inner and outer radii of the horizontal spawn annulus, in meters.
+		</member>
+		<member name="sprite_width" type="float" setter="set_sprite_width" getter="get_sprite_width" default="0.009">
+			Unscaled streak width in meters. The shader preserves subpixel opacity as it expands coverage.
+		</member>
+		<member name="storm_opacity_boost" type="float" setter="set_storm_opacity_boost" getter="get_storm_opacity_boost" default="0.0">
+			Additional opacity multiplier at full storm deflection.
+		</member>
+		<member name="storm_shutter_boost" type="float" setter="set_storm_shutter_boost" getter="get_storm_shutter_boost" default="0.0">
+			Additional exposure-time multiplier at full storm deflection.
+		</member>
+		<member name="storm_spray_contact" type="bool" setter="set_storm_spray_contact" getter="get_storm_spray_contact" default="false">
+			Multiplies contact chance by storm strength for this layer's spray sub-emitter.
+		</member>
+		<member name="surface_fade_distance" type="float" setter="set_surface_fade_distance" getter="get_surface_fade_distance" default="0.01">
+			Distance over which streaks soften against opaque scene depth.
+		</member>
+		<member name="tint" type="Color" setter="set_tint" getter="get_tint" default="Color(0.69, 0.75, 0.79, 1.0)">
+			Scattered rain color. Opacity is authored separately.
+		</member>
+		<member name="transmission_weight" type="float" setter="set_transmission_weight" getter="get_transmission_weight" default="0.67">
+			Strength of the sampled opaque backdrop in the drop's transmitted light.
+		</member>
+		<member name="vertical_offset" type="float" setter="set_vertical_offset" getter="get_vertical_offset" default="4.1">
+			Local height above the followed camera. The middle and far layers measure their offsets from the near emitter.
+		</member>
+		<member name="view_depth_range" type="Vector4" setter="set_view_depth_range" getter="get_view_depth_range" default="Vector4(0.40, 0.85, 8.9, 14.5)">
+			Near fade start/end and far fade start/end, in view-space meters (X/Y/Z/W).
+		</member>
+		<member name="visibility_aabb" type="AABB" setter="set_visibility_aabb" getter="get_visibility_aabb" default="AABB(Vector3(-31, -20, -31), Vector3(62, 31, 62))">
+			Local particle bounds in meters. Enlarge these when extending the spawn volume or travel.
+		</member>
+	</members>
+</class>

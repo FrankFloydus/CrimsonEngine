@@ -347,7 +347,9 @@ void EditorRunBar::_run_scene(const String &p_scene_path, const Vector<String> &
 		} break;
 	}
 
-	EditorNode::get_singleton()->try_autosave();
+	if (EditorNode::get_singleton()->try_autosave() != OK) {
+		return;
+	}
 	if (!EditorNode::get_singleton()->call_build()) {
 		return;
 	}
@@ -375,7 +377,9 @@ void EditorRunBar::_run_scene(const String &p_scene_path, const Vector<String> &
 }
 
 void EditorRunBar::_run_native(const Ref<EditorExportPreset> &p_preset) {
-	EditorNode::get_singleton()->try_autosave();
+	if (EditorNode::get_singleton()->try_autosave() != OK) {
+		return;
+	}
 
 	if (run_native->is_deploy_debug_remote_enabled()) {
 		stop_playing();

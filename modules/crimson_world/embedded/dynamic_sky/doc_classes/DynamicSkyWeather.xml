@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWeather" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Editable targets for one weather condition, organized into optional weather modules.
+	</brief_description>
+	<methods>
+		<method name="sample">
+			<return type="Dictionary" />
+			<description>
+				Returns the effective channels used by weather transitions and zones.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="temperature_offset" type="float" setter="set_temperature_offset" getter="get_temperature_offset" default="0.0">
+			Air-temperature change from the clear-condition cycle, in degrees Celsius.
+		</member>
+		<member name="clouds" type="DynamicSkyWeatherClouds" setter="set_clouds" getter="get_clouds" default="null">
+			Cloud coverage and daylight cloud lighting for this weather.
+		</member>
+		<member name="fog" type="DynamicSkyWeatherFog" setter="set_fog" getter="get_fog" default="null">
+			Distance fog and normalized atmospheric fog for this weather.
+		</member>
+		<member name="rain_module" type="DynamicSkyWeatherRain" setter="set_rain_module" getter="get_rain_module" default="null">
+			Rainfall intensity for this weather.
+		</member>
+		<member name="snow_module" type="DynamicSkyWeatherSnow" setter="set_snow_module" getter="get_snow_module" default="null">
+			Snowfall and surface accumulation for this weather.
+		</member>
+		<member name="dust_module" type="DynamicSkyWeatherDust" setter="set_dust_module" getter="get_dust_module" default="null">
+			Airborne dust intensity for this weather.
+		</member>
+		<member name="wind_module" type="DynamicSkyWeatherWind" setter="set_wind_module" getter="get_wind_module" default="null">
+			Horizontal wind and gustiness for this weather.
+		</member>
+		<member name="lightning" type="DynamicSkyWeatherLightning" setter="set_lightning" getter="get_lightning" default="null">
+			Automatic lightning and distant cloud flashes for this weather.
+		</member>
+		<member name="audio_clips" type="DynamicSkyWeatherAudioClips" setter="set_audio_clips" getter="get_audio_clips" default="null">
+			Optional recording overrides for each weather bed and thunder. Looping beds use the dominant weather at the observer. Thunder uses the dominant weather at the lightning strike. An empty pair inherits the rig's recordings.
+		</member>
+		<member name="thunder_sound" type="AudioStream" setter="set_thunder_sound" getter="get_thunder_sound" default="null" deprecated="Assign Thunder in [member audio_clips].">
+			Legacy thunder override used when the weather has no Thunder recording in [member audio_clips].
+		</member>
+		<member name="sky_modifier" type="DynamicSkyModifier" setter="set_sky_modifier" getter="get_sky_modifier" default="null">
+			Optional sky adjustments blended by this preset's global or local weather influence.
+		</member>
+		<member name="snow_coverage_without_module" type="float" setter="set_snow_coverage_without_module" getter="get_snow_coverage_without_module" default="1.0">
+			Accumulation limit for older presets that set a limit without enabling snowfall.
+		</member>
+		<member name="cloud_coverage" type="float" setter="set_cloud_coverage" getter="get_cloud_coverage" default="0.0">
+			Cloud coverage, from a clear sky to a continuous cloud layer.
+		</member>
+		<member name="daylight_cloud_transport" type="float" setter="set_daylight_cloud_transport" getter="get_daylight_cloud_transport" default="0.0">
+			Blends in source-calibrated atmosphere scattering and material emission inside daylight volumetric clouds.
+			Zero retains the sky material's ordinary cloud lighting. Camera exposure and scene lights remain authored separately.
+		</member>
+		<member name="fog_density" type="float" setter="set_fog_density" getter="get_fog_density" default="0.0">
+			Exponential distance fog density. Zero disables distance fog.
+		</member>
+		<member name="fog_height_falloff" type="float" setter="set_fog_height_falloff" getter="get_fog_height_falloff" default="0.0">
+			Integrated fog's vertical extinction falloff in inverse meters. Zero gives uniform density with altitude.
+			Used when the DynamicSky rig drives native height fog from this weather profile.
+		</member>
+		<member name="fog_start_distance" type="float" setter="set_fog_start_distance" getter="get_fog_start_distance" default="0.0">
+			Fog-free distance along each camera ray, in meters, before native integrated fog begins.
+			Used when the DynamicSky rig drives native height fog from this weather profile.
+		</member>
+		<member name="fog_amount" type="float" setter="set_fog_amount" getter="get_fog_amount" default="0.0">
+			Normalized weather fog strength for atmospheric effects, from zero to source Fog 10.
+			The separate exponential fog density controls distance visibility.
+		</member>
+		<member name="rain" type="float" setter="set_rain" getter="get_rain" default="0.0">
+			Rain emission as a fraction of the saved rain emitter's maximum.
+		</member>
+		<member name="rain_dust_wash" type="float" setter="set_rain_dust_wash" getter="get_rain_dust_wash" default="1.0">
+			Multiplier for rain's removal of deposited dust.
+		</member>
+		<member name="snow" type="float" setter="set_snow" getter="get_snow" default="0.0">
+			Snow emission as a fraction of the saved snow emitter's maximum.
+		</member>
+		<member name="snow_coverage_limit" type="float" setter="set_snow_coverage_limit" getter="get_snow_coverage_limit" default="1.0">
+			Coverage this weather can build on a bare surface. Existing snow melts through temperature.
+		</member>
+		<member name="dust" type="float" setter="set_dust" getter="get_dust" default="0.0">
+			Airborne dust concentration as a fraction of the dust emitter's maximum.
+		</member>
+		<member name="wind" type="Vector2" setter="set_wind" getter="get_wind" default="Vector2(0, 0)">
+			Horizontal wind in meters per second along world X and Z.
+		</member>
+		<member name="gustiness" type="float" setter="set_gustiness" getter="get_gustiness" default="0.0">
+			Amount of local variation around the horizontal wind velocity.
+		</member>
+		<member name="lightning_rate" type="float" setter="set_lightning_rate" getter="get_lightning_rate" default="0.0">
+			Mean number of automatic lightning events with a visible channel per real minute.
+		</member>
+		<member name="sheet_lightning_rate" type="float" setter="set_sheet_lightning_rate" getter="get_sheet_lightning_rate" default="0.0">
+			Mean number of obscured cloud flashes with delayed thunder per real minute.
+		</member>
+	</members>
+</class>

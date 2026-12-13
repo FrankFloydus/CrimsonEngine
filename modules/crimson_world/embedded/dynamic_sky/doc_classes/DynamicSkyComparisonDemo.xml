@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyComparisonDemo" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="comparison_msaa" type="int">
+			Multisample antialiasing applied to the comparison viewport.
+		</member>
+		<member name="preview_day_length_seconds" type="float">
+			Length of the demonstration's daylight cycle in real seconds.
+		</member>
+		<member name="weather_transition_seconds" type="float">
+			Seconds to blend the selected weather in the comparison.
+		</member>
+		<member name="camera_speed" type="float">
+			Movement speed of the comparison camera.
+		</member>
+		<member name="look_sensitivity" type="float">
+			Scales mouse rotation of the comparison camera.
+		</member>
+		<member name="simulate_source_material_timing" type="bool">
+			Uses the configured source timings for the material accumulation comparison.
+		</member>
+		<member name="source_snow_build_seconds" type="float">
+			Reference duration for snow to accumulate on example materials.
+		</member>
+		<member name="source_snow_melt_seconds" type="float">
+			Reference duration for accumulated snow to melt.
+		</member>
+		<member name="source_wetting_seconds" type="float">
+			Reference duration for rain to wet the example materials.
+		</member>
+		<member name="source_drying_seconds" type="float">
+			Reference duration for wetness to dry.
+		</member>
+		<member name="source_snow_melt_wetness" type="float">
+			Wetness contributed by melted snow in the comparison.
+		</member>
+		<member name="animate_small_sphere" type="bool">
+			Animates the small comparison sphere along its inspection orbit.
+		</member>
+		<member name="sphere_orbit_radius" type="float">
+			Radius of the small comparison sphere's orbit.
+		</member>
+		<member name="sphere_orbit_speed" type="float">
+			Speed of the small comparison sphere around its orbit.
+		</member>
+	</members>
+</class>

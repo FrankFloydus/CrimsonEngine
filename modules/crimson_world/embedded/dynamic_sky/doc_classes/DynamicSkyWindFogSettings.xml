@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyWindFogSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Selects the near-camera wind fog and authors its depth-aware ray integration.
+	</brief_description>
+	<members>
+		<member name="blizzard_amount" type="float" setter="set_blizzard_amount" getter="get_blizzard_amount" default="0.56">
+			Legacy Post Process wind fog amount in windblown snow.
+		</member>
+		<member name="calibrate_daylight_dust" type="bool" setter="set_calibrate_daylight_dust" getter="get_calibrate_daylight_dust" default="false">
+			Matches daylight sky and distance-fog scattering in heavy dust when using Sky Atmosphere.
+		</member>
+		<member name="daylight_dust_scattering" type="float" setter="set_daylight_dust_scattering" getter="get_daylight_dust_scattering" default="1.55">
+			Multiplies the scene fog light scattered by nearby dust in daylight. Dust Amount controls its density. This controls the moving mist independently of distance fog and fades toward the night response at dusk.
+		</member>
+		<member name="density_variation" type="float" setter="set_density_variation" getter="get_density_variation" default="0.83">
+			Strength of the moving density pockets. Zero gives uniform fog.
+		</member>
+		<member name="dry_wind_amount" type="float" setter="set_dry_wind_amount" getter="get_dry_wind_amount" default="0.09">
+			Maximum Legacy Post Process haze from strong dry wind.
+		</member>
+		<member name="dust_amount" type="float" setter="set_dust_amount" getter="get_dust_amount" default="0.70">
+			Depth-integrated wind fog amount in a full dust storm.
+		</member>
+		<member name="dust_fog_lighting" type="DynamicSkyDustFogLighting" setter="set_dust_fog_lighting" getter="get_dust_fog_lighting" default="null">
+			Solar and lunar lighting for dense dust in Dynamic 2D with Sky Atmosphere. Clear the profile to use the distance fog color from the rig.
+		</member>
+		<member name="extinction_per_meter" type="float" setter="set_extinction_per_meter" getter="get_extinction_per_meter" default="0.12">
+			Legacy extinction per meter. Source fog scales additive scattering relative to the 0.12 default.
+		</member>
+		<member name="intensity_scale" type="float" setter="set_intensity_scale" getter="get_intensity_scale" default="1.0">
+			Overall multiplier for screen-space wind fog. Zero disables its contribution.
+		</member>
+		<member name="mode" type="int" enum="DynamicSkyWindFogSettings.Mode" setter="set_mode" getter="get_mode" default="0">
+			Chooses the local fog path and, in Source Snow and Dust, enables the finite dust particle field.
+		</member>
+		<member name="noise_scale_meters" type="float" setter="set_noise_scale_meters" getter="get_noise_scale_meters" default="20.0">
+			World-space size of broad fog structures, in meters.
+		</member>
+		<member name="rain_amount" type="float" setter="set_rain_amount" getter="get_rain_amount" default="0.1372">
+			Legacy Post Process wind fog amount in rain.
+		</member>
+		<member name="sample_step_meters" type="float" setter="set_sample_step_meters" getter="get_sample_step_meters" default="1.2">
+			Distance between density samples. Smaller values preserve more detail, at greater GPU cost.
+		</member>
+		<member name="storm_amount" type="float" setter="set_storm_amount" getter="get_storm_amount" default="0.3967">
+			Legacy Post Process wind fog amount in strong wind and heavy rain.
+		</member>
+		<member name="trace_distance_meters" type="float" setter="set_trace_distance_meters" getter="get_trace_distance_meters" default="18.0">
+			Maximum distance from the camera for integrated fog, in meters.
+		</member>
+	</members>
+	<constants>
+		<constant name="VOLUMETRIC" value="0" enum="Mode">
+			Uses the existing lit, moving FogVolume in Forward+.
+		</constant>
+		<constant name="POST_PROCESS" value="1" enum="Mode">
+			Integrates moving world-space fog along the visible scene rays.
+		</constant>
+		<constant name="DISABLED" value="2" enum="Mode">
+			Disables the local haze. Distant environment fog remains independently authored.
+		</constant>
+		<constant name="SOURCE_SNOW" value="3" enum="Mode">
+			Uses additive, depth-bounded wind fog in snowfall and the lit volume in other weather.
+		</constant>
+		<constant name="SOURCE_SNOW_AND_DUST" value="4" enum="Mode">
+			Uses depth-bounded fog in snow and dust, with separate drifting dust cards and spots.
+		</constant>
+	</constants>
+</class>

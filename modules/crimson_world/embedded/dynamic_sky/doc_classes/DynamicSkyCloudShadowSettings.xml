@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyCloudShadowSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Authored directional cloud-shadow projection, sampling, and refresh settings.
+	</brief_description>
+	<members>
+		<member name="enabled" type="bool" setter="set_enabled" getter="get_enabled" default="false">
+			Projects cloud shadows in Forward+ on Godot builds with directional projectors.
+		</member>
+		<member name="map_size_meters" type="float" setter="set_map_size_meters" getter="get_map_size_meters" default="6000.0">
+			Width of the square shadow map measured perpendicular to sunlight, in meters.
+		</member>
+		<member name="resolution" type="int" setter="set_resolution" getter="get_resolution" default="192">
+			Number of texels per map side. Higher resolutions retain finer cloud-shadow edges.
+		</member>
+		<member name="updates_per_second" type="float" setter="set_updates_per_second" getter="get_updates_per_second" default="10.0">
+			Maximum regular shadow-map refreshes per real second. Large camera or sun jumps refresh immediately.
+		</member>
+		<member name="samples_per_ray" type="int" setter="set_samples_per_ray" getter="get_samples_per_ray" default="12">
+			Density samples along each light ray through volumetric clouds.
+		</member>
+		<member name="shadow_strength" type="float" setter="set_shadow_strength" getter="get_shadow_strength" default="1.0">
+			Amount of direct-light extinction to apply. One uses the full physical transmission.
+		</member>
+	</members>
+</class>

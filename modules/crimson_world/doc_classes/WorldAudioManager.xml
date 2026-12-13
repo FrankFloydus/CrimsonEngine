@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldAudioManager" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Plays sound descriptors and coordinates the listener's music and acoustics.
+	</brief_description>
+	<description>
+		The game autoloads this node as [code]GameAudio[/code]. Sound and music calls return tokens that can be used to stop a voice or to release a music context. Music, weather, ambience, and sound effects use separate mixer buses. The acoustic profile applies its reverb to ambience and sound effects.
+	</description>
+	<methods>
+		<method name="clear_acoustic_space">
+			<return type="void" />
+			<param index="0" name="owner" type="Object" />
+			<description>
+				Removes the acoustic space submitted by [param owner]. The listener blends toward the next applicable space or the base space.
+			</description>
+		</method>
+		<method name="get_active_acoustic_space" qualifiers="const">
+			<return type="WorldAcousticSpaceProfile" />
+			<description>
+				Returns the profile the mixer is currently blending toward, or [code]null[/code] outdoors.
+			</description>
+		</method>
+		<method name="get_active_music" qualifiers="const">
+			<return type="WorldMusicType" />
+			<description>
+				Returns the highest-priority music type, or [code]null[/code] when no music context has been assigned.
+			</description>
+		</method>
+		<method name="get_active_sound_count" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the number of descriptor voices, including voices that are fading out.
+			</description>
+		</method>
+		<method name="is_sound_active" qualifiers="const">
+			<return type="bool" />
+			<param index="0" name="token" type="int" />
+			<description>
+				Returns [code]true[/code] while the voice identified by [param token] still exists.
+			</description>
+		</method>
+		<method name="play_sound">
+			<return type="int" />
+			<param index="0" name="descriptor" type="WorldSoundDescriptor" />
+			<param index="1" name="bus_override" type="StringName" default="&amp;&quot;&quot;" />
+			<param index="2" name="gain_offset_db" type="float" default="0.0" />
+			<description>
+				Plays a non-spatial voice and returns its token. An empty [param bus_override] uses the descriptor's bus. [param gain_offset_db] is added to the authored level. A return value of [code]0[/code] means the voice could not start.
+			</description>
+		</method>
+		<method name="play_sound_at">
+			<return type="int" />
+			<param index="0" name="descriptor" type="WorldSoundDescriptor" />
+			<param index="1" name="position" type="Vector3" />
+			<param index="2" name="bus_override" type="StringName" default="&amp;&quot;&quot;" />
+			<param index="3" name="gain_offset_db" type="float" default="0.0" />
+			<param index="4" name="start_position" type="float" default="0.0" />
+			<description>
+				Plays a spatial voice at the global [param position] using the descriptor's attenuation settings. [param start_position] is the initial playback offset in seconds. Bus, gain, and return values follow [method play_sound].
+			</description>
+		</method>
+		<method name="pop_music">
+			<return type="void" />
+			<param index="0" name="token" type="int" />
+			<description>
+				Releases the music context identified by [param token]. The next context takes over according to its priority and fade duration.
+			</description>
+		</method>
+		<method name="push_music">
+			<return type="int" />
+			<param index="0" name="type" type="WorldMusicType" />
+			<description>
+				Adds a music context and returns its token for [method pop_music]. Lower [member WorldMusicType.priority] values have precedence. The most recently added context wins a priority tie.
+			</description>
+		</method>
+		<method name="set_acoustic_space">
+			<return type="void" />
+			<param index="0" name="owner" type="Object" />
+			<param index="1" name="profile" type="WorldAcousticSpaceProfile" />
+			<param index="2" name="priority" type="int" default="0" />
+			<description>
+				Submits an acoustic space for [param owner]. Higher [param priority] values take precedence. Clear it by passing a [code]null[/code] [param profile] or calling [method clear_acoustic_space].
+			</description>
+		</method>
+		<method name="set_base_acoustic_space">
+			<return type="void" />
+			<param index="0" name="profile" type="WorldAcousticSpaceProfile" />
+			<description>
+				Sets the default acoustic profile used outside local acoustic spaces. A [code]null[/code] profile gives dry output.
+			</description>
+		</method>
+		<method name="set_base_music">
+			<return type="void" />
+			<param index="0" name="type" type="WorldMusicType" />
+			<description>
+				Sets persistent music for the current context, typically exploration. Pass [code]null[/code] to clear it. Local or gameplay music still resolves by priority.
+			</description>
+		</method>
+		<method name="set_sound_gain">
+			<return type="void" />
+			<param index="0" name="token" type="int" />
+			<param index="1" name="gain_offset_db" type="float" />
+			<description>
+				Adjusts the specified voice by [param gain_offset_db] decibels relative to its descriptor's authored level.
+			</description>
+		</method>
+		<method name="set_sound_position">
+			<return type="void" />
+			<param index="0" name="token" type="int" />
+			<param index="1" name="position" type="Vector3" />
+			<description>
+				Moves the specified spatial voice to a new global position.
+			</description>
+		</method>
+		<method name="stop_sound">
+			<return type="void" />
+			<param index="0" name="token" type="int" />
+			<param index="1" name="fade_seconds" type="float" default="0.0" />
+			<description>
+				Stops the specified voice. A positive [param fade_seconds] fades the voice to silence before releasing it.
+			</description>
+		</method>
+	</methods>
+	<signals>
+		<signal name="acoustic_space_changed">
+			<param index="0" name="profile" type="WorldAcousticSpaceProfile" />
+			<description>
+				Emitted when the listener starts blending toward a different acoustic profile.
+			</description>
+		</signal>
+		<signal name="music_context_changed">
+			<param index="0" name="type" type="WorldMusicType" />
+			<description>
+				Emitted when the highest-priority music context changes.
+			</description>
+		</signal>
+	</signals>
+</class>

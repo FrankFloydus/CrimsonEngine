@@ -112,6 +112,7 @@ void TabContainer::_notification(int p_what) {
 
 			int tab_index = 0;
 			int tab_cur = tab_bar->get_current_tab();
+			Control *current_content = _get_tab_content(get_current_tab_control());
 			for (int i = 0; i < get_child_count(); i++) {
 				Node *child_node = get_child(i);
 				Window *child_wnd = Object::cast_to<Window>(child_node);
@@ -134,7 +135,11 @@ void TabContainer::_notification(int p_what) {
 					AccessibilityServer::get_singleton()->update_add_related_controls(tab, panel);
 					AccessibilityServer::get_singleton()->update_add_related_labeled_by(panel, tab);
 					AccessibilityServer::get_singleton()->update_set_flag(panel, AccessibilityServerEnums::AccessibilityFlags::FLAG_HIDDEN, tab_index != tab_cur);
-					AccessibilityServer::get_singleton()->update_add_child(panel, child_node->get_accessibility_element());
+					if (tab_index == tab_cur && current_content) {
+						AccessibilityServer::get_singleton()->update_add_child(panel, current_content->get_accessibility_element());
+					} else if (control != current_content) {
+						AccessibilityServer::get_singleton()->update_add_child(panel, control->get_accessibility_element());
+					}
 
 					tab_index++;
 				}
@@ -317,7 +322,7 @@ void TabContainer::_repaint_internal() {
 	}
 
 	updating_visibility = true;
-	Control *current_control = get_current_tab_control();
+	Control *current_control = _get_tab_content(get_current_tab_control());
 	// First hide all non-current controls, so that visibility order does not depend on tab order.
 	for (Control *c : _get_tab_controls()) {
 		if (c != current_control) {

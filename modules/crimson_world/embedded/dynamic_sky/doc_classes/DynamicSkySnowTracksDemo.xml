@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkySnowTracksDemo" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="orbit_radius_meters" type="float">
+			Distance of the demo camera from its orbit center, in meters.
+		</member>
+		<member name="orbit_speed_degrees" type="float">
+			Angular speed of the demo camera's orbit, in degrees per second.
+		</member>
+	</members>
+</class>

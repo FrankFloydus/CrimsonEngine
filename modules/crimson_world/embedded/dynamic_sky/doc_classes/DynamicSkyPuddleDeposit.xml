@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyPuddleDeposit" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="coverage_texture" type="Texture2D">
+			Texture used to vary where standing water can collect on the surface.
+		</member>
+		<member name="normal_texture" type="Texture2D">
+			Normal map used for the base puddle surface.
+		</member>
+		<member name="tint" type="Color">
+			Color multiplier for the puddle surface.
+		</member>
+		<member name="roughness" type="float">
+			Controls how sharp or diffuse puddle reflections look.
+		</member>
+		<member name="specular" type="float">
+			Strength of the puddle's specular response.
+		</member>
+		<member name="normal_strength" type="float">
+			Amplitude of normal-map distortion on the puddle.
+		</member>
+		<member name="normal_scale" type="float">
+			Sampling scale of the puddle normal map.
+		</member>
+		<member name="ripple_strength" type="float">
+			Strength of the rain-ripple normal distortion.
+		</member>
+		<member name="ripple_scale" type="float">
+			Sampling scale of the ripple pattern.
+		</member>
+		<member name="coverage_scale" type="float">
+			Multiplier for the amount of surface eligible for puddle coverage.
+		</member>
+		<member name="pattern_scale" type="float">
+			Sampling scale of the puddle mask.
+		</member>
+		<member name="coverage_threshold" type="float">
+			Cutoff that separates puddle areas from ordinary wet ground.
+		</member>
+		<member name="cavity_bias" type="float">
+			Favors collecting water in lower regions of the material height pattern.
+		</member>
+	</members>
+</class>

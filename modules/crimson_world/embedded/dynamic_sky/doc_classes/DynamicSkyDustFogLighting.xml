@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyDustFogLighting" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Supplies separate solar and lunar radiance curves for the height fog in dense dust.
+	</brief_description>
+	<methods>
+		<method name="sample_radiance">
+			<return type="Color" />
+			<param index="0" name="sun_elevation" type="float" />
+			<param index="1" name="moon_elevation" type="float" />
+			<param index="2" name="sun_energy" type="float" />
+			<param index="3" name="moon_energy" type="float" />
+			<param index="4" name="dust_tint" type="Color" />
+			<description>
+				Returns linear fog radiance so blending with the Environment fog preserves the authored light energy.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="lunar_scattering" type="Gradient" setter="set_lunar_scattering" getter="get_lunar_scattering" default="null">
+			Fog radiance from a full Moon. The left edge is the horizon and the right edge is the zenith.
+		</member>
+		<member name="night_ambient" type="Color" setter="set_night_ambient" getter="get_night_ambient" default="Color.BLACK">
+			Ambient fog color during darkness when the Moon contributes no light.
+		</member>
+		<member name="solar_scattering" type="Gradient" setter="set_solar_scattering" getter="get_solar_scattering" default="null">
+			Fog radiance from the Sun. The center is the horizon, with the highest elevation at the right.
+		</member>
+	</members>
+</class>

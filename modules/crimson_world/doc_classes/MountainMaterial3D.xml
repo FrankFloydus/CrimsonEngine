@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="MountainMaterial3D" inherits="Material" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Triplanar rock and snow material for procedural mountain surfaces.
+	</brief_description>
+	<members>
+		<member name="rock_albedo_texture" type="Texture2D">
+			Albedo texture for the rock layer, projected across the mountain in three directions.
+		</member>
+		<member name="rock_base_color" type="Color">
+			Base rock color multiplied by the rock albedo texture when one is assigned.
+		</member>
+		<member name="rock_normal_scale" type="float">
+			Intensity of the rock normal texture. Zero removes its effect.
+		</member>
+		<member name="rock_normal_texture" type="Texture2D">
+			Tangent-space normal texture for the rock layer.
+		</member>
+		<member name="rock_repeat_metres" type="float">
+			Distance in meters covered by one repeat of the rock textures.
+		</member>
+		<member name="rock_roughness" type="float">
+			Roughness of the rock layer. Lower values produce sharper highlights.
+		</member>
+		<member name="rock_roughness_texture" type="Texture2D">
+			Texture that varies rock roughness across the mountain.
+		</member>
+		<member name="snow_albedo_texture" type="Texture2D">
+			Albedo texture for the material's snow layer.
+		</member>
+		<member name="snow_base_color" type="Color">
+			Base snow color multiplied by the snow albedo texture when one is assigned.
+		</member>
+		<member name="snow_enabled" type="bool">
+			Enables the material's snow layer on snow-covered parts of the mountain.
+		</member>
+		<member name="snow_normal_scale" type="float">
+			Intensity of the snow normal texture. Zero removes its effect.
+		</member>
+		<member name="snow_normal_texture" type="Texture2D">
+			Tangent-space normal texture for the snow layer.
+		</member>
+		<member name="snow_repeat_metres" type="float">
+			Distance in meters covered by one repeat of the snow textures.
+		</member>
+		<member name="snow_roughness" type="float">
+			Roughness of the snow layer. Lower values produce sharper highlights.
+		</member>
+		<member name="snow_roughness_texture" type="Texture2D">
+			Texture that varies snow roughness across the mountain.
+		</member>
+	</members>
+</class>

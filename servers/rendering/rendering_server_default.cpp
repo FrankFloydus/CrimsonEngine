@@ -437,10 +437,24 @@ void RenderingServerDefault::set_physics_interpolation_enabled(bool p_enabled) {
 /* EVENT QUEUING */
 
 void RenderingServerDefault::sync() {
+#if defined(TOOLS_ENABLED) && defined(RD_ENABLED)
+	RenderingDevice *device = RenderingDevice::get_singleton();
+#endif
 	if (create_thread) {
+#if defined(TOOLS_ENABLED) && defined(RD_ENABLED)
+		if (device && device->has_independent_buffer_readbacks()) {
+			command_queue.push_and_sync(device, &RenderingDevice::reap_independent_buffer_readbacks);
+			return;
+		}
+#endif
 		command_queue.sync();
 	} else {
 		command_queue.flush_all(); // Flush all pending from other threads.
+#if defined(TOOLS_ENABLED) && defined(RD_ENABLED)
+		if (device && device->has_independent_buffer_readbacks()) {
+			device->reap_independent_buffer_readbacks();
+		}
+#endif
 	}
 }
 

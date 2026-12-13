@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldAcousticSpaceProfile" inherits="Resource" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Combines environmental reverb and an ambience bed.
+	</brief_description>
+	<description>
+		Assign a profile to an acoustic zone or as the audio manager's base space. Use shared profiles for rooms or outdoor areas with similar acoustics.
+	</description>
+	<members>
+		<member name="ambience" type="WorldSoundDescriptor" setter="set_ambience" getter="get_ambience">
+			Optional ambience sound that fades in while this space is active. Enable [member WorldSoundDescriptor.loop] for a continuous bed.
+		</member>
+		<member name="reverb" type="WorldReverbProfile" setter="set_reverb" getter="get_reverb">
+			Reverb settings for this space. Leave empty to turn off the space's reverberation.
+		</member>
+	</members>
+</class>

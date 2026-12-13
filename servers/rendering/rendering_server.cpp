@@ -3715,6 +3715,11 @@ void RenderingServer::init() {
 	GLOBAL_DEF(PropertyInfo(Variant::INT, "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", PROPERTY_HINT_ENUM, "Hard (Fastest),Soft Very Low (Faster),Soft Low (Fast),Soft Medium (Average),Soft High (Slow),Soft Ultra (Slowest)"), 2);
 	GLOBAL_DEF("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile", 0);
 	GLOBAL_DEF("rendering/lights_and_shadows/directional_shadow/16_bits", true);
+	GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/fixed_sample_mask", false);
+	GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/screen_space_resolve", false);
+	GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/screen_space_resolve_receiver_normal", false);
+	GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/screen_space_resolve_temporal", false);
+	GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/stable_pcf_kernel", false);
 
 	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/lights_and_shadows/multi_bounce_occlusion/enabled"), false);
 

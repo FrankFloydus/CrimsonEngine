@@ -37,6 +37,7 @@
 #include "editor/plugins/editor_plugin.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
 #include "editor/script/script_editor_plugin.h"
+#include "editor/settings/editor_command_palette.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 
@@ -134,6 +135,76 @@ bool EditorMainScreen::can_switch_dock() const {
 	}
 	EditorDock *dock = get_dock(get_current_tab());
 	return dock->is_allow_switch_screen();
+}
+
+Control *EditorMainScreen::_get_tab_content(Control *p_tab) const {
+	Node3DEditor *editor_3d = Node3DEditor::get_singleton();
+	if (editor_3d && editor_3d->get_parent() == this && workspaces_3d.has(Object::cast_to<EditorDock>(p_tab))) {
+		return editor_3d;
+	}
+	return p_tab;
+}
+
+bool EditorMainScreen::is_3d_workspace_active() const {
+	return workspaces_3d.has(Object::cast_to<EditorDock>(get_current_tab_control()));
+}
+
+void EditorMainScreen::register_3d_workspaces() {
+	const struct {
+		const char *name;
+		const char *icon;
+		Ref<Shortcut> shortcut;
+	} workspaces[] = {
+		{ TTRC("Terrain"), "TerrainWorkspace", ED_SHORTCUT_AND_COMMAND("editor/editor_terrain", TTRC("Open Terrain Workspace")) },
+		{ TTRC("Foliage"), "FoliageWorkspace", ED_SHORTCUT_AND_COMMAND("editor/editor_foliage", TTRC("Open Foliage Workspace")) },
+		{ TTRC("Cave"), "CaveWorkspace", ED_SHORTCUT_AND_COMMAND("editor/editor_cave", TTRC("Open Cave Workspace")) },
+	};
+	for (const auto &workspace : workspaces) {
+		EditorDock *dock = memnew(EditorDock);
+		dock->set_name(workspace.name);
+		dock->set_icon_name(workspace.icon);
+		dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
+		dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN);
+		dock->set_allow_switch_screen(true);
+		dock->set_dock_shortcut(workspace.shortcut);
+		workspaces_3d.push_back(dock);
+		EditorDockManager::get_singleton()->add_dock(dock);
+	}
+}
+
+PackedStringArray EditorMainScreen::get_3d_workspace_layout_keys() const {
+	PackedStringArray keys;
+	for (const EditorDock *dock : workspaces_3d) {
+		keys.push_back(dock->get_effective_layout_key());
+	}
+	return keys;
+}
+
+void EditorMainScreen::set_3d_workspaces_enabled(bool p_enabled) {
+	for (EditorDock *dock : workspaces_3d) {
+		EditorDockManager::get_singleton()->set_dock_enabled(dock, p_enabled);
+	}
+	restore_3d_workspace_order();
+}
+
+void EditorMainScreen::restore_3d_workspace_order() {
+	if (workspaces_3d.is_empty()) {
+		return;
+	}
+
+	// Older saved layouts place Script immediately after 3D. Move the workspace
+	// tabs after restoring the old selected index so it still names the same dock.
+	int target_index = 0;
+	for (const char *name : { "2D", "3D", "Terrain", "Foliage", "Cave", "Script" }) {
+		EditorDock *dock = get_dock_by_name(name);
+		if (dock) {
+			if (get_tab_idx_from_control(dock) != target_index) {
+				move_dock_index(dock, target_index, false);
+			}
+			++target_index;
+		}
+	}
+	_on_tab_changed(get_current_tab());
 }
 
 void EditorMainScreen::select_next() {

@@ -35,6 +35,7 @@
 #include "core/math/geometry_3d.h"
 #include "core/object/callable_mp.h"
 #include "core/object/worker_thread_pool.h"
+#include "core/os/os.h"
 #include "servers/rendering/rendering_light_culler.h"
 #include "servers/rendering/rendering_server.h"
 #include "servers/rendering/rendering_server_default.h"
@@ -44,9 +45,6 @@
 #endif
 
 //#define DEBUG_CULL_TIME
-#ifdef DEBUG_CULL_TIME
-#include "core/os/os.h"
-#endif
 
 /* HALTON SEQUENCE */
 
@@ -528,6 +526,7 @@ RID RendererSceneCull::scenario_get_environment(RID p_scenario) {
 void RendererSceneCull::scenario_remove_viewport_visibility_mask(RID p_scenario, RID p_viewport) {
 	Scenario *scenario = scenario_owner.get_or_null(p_scenario);
 	ERR_FAIL_NULL(scenario);
+	scenario->directional_shadow_views.erase(p_viewport);
 	if (!scenario->viewport_visibility_masks.has(p_viewport)) {
 		return;
 	}
@@ -2209,14 +2208,11 @@ void RendererSceneCull::_update_instance_lightmap_captures(Instance *p_instance)
 	geom->geometry_instance->set_lightmap_capture(p_instance->lightmap_sh.ptr());
 }
 
-void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_index, Instance *p_instance, const Transform3D p_cam_transform, const Projection &p_cam_projection, bool p_cam_orthogonal, bool p_cam_vaspect) {
+void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_index, int p_shadow_count, Instance *p_instance, const Transform3D &p_light_transform, const Transform3D p_cam_transform, const Projection &p_cam_projection, bool p_cam_orthogonal, bool p_cam_vaspect, DirectionalShadowView *p_grid_view) {
 	// For later tight culling, the light culler needs to know the details of the directional light.
-	light_culler->prepare_directional_light_begin(p_instance, p_shadow_index);
+	light_culler->prepare_directional_light_begin(p_light_transform, p_shadow_index);
 
 	InstanceLightData *light = static_cast<InstanceLightData *>(p_instance->base_data);
-
-	Transform3D light_transform = p_instance->transform;
-	light_transform.orthonormalize(); //scale does not count on lights
 
 	real_t max_distance = p_cam_projection.get_z_far();
 	real_t shadow_max = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SHADOW_MAX_DISTANCE);
@@ -2252,9 +2248,36 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 
 	distances[splits] = max_distance;
 
-	real_t texture_size = RSG::light_storage->get_directional_light_shadow_size(light->instance);
+	const real_t legacy_texture_size = RSG::light_storage->get_directional_light_shadow_size(light->instance);
+	Vector2 legacy_tile_size(legacy_texture_size, legacy_texture_size);
+	if (stabilize_directional_shadow_cascade_projection) {
+		// Match the RD atlas partitions and the additional height division for two splits.
+		int columns = 1;
+		int rows = 1;
+		while (columns * rows < p_shadow_count) {
+			if (columns == rows) {
+				columns *= 2;
+			} else {
+				rows *= 2;
+			}
+		}
+		if (splits == 2) {
+			rows *= 2;
+		}
+		const real_t longest_axis_factor = MIN(columns, rows);
+		legacy_tile_size.x *= longest_axis_factor / columns;
+		legacy_tile_size.y *= longest_axis_factor / rows;
+	}
+	const auto precise_light_coordinate = [](const Vector3 &p_axis, const Vector3 &p_point) {
+		return double(p_axis.x) * p_point.x + double(p_axis.y) * p_point.y + double(p_axis.z) * p_point.z;
+	};
 
 	bool overlap = RSG::light_storage->light_directional_get_blend_splits(p_instance->base);
+	const real_t soft_shadow_angle = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SIZE);
+	const real_t shadow_blur = Math::abs(RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SHADOW_BLUR));
+	const real_t shadow_normal_bias = Math::abs(RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SHADOW_NORMAL_BIAS));
+	// The largest directional PCF kernels reach 4 * blur texels in RD and 2 in Compatibility.
+	const real_t pcf_kernel_radius = MAX(real_t(2.0), real_t(4.0) * shadow_blur);
 
 	cull.shadow_count = p_shadow_index + 1;
 	cull.shadows[p_shadow_index].cascade_count = splits;
@@ -2263,6 +2286,12 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 
 	for (int i = 0; i < splits; i++) {
 		RENDER_TIMESTAMP("Cull DirectionalLight3D, Split " + itos(i));
+
+		const Size2i packed_tile_size = prioritize_directional_shadow_first_split ? RSG::light_storage->get_directional_light_shadow_tile_size(light->instance, i) : Size2i();
+		const bool has_packed_tile = packed_tile_size.x > 0;
+		const real_t texture_size = has_packed_tile ? real_t(packed_tile_size.x) : legacy_texture_size;
+		// Priority tiles are square. Legacy fitting allows the shorter side to be half the reported resolution.
+		const real_t texel_numerator = has_packed_tile ? 2.0 : 4.0;
 
 		// setup a camera matrix for that range!
 		Projection camera_matrix;
@@ -2280,21 +2309,51 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 
 		Vector<Plane> receiver_frustum_planes = camera_matrix.get_projection_planes(p_cam_transform);
 
-		//obtain the frustum endpoints
-		Vector3 endpoints[8]; // frustum plane endpoints
-		bool res = camera_matrix.get_endpoints(p_cam_transform, endpoints);
-		ERR_CONTINUE(!res);
-
-		light_culler->prepare_directional_light_cascade(p_shadow_index, i, receiver_frustum_planes, endpoints);
-
 		// obtain the light frustum ranges (given endpoints)
 
-		Transform3D transform = light_transform; //discard scale and stabilize light
+		const Transform3D &transform = p_light_transform;
 
 		Vector3 x_vec = transform.basis.get_column(Vector3::AXIS_X).normalized();
 		Vector3 y_vec = transform.basis.get_column(Vector3::AXIS_Y).normalized();
 		Vector3 z_vec = transform.basis.get_column(Vector3::AXIS_Z).normalized();
 		//z_vec points against the camera, like in default opengl
+
+		const bool near_grid_enabled = p_grid_view && i == 0;
+		const bool near_grid_eligible = near_grid_enabled && splits > 1 && !p_cam_orthogonal && soft_shadow_angle <= 0.0;
+		DirectionalShadowGrid grid;
+		if (near_grid_eligible) {
+			grid.set_light_direction(z_vec, x_vec, light->instance, p_grid_view->grid_rolls[p_shadow_index]);
+		} else if (near_grid_enabled) {
+			p_grid_view->grid_rolls[p_shadow_index].reset();
+		}
+		// The original directional shadow fit and texel phase remain in use near the horizon.
+		const bool use_terrain_grid = near_grid_eligible && grid.weight > 0.0;
+		const bool use_stable_projection = stabilize_directional_shadow_cascade_projection && !use_terrain_grid;
+		const bool use_stable_depth = use_stable_projection && stabilize_directional_shadow_cascade_depth;
+		const bool fit_in_camera_space = use_terrain_grid || use_stable_projection;
+		const Vector2 tile_size = has_packed_tile ? Vector2(packed_tile_size) : legacy_tile_size;
+		const real_t max_texel_scale = use_stable_projection ? 2.0 / MIN(tile_size.x, tile_size.y) : texel_numerator / texture_size;
+		const real_t pcf_padding_scale = 1.0 / MAX(real_t(0.5), real_t(1.0) - max_texel_scale * (pcf_kernel_radius + real_t(1.0)));
+		const real_t pcss_padding_scale = 1.0 / MAX(real_t(0.5), real_t(1.0) - max_texel_scale);
+		const double camera_light_x = use_stable_projection ? precise_light_coordinate(x_vec, p_cam_transform.origin) : 0.0;
+		const double camera_light_y = use_stable_projection ? precise_light_coordinate(y_vec, p_cam_transform.origin) : 0.0;
+		const double camera_light_z = use_stable_projection ? precise_light_coordinate(z_vec, p_cam_transform.origin) : 0.0;
+
+		Vector3 endpoints[8];
+		Vector3 local_endpoints[8];
+		const bool valid_endpoints = fit_in_camera_space ? camera_matrix.get_endpoints(Transform3D(), local_endpoints) : camera_matrix.get_endpoints(p_cam_transform, endpoints);
+		ERR_CONTINUE(!valid_endpoints);
+		Vector3 untranslated_endpoints[8];
+		if (fit_in_camera_space) {
+			for (int j = 0; j < 8; j++) {
+				if (use_stable_projection) {
+					untranslated_endpoints[j] = p_cam_transform.basis.xform(local_endpoints[j]);
+					endpoints[j] = untranslated_endpoints[j] + p_cam_transform.origin;
+				} else {
+					endpoints[j] = p_cam_transform.xform(local_endpoints[j]);
+				}
+			}
+		}
 
 		real_t x_min = 0.f, x_max = 0.f;
 		real_t y_min = 0.f, y_max = 0.f;
@@ -2313,9 +2372,9 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 		//used for culling
 
 		for (int j = 0; j < 8; j++) {
-			real_t d_x = x_vec.dot(endpoints[j]);
-			real_t d_y = y_vec.dot(endpoints[j]);
-			real_t d_z = z_vec.dot(endpoints[j]);
+			const real_t d_x = use_stable_projection ? real_t(camera_light_x + precise_light_coordinate(x_vec, untranslated_endpoints[j])) : x_vec.dot(endpoints[j]);
+			const real_t d_y = use_stable_projection ? real_t(camera_light_y + precise_light_coordinate(y_vec, untranslated_endpoints[j])) : y_vec.dot(endpoints[j]);
+			const real_t d_z = use_stable_projection ? real_t(camera_light_z + precise_light_coordinate(z_vec, untranslated_endpoints[j])) : z_vec.dot(endpoints[j]);
 
 			if (j == 0 || d_x < x_min) {
 				x_min = d_x;
@@ -2340,52 +2399,93 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 		}
 
 		real_t radius = 0;
-		real_t soft_shadow_expand = 0;
+		real_t terrain_grid_half_extent = 0.0;
+		real_t terrain_grid_anchor_height = 0.0;
+		real_t stable_half_extent = 0.0;
+		real_t stable_depth_range = 0.0;
+		double stable_light_x = 0.0;
+		double stable_light_y = 0.0;
+		double stable_light_z = 0.0;
 		Vector3 center;
 
 		{
-			//camera viewport stuff
-
+			// Fit the stabilized sphere in camera space so camera motion cannot change the shadow texel size.
+			const Vector3 *sphere_endpoints = fit_in_camera_space ? local_endpoints : endpoints;
 			for (int j = 0; j < 8; j++) {
-				center += endpoints[j];
+				center += sphere_endpoints[j];
 			}
 			center /= 8.0;
 
 			//center=x_vec*(x_max-x_min)*0.5 + y_vec*(y_max-y_min)*0.5 + z_vec*(z_max-z_min)*0.5;
 
 			for (int j = 0; j < 8; j++) {
-				real_t d = center.distance_to(endpoints[j]);
+				real_t d = center.distance_to(sphere_endpoints[j]);
 				if (d > radius) {
 					radius = d;
 				}
 			}
 
+			Vector3 untranslated_center;
+			if (use_stable_projection) {
+				untranslated_center = p_cam_transform.basis.xform(center);
+				center = untranslated_center + p_cam_transform.origin;
+			} else if (use_terrain_grid) {
+				center = p_cam_transform.xform(center);
+			}
+			if (near_grid_eligible) {
+				terrain_grid_anchor_height = p_grid_view->grid_anchor.get_height(center.y);
+			}
 			radius *= texture_size / (texture_size - 2.0); //add a texel by each side
 
 			z_min_cam = z_vec.dot(center) - radius;
 
-			{
-				float soft_shadow_angle = RSG::light_storage->light_get_param(p_instance->base, RSE::LIGHT_PARAM_SIZE);
+			// Offset shadow samples can reach casters outside the receiver frustum.
+			// Use one light-plane guard for the projection and both caster tests.
+			const real_t depth_step = use_stable_depth ? radius / 16.0 : 0.0;
+			const real_t z_range = 2.0 * radius + pancake_size + depth_step;
+			const real_t angular_guard = soft_shadow_angle > 0.0 ? MAX(real_t(0.0), Math::tan(Math::deg_to_rad(soft_shadow_angle)) * z_range) * MAX(real_t(1.0), shadow_blur) : 0.0;
+			const real_t biased_radius = radius + shadow_normal_bias * (2.0 * radius / texture_size);
+			// Include the bilinear footprint in texels of the padded projection.
+			// Allow for the wider PCF footprint and the snapped center in both cullers.
+			const real_t padded_scale = use_terrain_grid ? 1.0 / MAX(real_t(0.5), 1.0 - max_texel_scale * grid.stretch * (pcf_kernel_radius + 1.0 + grid.weight)) : pcf_padding_scale;
+			const real_t raster_radius = MAX(biased_radius * padded_scale, (biased_radius + angular_guard) * pcss_padding_scale);
+			const real_t filter_guard = raster_radius - radius;
+			x_max += filter_guard;
+			y_max += filter_guard;
+			x_min -= filter_guard;
+			y_min -= filter_guard;
+			light_culler->prepare_directional_light_cascade(p_shadow_index, i, receiver_frustum_planes, endpoints, filter_guard);
 
-				if (soft_shadow_angle > 0.0) {
-					float z_range = (z_vec.dot(center) + radius + pancake_size) - z_min_cam;
-					soft_shadow_expand = Math::tan(Math::deg_to_rad(soft_shadow_angle)) * z_range;
-
-					x_max += soft_shadow_expand;
-					y_max += soft_shadow_expand;
-
-					x_min -= soft_shadow_expand;
-					y_min -= soft_shadow_expand;
+			if (use_terrain_grid) {
+				terrain_grid_half_extent = raster_radius * grid.stretch;
+			} else if (use_stable_projection) {
+				stable_half_extent = raster_radius;
+				stable_depth_range = z_range;
+				const double extent = 2.0 * raster_radius;
+				stable_light_x = Math::snapped(camera_light_x + precise_light_coordinate(x_vec, untranslated_center), extent / tile_size.x);
+				stable_light_y = Math::snapped(camera_light_y + precise_light_coordinate(y_vec, untranslated_center), extent / tile_size.y);
+				stable_light_z = camera_light_z + precise_light_coordinate(z_vec, untranslated_center) + radius + pancake_size;
+				if (depth_step > 0.0) {
+					// Use a fixed depth range with a step of guard space to preserve both clipping planes.
+					stable_light_z = Math::ceil(stable_light_z / depth_step) * depth_step;
 				}
+			} else if (has_packed_tile) {
+				// Snap the center so both bounds keep a fixed extent in units of the actual tile texel.
+				const real_t unit = raster_radius * texel_numerator / texture_size;
+				const real_t center_x = Math::snapped(x_vec.dot(center), unit);
+				const real_t center_y = Math::snapped(y_vec.dot(center), unit);
+				x_min_cam = center_x - raster_radius;
+				x_max_cam = center_x + raster_radius;
+				y_min_cam = center_y - raster_radius;
+				y_max_cam = center_y + raster_radius;
+			} else {
+				// Align the shadow texels with the light-space grid as the camera moves.
+				const real_t unit = raster_radius * 4.0 / texture_size;
+				x_max_cam = Math::snapped(x_vec.dot(center) + raster_radius, unit);
+				x_min_cam = Math::snapped(x_vec.dot(center) - raster_radius, unit);
+				y_max_cam = Math::snapped(y_vec.dot(center) + raster_radius, unit);
+				y_min_cam = Math::snapped(y_vec.dot(center) - raster_radius, unit);
 			}
-
-			// This trick here is what stabilizes the shadow (make potential jaggies to not move)
-			// at the cost of some wasted resolution. Still, the quality increase is very well worth it.
-			const real_t unit = (radius + soft_shadow_expand) * 4.0 / texture_size;
-			x_max_cam = Math::snapped(x_vec.dot(center) + radius + soft_shadow_expand, unit);
-			x_min_cam = Math::snapped(x_vec.dot(center) - radius - soft_shadow_expand, unit);
-			y_max_cam = Math::snapped(y_vec.dot(center) + radius + soft_shadow_expand, unit);
-			y_min_cam = Math::snapped(y_vec.dot(center) - radius - soft_shadow_expand, unit);
 		}
 
 		//now that we know all ranges, we can proceed to make the light frustum planes, for culling octree
@@ -2409,25 +2509,50 @@ void RendererSceneCull::_light_instance_setup_directional_shadow(int p_shadow_in
 
 		{
 			Projection ortho_camera;
-			real_t half_x = (x_max_cam - x_min_cam) * 0.5;
-			real_t half_y = (y_max_cam - y_min_cam) * 0.5;
+			const real_t half_x = use_stable_projection ? stable_half_extent : (use_terrain_grid ? terrain_grid_half_extent : (x_max_cam - x_min_cam) * 0.5);
+			const real_t half_y = use_stable_projection ? stable_half_extent : (use_terrain_grid ? terrain_grid_half_extent : (y_max_cam - y_min_cam) * 0.5);
+			const real_t depth_range = use_stable_projection ? stable_depth_range : z_max - z_min_cam;
 
-			ortho_camera.set_orthogonal(-half_x, half_x, -half_y, half_y, 0, (z_max - z_min_cam));
+			ortho_camera.set_orthogonal(-half_x, half_x, -half_y, half_y, 0, depth_range);
 
-			Vector2 uv_scale(1.0 / (x_max_cam - x_min_cam), 1.0 / (y_max_cam - y_min_cam));
+			Vector2 uv_scale(0.5 / half_x, 0.5 / half_y);
 
 			Transform3D ortho_transform;
 			ortho_transform.basis = transform.basis;
-			ortho_transform.origin = x_vec * (x_min_cam + half_x) + y_vec * (y_min_cam + half_y) + z_vec * z_max;
+
+			if (use_terrain_grid) {
+				ortho_transform.origin = center + z_vec * (radius + pancake_size);
+				const Vector3 plane_origin(0.0, terrain_grid_anchor_height * grid.weight, 0.0);
+				const real_t grid_step = texel_numerator * terrain_grid_half_extent / texture_size;
+				const real_t grid_center_x = Math::snapped(grid.x_axis.dot(center - plane_origin), grid_step);
+				const real_t grid_center_y = Math::snapped(grid.y_axis.dot(center - plane_origin), grid_step);
+				const Vector3 origin_in_plane = ortho_transform.origin - plane_origin;
+
+				// Both rows are perpendicular to the light direction. Change only clip X/Y, keeping light depth and bias intact.
+				Projection light_to_plane;
+				light_to_plane[0][0] = grid.x_axis.dot(x_vec);
+				light_to_plane[1][0] = grid.x_axis.dot(y_vec);
+				light_to_plane[3][0] = grid.x_axis.dot(origin_in_plane) - grid_center_x;
+				light_to_plane[0][1] = grid.y_axis.dot(x_vec);
+				light_to_plane[1][1] = grid.y_axis.dot(y_vec);
+				light_to_plane[3][1] = grid.y_axis.dot(origin_in_plane) - grid_center_y;
+				ortho_camera = ortho_camera * light_to_plane;
+			} else if (use_stable_projection) {
+				for (int axis = 0; axis < 3; axis++) {
+					ortho_transform.origin[axis] = real_t(x_vec[axis] * stable_light_x + y_vec[axis] * stable_light_y + z_vec[axis] * stable_light_z);
+				}
+			} else {
+				ortho_transform.origin = x_vec * (x_min_cam + half_x) + y_vec * (y_min_cam + half_y) + z_vec * z_max;
+			}
 
 			cull.shadows[p_shadow_index].cascades[i].frustum = Frustum(light_frustum_planes);
 			cull.shadows[p_shadow_index].cascades[i].projection = ortho_camera;
 			cull.shadows[p_shadow_index].cascades[i].transform = ortho_transform;
-			cull.shadows[p_shadow_index].cascades[i].zfar = z_max - z_min_cam;
+			cull.shadows[p_shadow_index].cascades[i].zfar = depth_range;
 			cull.shadows[p_shadow_index].cascades[i].split = distances[i + 1];
 			cull.shadows[p_shadow_index].cascades[i].shadow_texel_size = radius * 2.0 / texture_size;
-			cull.shadows[p_shadow_index].cascades[i].bias_scale = (z_max - z_min_cam);
-			cull.shadows[p_shadow_index].cascades[i].range_begin = z_max - z_vec.dot(p_cam_transform.origin);
+			cull.shadows[p_shadow_index].cascades[i].bias_scale = depth_range;
+			cull.shadows[p_shadow_index].cascades[i].range_begin = use_stable_projection ? real_t(stable_light_z - camera_light_z) : z_max - z_vec.dot(p_cam_transform.origin);
 			cull.shadows[p_shadow_index].cascades[i].uv_scale = uv_scale;
 		}
 	}
@@ -2841,7 +2966,7 @@ void RendererSceneCull::render_camera(const Ref<RenderSceneBuffers> &p_render_bu
 	// For now just cull on the first camera
 	RendererSceneOcclusionCull::get_singleton()->buffer_update(p_viewport, camera_data.main_transform, camera_data.main_projection, camera_data.is_orthogonal);
 
-	_render_scene(&camera_data, p_render_buffers, environment, camera->attributes, compositor, camera->visible_layers, p_scenario, p_viewport, p_shadow_atlas, RID(), -1, p_screen_mesh_lod_threshold, p_window_output_max_value, true, r_render_info);
+	_render_scene(&camera_data, p_render_buffers, environment, camera->attributes, compositor, camera->visible_layers, p_scenario, p_viewport, p_shadow_atlas, RID(), -1, p_screen_mesh_lod_threshold, p_window_output_max_value, true, r_render_info, p_camera);
 #endif
 }
 
@@ -3298,16 +3423,39 @@ void RendererSceneCull::_scene_cull(CullData &cull_data, InstanceCullResult &cul
 				}
 			}
 
-			for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
-				for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
-					if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) { // pass the cascade index
-						continue;
-					}
-					if (IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum) && VIS_CHECK) {
-						uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
+			// An uncached range check updates per-viewport visibility hysteresis. Keep it lazy.
+			if (cull_data.cull->shadow_count > 0 && visibility_check < 0 && visibility_flags == InstanceData::FLAG_VISIBILITY_DEPENDENCY_NEEDS_CHECK && idata.visibility_index != -1) {
+				for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
+					for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
+						if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) { // pass the cascade index
+							continue;
+						}
+						if (IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum) && VIS_CHECK) {
+							uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
 
-						const bool is_inactive_particle = (base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid);
-						if (((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && idata.flags & InstanceData::FLAG_CAST_SHADOWS && (LAYER_CHECK & cull_data.cull->shadows[j].caster_mask) && !is_inactive_particle) {
+							const bool is_inactive_particle = (base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid);
+							if (((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && idata.flags & InstanceData::FLAG_CAST_SHADOWS && (LAYER_CHECK & cull_data.cull->shadows[j].caster_mask) && !is_inactive_particle) {
+								cull_result.directional_shadows[j].cascade_geometry_instances[k].push_back(idata.instance_geometry);
+								mesh_visible = true;
+							}
+						}
+					}
+				}
+			} else {
+				// Directional Shadow culling
+				uint32_t base_type = idata.flags & InstanceData::FLAG_BASE_TYPE_MASK;
+				if (cull_data.cull->shadow_count > 0 && VIS_CHECK && ((1 << base_type) & RSE::INSTANCE_GEOMETRY_MASK) && idata.flags & InstanceData::FLAG_CAST_SHADOWS && !((base_type == RSE::INSTANCE_PARTICLES) && RSG::particles_storage->particles_is_inactive(idata.base_rid))) {
+					for (uint32_t j = 0; j < cull_data.cull->shadow_count; j++) {
+						if (!(LAYER_CHECK & cull_data.cull->shadows[j].caster_mask)) {
+							continue;
+						}
+						for (uint32_t k = 0; k < cull_data.cull->shadows[j].cascade_count; k++) {
+							if (!IN_FRUSTUM(cull_data.cull->shadows[j].cascades[k].frustum)) {
+								continue;
+							}
+							if (!light_culler->cull_directional_light(cull_data.scenario->instance_aabbs[i], j, k)) {
+								continue;
+							}
 							cull_result.directional_shadows[j].cascade_geometry_instances[k].push_back(idata.instance_geometry);
 							mesh_visible = true;
 						}
@@ -3356,7 +3504,7 @@ void RendererSceneCull::_scene_particles_set_view_axis(RID p_particles, const Ve
 	RSG::particles_storage->particles_set_view_axis(p_particles, p_axis, p_up_axis);
 }
 
-void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_camera_data, const Ref<RenderSceneBuffers> &p_render_buffers, RID p_environment, RID p_force_camera_attributes, RID p_compositor, uint32_t p_visible_layers, RID p_scenario, RID p_viewport, RID p_shadow_atlas, RID p_reflection_probe, int p_reflection_probe_pass, float p_screen_mesh_lod_threshold, float p_window_output_max_value, bool p_using_shadows, RenderingServerTypes::RenderInfo *r_render_info) {
+void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_camera_data, const Ref<RenderSceneBuffers> &p_render_buffers, RID p_environment, RID p_force_camera_attributes, RID p_compositor, uint32_t p_visible_layers, RID p_scenario, RID p_viewport, RID p_shadow_atlas, RID p_reflection_probe, int p_reflection_probe_pass, float p_screen_mesh_lod_threshold, float p_window_output_max_value, bool p_using_shadows, RenderingServerTypes::RenderInfo *r_render_info, RID p_camera) {
 	Instance *render_reflection_probe = instance_owner.get_or_null(p_reflection_probe); //if null, not rendering to it
 
 	// Prepare the light - camera volume culling system.
@@ -3444,9 +3592,46 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 		}
 
 		RSG::light_storage->set_directional_shadow_count(lights_with_shadow.size());
+		if (prioritize_directional_shadow_first_split && lights_with_shadow.size() == 2) {
+			const InstanceLightData *first = static_cast<InstanceLightData *>(lights_with_shadow[0]->base_data);
+			const InstanceLightData *second = static_cast<InstanceLightData *>(lights_with_shadow[1]->base_data);
+			RSG::light_storage->set_directional_shadow_first_split_priority(first->instance, second->instance);
+		}
+
+		DirectionalShadowView *shadow_view = nullptr;
+		DirectionalShadowView *grid_view = nullptr;
+		uint64_t now_usec = 0;
+		bool refresh_shadow_bases = false;
+		if ((directional_shadow_basis_interval_usec > 0 || stabilize_directional_shadow_near_cascade) && p_viewport.is_valid() && p_camera.is_valid()) {
+			if (lights_with_shadow.is_empty()) {
+				scenario->directional_shadow_views.erase(p_viewport);
+			} else {
+				shadow_view = &scenario->directional_shadow_views[p_viewport];
+				if (stabilize_directional_shadow_near_cascade && !p_camera_data->is_orthogonal) {
+					grid_view = shadow_view;
+					if (grid_view->grid_anchor.update_view(p_camera, camera_position)) {
+						for (DirectionalShadowGridRoll &roll : grid_view->grid_rolls) {
+							roll.reset();
+						}
+					}
+				}
+				if (directional_shadow_basis_interval_usec > 0) {
+					refresh_shadow_bases = shadow_view->camera.update(p_camera, camera_position, p_camera_data->main_projection, directional_shadow_basis_refresh_on_small_motion) ||
+							shadow_view->light_count != lights_with_shadow.size();
+					shadow_view->light_count = lights_with_shadow.size();
+					now_usec = OS::get_singleton()->get_ticks_usec();
+				}
+			}
+		}
 
 		for (int i = 0; i < lights_with_shadow.size(); i++) {
-			_light_instance_setup_directional_shadow(i, lights_with_shadow[i], p_camera_data->main_transform, p_camera_data->main_projection, p_camera_data->is_orthogonal, p_camera_data->vaspect);
+			Instance *light = lights_with_shadow[i];
+			Transform3D shadow_transform = light->transform.orthonormalized();
+			if (shadow_view && directional_shadow_basis_interval_usec > 0) {
+				const uint64_t light_version = RSG::light_storage->light_get_version(light->base);
+				shadow_transform.basis = shadow_view->samples[i].update(light->self, light_version, shadow_transform.basis, now_usec, directional_shadow_basis_interval_usec, refresh_shadow_bases);
+			}
+			_light_instance_setup_directional_shadow(i, lights_with_shadow.size(), light, shadow_transform, p_camera_data->main_transform, p_camera_data->main_projection, p_camera_data->is_orthogonal, p_camera_data->vaspect, grid_view);
 		}
 	}
 
@@ -4586,6 +4771,20 @@ RendererSceneCull::RendererSceneCull() {
 	bool tighter_caster_culling = GLOBAL_DEF("rendering/lights_and_shadows/tighter_shadow_caster_culling", true);
 	light_culler->set_caster_culling_active(tighter_caster_culling);
 	light_culler->set_light_culling_active(tighter_caster_culling);
+
+	const double directional_shadow_basis_interval = GLOBAL_DEF_RST(PropertyInfo(Variant::FLOAT, "rendering/lights_and_shadows/directional_shadow/basis_update_interval", PROPERTY_HINT_RANGE, "0,1,0.001,suffix:s"), 0.0);
+	if (Math::is_finite(directional_shadow_basis_interval)) {
+		directional_shadow_basis_interval_usec = uint64_t(CLAMP(directional_shadow_basis_interval, 0.0, 1.0) * 1000000.0);
+	}
+	directional_shadow_basis_refresh_on_small_motion = GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/basis_refresh_on_small_camera_motion", true);
+	const bool stabilize_near_cascade = GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/stabilize_near_cascade", false);
+	stabilize_directional_shadow_near_cascade = stabilize_near_cascade && OS::get_singleton()->get_current_rendering_method() == "forward_plus";
+	const bool first_split_atlas_priority = GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/first_split_atlas_priority", false);
+	prioritize_directional_shadow_first_split = first_split_atlas_priority && OS::get_singleton()->get_current_rendering_method() == "forward_plus";
+	const bool stabilize_cascade_projection = GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/stabilize_cascade_projection", false);
+	const bool stabilize_cascade_depth = GLOBAL_DEF_RST("rendering/lights_and_shadows/directional_shadow/stabilize_cascade_depth", false);
+	stabilize_directional_shadow_cascade_projection = stabilize_cascade_projection && OS::get_singleton()->get_current_rendering_method() == "forward_plus";
+	stabilize_directional_shadow_cascade_depth = stabilize_directional_shadow_cascade_projection && stabilize_cascade_depth;
 }
 
 RendererSceneCull::~RendererSceneCull() {

@@ -650,6 +650,7 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 		actions.renames["MODELVIEW_MATRIX"] = "modelview";
 		actions.renames["MODELVIEW_NORMAL_MATRIX"] = "modelview_normal";
 		actions.renames["MAIN_CAM_INV_VIEW_MATRIX"] = "scene_data.main_cam_inv_view_matrix";
+		actions.renames["MAIN_CAM_PROJECTION_MATRIX"] = "scene_data.main_cam_projection_matrix";
 
 		actions.renames["VERTEX"] = "vertex";
 		actions.renames["NORMAL"] = "normal_highp";
@@ -713,6 +714,8 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 		actions.renames["DEPTH"] = "gl_FragDepth";
 		actions.renames["FOG"] = "fog_highp";
 		actions.renames["RADIANCE"] = "custom_radiance_highp";
+		actions.renames["REFLECTION_OVERRIDE"] = "custom_reflection";
+		actions.renames["REFLECTION_WEIGHT"] = "custom_reflection_weight";
 		actions.renames["IRRADIANCE"] = "custom_irradiance_highp";
 		actions.renames["BONE_INDICES"] = "bone_attrib";
 		actions.renames["BONE_WEIGHTS"] = "weight_attrib";
@@ -791,6 +794,8 @@ void SceneShaderForwardMobile::init(const String p_defines) {
 
 		actions.usage_defines["FOG"] = "#define CUSTOM_FOG_USED\n";
 		actions.usage_defines["RADIANCE"] = "#define CUSTOM_RADIANCE_USED\n";
+		actions.usage_defines["REFLECTION_OVERRIDE"] = "#define CUSTOM_REFLECTION_USED\n";
+		actions.usage_defines["REFLECTION_WEIGHT"] = "#define CUSTOM_REFLECTION_WEIGHT_USED\n";
 		actions.usage_defines["IRRADIANCE"] = "#define CUSTOM_IRRADIANCE_USED\n";
 
 		actions.usage_defines["MODEL_MATRIX"] = "#define MODEL_MATRIX_USED\n";

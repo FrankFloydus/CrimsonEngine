@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyRainbowSettings" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="enabled" type="bool">
+			Renders the rainbow effect when the other conditions are met.
+		</member>
+		<member name="max_strength" type="float">
+			Caps visibility of the primary rainbow.
+		</member>
+		<member name="strength_from_rain" type="float">
+			How much rainfall contributes to the rainbow.
+		</member>
+		<member name="strength_from_fog" type="float">
+			How much fog contributes to the rainbow.
+		</member>
+		<member name="strength_in_any_weather" type="float">
+			Baseline strength independent of rain or fog.
+		</member>
+		<member name="persistence_seconds" type="float">
+			Time the rainbow remains visible as conditions clear.
+		</member>
+		<member name="primary_angle_degrees" type="float">
+			Angular radius of the primary rainbow about the antisolar direction.
+		</member>
+		<member name="primary_width_degrees" type="float">
+			Angular thickness of the primary rainbow color bands.
+		</member>
+		<member name="secondary_strength" type="float">
+			Strength of the weaker outer rainbow.
+		</member>
+		<member name="secondary_angle_degrees" type="float">
+			Angular radius of the outer rainbow.
+		</member>
+		<member name="secondary_width_degrees" type="float">
+			Angular thickness of the outer rainbow color bands.
+		</member>
+		<member name="mask_above_clouds" type="float">
+			Suppresses the rainbow when the observer is above the cloud layer.
+		</member>
+		<member name="mask_below_water" type="float">
+			Suppresses the rainbow when the observer is submerged.
+		</member>
+	</members>
+</class>

@@ -228,7 +228,11 @@ void GeometryInstance3D::set_material_override(const Ref<Material> &p_material) 
 	if (material_override.is_valid()) {
 		material_override->connect(CoreStringName(property_list_changed), callable_mp((Object *)this, &Object::notify_property_list_changed));
 	}
-	RS::get_singleton()->instance_geometry_set_material_override(get_instance(), p_material.is_valid() ? p_material->get_rid() : RID());
+	_update_material_override();
+}
+
+void GeometryInstance3D::_update_material_override() {
+	RS::get_singleton()->instance_geometry_set_material_override(get_instance(), material_override.is_valid() ? material_override->get_rid() : RID());
 }
 
 Ref<Material> GeometryInstance3D::get_material_override() const {
@@ -420,8 +424,7 @@ float GeometryInstance3D::get_lod_bias() const {
 
 void GeometryInstance3D::set_instance_shader_parameter(const StringName &p_name, const Variant &p_value) {
 	if (p_value.get_type() == Variant::NIL) {
-		Variant def_value = RS::get_singleton()->instance_geometry_get_shader_parameter_default_value(get_instance(), p_name);
-		RS::get_singleton()->instance_geometry_set_shader_parameter(get_instance(), p_name, def_value);
+		RS::get_singleton()->instance_geometry_set_shader_parameter(get_instance(), p_name, p_value);
 		instance_shader_parameters.erase(p_name);
 	} else {
 		instance_shader_parameters[p_name] = p_value;

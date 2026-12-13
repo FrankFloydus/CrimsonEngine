@@ -1163,9 +1163,9 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 						key_script = script;
 					}
 				}
-			} else if (ClassDB::class_exists(r_token.value)) {
+			} else if (const StringName remapped = ClassDB::get_compatibility_remapped_class(r_token.value); ClassDB::class_exists(remapped)) {
 				key_type = Variant::OBJECT;
-				key_class_name = r_token.value;
+				key_class_name = remapped;
 			}
 
 			if (!got_comma_token) {
@@ -1209,9 +1209,9 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 						value_script = script;
 					}
 				}
-			} else if (ClassDB::class_exists(r_token.value)) {
+			} else if (const StringName remapped = ClassDB::get_compatibility_remapped_class(r_token.value); ClassDB::class_exists(remapped)) {
 				value_type = Variant::OBJECT;
-				value_class_name = r_token.value;
+				value_class_name = remapped;
 			}
 
 			if (key_type != Variant::NIL || value_type != Variant::NIL) {
@@ -1297,8 +1297,8 @@ Error VariantParser::parse_value(Token &r_token, Variant &r_value, Stream *p_str
 						array.set_typed(Variant::OBJECT, script->get_instance_base_type(), script);
 					}
 				}
-			} else if (ClassDB::class_exists(r_token.value)) {
-				array.set_typed(Variant::OBJECT, r_token.value, Variant());
+			} else if (const StringName remapped = ClassDB::get_compatibility_remapped_class(r_token.value); ClassDB::class_exists(remapped)) {
+				array.set_typed(Variant::OBJECT, remapped, Variant());
 			}
 
 			if (!got_bracket_token) {

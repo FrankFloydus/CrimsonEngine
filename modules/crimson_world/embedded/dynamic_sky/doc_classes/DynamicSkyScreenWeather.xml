@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyScreenWeather" inherits="CanvasLayer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../godot/doc/class.xsd">
+	<brief_description>
+		Resolves local exposure and updates a passive weather lens behind the interface.
+	</brief_description>
+	<members>
+		<member name="camera_override" type="Camera3D" setter="set_camera_override" getter="get_camera_override">
+			Camera whose lens and shelter are sampled. Empty follows this viewport's current camera.
+		</member>
+		<member name="settings" type="DynamicSkyScreenSettings" setter="set_settings" getter="get_settings">
+			Sole authoring resource for droplets, frost, heat, and shelter response.
+		</member>
+	</members>
+</class>

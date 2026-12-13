@@ -30,6 +30,7 @@
 
 #include "weather_material_3d.h"
 
+#include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
 #include "servers/rendering/rendering_server.h"
 
@@ -115,7 +116,52 @@ Ref<Resource> WeatherMaterial3D::get_time_of_day_style() const {
 	return time_of_day_style;
 }
 
-Ref<Shader> WeatherMaterial3D::make_weather_shader(const String &p_library_code, const String &p_fragment_code) const {
+void WeatherMaterial3D::set_authored_snow_projection(const Ref<Resource> &p_projection) {
+	ERR_FAIL_COND(p_projection.is_valid() && !p_projection->is_class(SNAME("SnowProjection")));
+	if (authored_snow_projection != p_projection) {
+		const Callable changed = callable_mp(static_cast<Resource *>(this), &Resource::emit_changed);
+		if (authored_snow_projection.is_valid()) {
+			authored_snow_projection->disconnect_changed(changed);
+		}
+		authored_snow_projection = p_projection;
+		if (authored_snow_projection.is_valid()) {
+			authored_snow_projection->connect_changed(changed);
+		}
+		emit_changed();
+	}
+}
+
+Ref<Resource> WeatherMaterial3D::get_authored_snow_projection() const {
+	return authored_snow_projection;
+}
+
+void WeatherMaterial3D::set_foliage_wind(const Vector4 &p_settings) {
+	ERR_FAIL_COND(!p_settings.is_finite());
+	const Vector4 next(p_settings.x, p_settings.y, MAX(0.0, p_settings.z), CLAMP(p_settings.w, 0.0, 1.0));
+	if (foliage_wind != next) {
+		foliage_wind = next;
+		emit_changed();
+	}
+}
+
+Vector4 WeatherMaterial3D::get_foliage_wind() const {
+	return foliage_wind;
+}
+
+void WeatherMaterial3D::set_foliage_wind_speed(float p_speed) {
+	ERR_FAIL_COND(!Math::is_finite(p_speed));
+	const float next = MAX(0.0f, p_speed);
+	if (foliage_wind_speed != next) {
+		foliage_wind_speed = next;
+		emit_changed();
+	}
+}
+
+float WeatherMaterial3D::get_foliage_wind_speed() const {
+	return foliage_wind_speed;
+}
+
+Ref<Shader> WeatherMaterial3D::make_weather_shader(const String &p_library_code, const String &p_fragment_code, const String &p_vertex_code) const {
 	const RID source_shader = get_shader_rid();
 	if (!source_shader.is_valid()) {
 		return Ref<Shader>();
@@ -142,9 +188,17 @@ Ref<Shader> WeatherMaterial3D::make_weather_shader(const String &p_library_code,
 	}
 	ERR_FAIL_COND_V_MSG(depth != 0, Ref<Shader>(), "The generated material shader has an incomplete fragment function.");
 
-	const String weather_code = source_code.substr(0, fragment_start) + "\n" + p_library_code +
-			source_code.substr(fragment_start, fragment_end - fragment_start) + "\n" + p_fragment_code + "\n" +
-			source_code.substr(fragment_end);
+	int library_start = fragment_start;
+	int vertex_body = fragment_start;
+	if (!p_vertex_code.is_empty()) {
+		const String vertex_signature = "\nvoid vertex() {";
+		library_start = source_code.find(vertex_signature);
+		ERR_FAIL_COND_V_MSG(library_start < 0 || library_start >= fragment_start, Ref<Shader>(), "The generated material shader is missing its vertex function.");
+		vertex_body = library_start + vertex_signature.length();
+	}
+	const String weather_code = source_code.substr(0, library_start) + "\n" + p_library_code + "\n" +
+			source_code.substr(library_start, vertex_body - library_start) + p_vertex_code + "\n" +
+			source_code.substr(vertex_body, fragment_end - vertex_body) + "\n" + p_fragment_code + "\n" + source_code.substr(fragment_end);
 	Ref<Shader> shader;
 	shader.instantiate();
 	shader->set_code(weather_code);
@@ -176,7 +230,14 @@ void WeatherMaterial3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_time_of_day_style", "style"), &WeatherMaterial3D::set_time_of_day_style);
 	ClassDB::bind_method(D_METHOD("get_time_of_day_style"), &WeatherMaterial3D::get_time_of_day_style);
 
-	ClassDB::bind_method(D_METHOD("make_weather_shader", "library_code", "fragment_code"), &WeatherMaterial3D::make_weather_shader);
+	ClassDB::bind_method(D_METHOD("set_authored_snow_projection", "projection"), &WeatherMaterial3D::set_authored_snow_projection);
+	ClassDB::bind_method(D_METHOD("get_authored_snow_projection"), &WeatherMaterial3D::get_authored_snow_projection);
+	ClassDB::bind_method(D_METHOD("set_foliage_wind", "settings"), &WeatherMaterial3D::set_foliage_wind);
+	ClassDB::bind_method(D_METHOD("get_foliage_wind"), &WeatherMaterial3D::get_foliage_wind);
+	ClassDB::bind_method(D_METHOD("set_foliage_wind_speed", "speed"), &WeatherMaterial3D::set_foliage_wind_speed);
+	ClassDB::bind_method(D_METHOD("get_foliage_wind_speed"), &WeatherMaterial3D::get_foliage_wind_speed);
+
+	ClassDB::bind_method(D_METHOD("make_weather_shader", "library_code", "fragment_code", "vertex_code"), &WeatherMaterial3D::make_weather_shader, DEFVAL(String()));
 
 	ADD_GROUP("UV Rotation", "");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "uv1_rotation", PROPERTY_HINT_RANGE, "-360,360,0.1,or_less,or_greater,radians_as_degrees"), "set_uv1_rotation", "get_uv1_rotation");
@@ -189,4 +250,9 @@ void WeatherMaterial3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "wet_surface_override", PROPERTY_HINT_RESOURCE_TYPE, "DynamicSkyWetSurfaceDeposit"), "set_wet_surface_override", "get_wet_surface_override");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "puddles_override", PROPERTY_HINT_RESOURCE_TYPE, "DynamicSkyPuddleDeposit"), "set_puddles_override", "get_puddles_override");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "time_of_day_style", PROPERTY_HINT_RESOURCE_TYPE, "DynamicSkyMaterialTimeStyle"), "set_time_of_day_style", "get_time_of_day_style");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "authored_snow_projection", PROPERTY_HINT_RESOURCE_TYPE, "SnowProjection"), "set_authored_snow_projection", "get_authored_snow_projection");
+
+	ADD_GROUP("Foliage Wind", "foliage_");
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR4, "foliage_wind"), "set_foliage_wind", "get_foliage_wind");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "foliage_wind_speed", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater"), "set_foliage_wind_speed", "get_foliage_wind_speed");
 }

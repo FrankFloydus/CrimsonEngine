@@ -213,6 +213,7 @@ class InputEventMouse : public InputEventWithModifiers {
 
 	Vector2 pos;
 	Vector2 global_pos;
+	float pen_pressure = -1.0f;
 
 protected:
 	static void _bind_methods();
@@ -226,6 +227,8 @@ public:
 
 	void set_global_position(const Vector2 &p_global_pos);
 	Vector2 get_global_position() const;
+	void set_pen_pressure(float p_pressure);
+	float get_pen_pressure() const;
 
 	InputEventMouse();
 };

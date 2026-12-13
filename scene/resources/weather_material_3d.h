@@ -41,6 +41,9 @@ class WeatherMaterial3D : public StandardMaterial3D {
 	Ref<Resource> wet_surface_override;
 	Ref<Resource> puddles_override;
 	Ref<Resource> time_of_day_style;
+	Ref<Resource> authored_snow_projection;
+	Vector4 foliage_wind;
+	float foliage_wind_speed = 1.0f;
 
 protected:
 	static void _bind_methods();
@@ -70,5 +73,14 @@ public:
 	void set_time_of_day_style(const Ref<Resource> &p_style);
 	Ref<Resource> get_time_of_day_style() const;
 
-	Ref<Shader> make_weather_shader(const String &p_library_code, const String &p_fragment_code) const;
+	void set_authored_snow_projection(const Ref<Resource> &p_projection);
+	Ref<Resource> get_authored_snow_projection() const;
+
+	void set_foliage_wind(const Vector4 &p_settings);
+	Vector4 get_foliage_wind() const;
+
+	void set_foliage_wind_speed(float p_speed);
+	float get_foliage_wind_speed() const;
+
+	Ref<Shader> make_weather_shader(const String &p_library_code, const String &p_fragment_code, const String &p_vertex_code = String()) const;
 };

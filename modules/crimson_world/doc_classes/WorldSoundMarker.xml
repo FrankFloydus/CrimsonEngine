@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="WorldSoundMarker" inherits="Node3D" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Places an audible point source in the world.
+	</brief_description>
+	<description>
+		Place this node at an audible object and assign a [WorldSoundDescriptor]. GameAudio plays the recording in 3D and follows the marker as it moves. Automatic playback waits until the game camera is inside the descriptor's maximum distance. Automatic loops release their voices when the camera leaves that range. Removing or unloading the marker releases its playback.
+	</description>
+	<methods>
+		<method name="is_playing" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] while the marker has an active playback request.
+			</description>
+		</method>
+		<method name="play">
+			<return type="int" />
+			<description>
+				Plays this marker immediately and returns its voice token, or zero when playback cannot start. A marker with an active voice reuses that voice.
+			</description>
+		</method>
+		<method name="stop">
+			<return type="void" />
+			<param index="0" name="fade_seconds" type="float" default="0.0" />
+			<description>
+				Stops the current voice and any pending automatic replay. A positive duration fades the voice out.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="descriptor" type="WorldSoundDescriptor" setter="set_descriptor" getter="get_descriptor" default="null">
+			Reusable recording and playback settings for this emitter, including its loop, category, and attenuation.
+		</member>
+		<member name="enabled" type="bool" setter="set_enabled" getter="is_enabled" default="true">
+			Allows this marker to play. Turning it off stops its current voice.
+		</member>
+		<member name="playback_mode" type="int" setter="set_playback_mode" getter="get_playback_mode" enum="WorldSoundMarker.PlaybackMode" default="1">
+			Controls whether playback is manual, starts after scene entry, or repeats at randomized intervals.
+		</member>
+		<member name="start_offset" type="float" setter="set_start_offset" getter="get_start_offset" default="0.0">
+			Starting time inside the recording, in seconds. Use different offsets to stagger nearby loops with the same recording.
+		</member>
+		<member name="gain_db" type="float" setter="set_gain_db" getter="get_gain_db" default="0.0">
+			Volume adjustment in decibels for this placement, added to the descriptor's gain.
+		</member>
+		<member name="minimum_interval" type="float" setter="set_minimum_interval" getter="get_minimum_interval" default="6.0">
+			Shortest delay for a repeating one-shot while the camera is inside the audible range.
+		</member>
+		<member name="maximum_interval" type="float" setter="set_maximum_interval" getter="get_maximum_interval" default="14.0">
+			Longest delay for a repeating one-shot while the camera is inside the audible range.
+		</member>
+		<member name="random_seed" type="int" setter="set_random_seed" getter="get_random_seed" default="0">
+			Seed for repeat delays. A positive value reproduces the delay sequence each time the marker is loaded. Zero generates a new sequence.
+		</member>
+	</members>
+	<constants>
+		<constant name="PLAY_MANUALLY" value="0" enum="PlaybackMode">Waits for [method play].</constant>
+		<constant name="PLAY_ON_LOAD" value="1" enum="PlaybackMode">Starts in audible range. One-shots play once per load and loops follow the audible range.</constant>
+		<constant name="PLAY_AT_INTERVALS" value="2" enum="PlaybackMode">Starts one-shots after each authored interval. Looping descriptors sustain their recording while in range.</constant>
+	</constants>
+</class>

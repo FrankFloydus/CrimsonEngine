@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="CaveFit" inherits="Node3D" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<brief_description>
+		Clears space around an object within a cave.
+	</brief_description>
+	<members>
+		<member name="dimensions" type="Vector3">
+			Width, height, and depth of the object to clear, in meters along this node's local axes.
+		</member>
+		<member name="falloff" type="float">
+			Distance in meters over which the clearance cut blends into the surrounding rock. Zero gives a hard transition.
+		</member>
+		<member name="padding" type="Vector3">
+			Extra space in meters on each side of the object along the corresponding local axis. The clearance box adds this value to both faces.
+		</member>
+	</members>
+</class>

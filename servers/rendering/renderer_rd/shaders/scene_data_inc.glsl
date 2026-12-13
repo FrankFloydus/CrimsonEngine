@@ -13,6 +13,8 @@
 #define SCENE_DATA_FLAGS_USE_PANCAKE_SHADOWS (1 << 7)
 #define SCENE_DATA_FLAGS_IN_SHADOW_PASS (1 << 8)
 #define SCENE_DATA_FLAGS_ORTHOGONAL_CAMERA (1 << 9)
+#define SCENE_DATA_FLAGS_FIXED_DIRECTIONAL_MASK (1 << 10)
+#define SCENE_DATA_FLAGS_STABLE_DIRECTIONAL_PCF (1 << 11)
 
 struct SceneData {
 	mat4 projection_matrix;
@@ -31,6 +33,7 @@ struct SceneData {
 
 	// Used for billboards to cast correct shadows.
 	mat4 main_cam_inv_view_matrix;
+	mat4 main_cam_projection_matrix;
 
 	vec2 viewport_size;
 	vec2 screen_pixel_size;

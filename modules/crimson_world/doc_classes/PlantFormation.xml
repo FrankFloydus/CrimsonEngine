@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="PlantFormation" inherits="Node3D" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Builds a repeatable procedural variation of a plant or tree.
+	</brief_description>
+	<members>
+		<member name="plant_type" type="int">
+			Selects the plant family or source variant used by the generator.
+		</member>
+		<member name="seed" type="int">
+			Controls reproducible variation in the generated plant's geometry and appearance.
+		</member>
+		<member name="wind_height_weights" type="Dictionary">
+			Optional normalized height and response points for bend, flutter and palm trunks. Each channel has at least two points and starts with zero height and weight so the plant stays rooted. An empty dictionary uses the original plant settings. The trunk channel covers the length of the stem up to where the crown attaches.
+		</member>
+	</members>
+</class>

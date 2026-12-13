@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="DynamicSkyBlizzardCalibration" inherits="Node" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../../doc/class.xsd">
+	<members>
+		<member name="rig" type="Object">
+			Dynamic Sky rig used by the calibration scene.
+		</member>
+		<member name="enabled" type="bool">
+			Applies the calibration adjustments to the assigned scene rig.
+		</member>
+		<member name="sun_energy_ratio" type="float">
+			Multiplier for the visible sun energy under blizzard conditions.
+		</member>
+		<member name="sun_angular_diameter" type="float">
+			Apparent diameter of the calibrated sun, in degrees.
+		</member>
+		<member name="exposure_ratio" type="float">
+			Multiplier for the scene exposure during daylight.
+		</member>
+		<member name="twilight_exposure_ratio" type="float">
+			Multiplier for exposure while the sun is near the horizon.
+		</member>
+		<member name="night_exposure_ratios" type="Vector2">
+			Nighttime exposure multipliers used by the calibration blend.
+		</member>
+		<member name="moon_energy_ratio" type="float">
+			Multiplier for the moonlight contribution.
+		</member>
+		<member name="twilight_fog_radiance_ratio" type="Vector3">
+			Multiplier for fog brightness during twilight.
+		</member>
+		<member name="night_fog_radiance_ratio" type="Vector3">
+			Multiplier for fog brightness at night.
+		</member>
+		<member name="ssil_radius_ratio" type="float">
+			Scales the radius of screen-space indirect lighting.
+		</member>
+		<member name="ssil_intensity_ratio" type="float">
+			Scales the strength of screen-space indirect lighting.
+		</member>
+		<member name="sdfgi_energy_ratio" type="float">
+			Scales the contribution from signed-distance-field global illumination.
+		</member>
+		<member name="distance_fog_radiance_ratio" type="Vector3">
+			Multiplier for the brightness of fog that obscures distant scenery.
+		</member>
+		<member name="mist_radiance_ratio" type="Vector3">
+			Multiplier for the lit mist contribution in the calibration scene.
+		</member>
+		<member name="blowing_snow_ground" type="Object">
+			Snow haze density close to the ground.
+		</member>
+		<member name="blowing_snow_extinction" type="float">
+			How strongly blowing snow attenuates transmitted light.
+		</member>
+		<member name="blowing_snow_scale_height" type="float">
+			Controls how quickly the blowing-snow haze falls off with height.
+		</member>
+		<member name="blowing_snow_radiance_ratios" type="Vector2">
+			Light multipliers for blowing snow over the calibrated day cycle.
+		</member>
+		<member name="sky_haze_weight" type="float">
+			How much the calibration mixes haze into the background sky.
+		</member>
+		<member name="sky_horizon_morning_radiance" type="Vector3">
+			Reference brightness along the horizon in the morning.
+		</member>
+		<member name="sky_horizon_noon_radiance" type="Vector3">
+			Reference brightness along the horizon at noon.
+		</member>
+		<member name="sky_zenith_morning_radiance" type="Vector3">
+			Reference sky brightness directly overhead in the morning.
+		</member>
+		<member name="sky_zenith_noon_radiance" type="Vector3">
+			Reference sky brightness directly overhead at noon.
+		</member>
+	</members>
+</class>
