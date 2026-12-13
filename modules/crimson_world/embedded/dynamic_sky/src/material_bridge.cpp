@@ -306,6 +306,9 @@ Ref<Shader> get_weather_shader(const Ref<Material> &p_source, RID p_shader, bool
 	}
 	String vertex;
 	if (p_wind) {
+		library = String("#define DYNAMIC_SKY_PLANT_DEPOSITS\n") + library;
+		// Anchor snow to the unbent plant so the grain follows wind and streaming rebases.
+		vertex += "\n\tdynamic_sky_deposit_anchor = vec4(mat3(MODEL_MATRIX) * VERTEX, INSTANCE_CUSTOM.x);\n";
 		library += "\n#define DYNAMIC_SKY_WIND_BEND_ONLY\n#include \"res://addons/dynamic_sky/weather/wind/foliage_wind.gdshaderinc\"\n";
 		if (authored_weights) {
 			library += "#define DYNAMIC_SKY_WIND_AUTHORED_WEIGHTS\n";

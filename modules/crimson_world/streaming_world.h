@@ -126,6 +126,7 @@ class StreamingWorld : public Node3D {
 	double world_x = 0.0;
 	double world_z = 0.0;
 	int64_t origin_shifts = 0;
+	int startup_collision_prebuilds = 0;
 	int64_t loads = 0;
 	int64_t unloads = 0;
 	bool playtest_spawn_on_mesh = false;

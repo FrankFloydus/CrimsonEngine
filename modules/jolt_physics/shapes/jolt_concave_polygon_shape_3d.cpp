@@ -121,13 +121,13 @@ bool jolt_can_prebuild_terrain_shape() {
 	return server && !server->is_on_separate_thread();
 }
 
-JoltTerrainShapePrebuild *jolt_begin_terrain_shape_prebuild(const Ref<ConcavePolygonShape3D> &p_shape) {
+JoltTerrainShapePrebuild *jolt_begin_terrain_shape_prebuild(const Ref<ConcavePolygonShape3D> &p_shape, bool p_startup) {
 	if (!jolt_can_prebuild_terrain_shape() || p_shape.is_null() || p_shape->is_local_to_scene()) {
 		return nullptr;
 	}
 	const PackedVector3Array faces = p_shape->get_faces();
-	constexpr int MAX_PREFETCHED_FACE_VERTICES = 6 * 128 * 128;
-	if (faces.size() < 3 || faces.size() > MAX_PREFETCHED_FACE_VERTICES || faces.size() % 3 != 0) {
+	const int max_face_vertices = p_startup ? 6 * 512 * 512 : 6 * 128 * 128;
+	if (faces.size() < 3 || faces.size() > max_face_vertices || faces.size() % 3 != 0) {
 		return nullptr;
 	}
 	auto *prebuild = memnew(JoltTerrainShapePrebuild);
@@ -138,12 +138,12 @@ JoltTerrainShapePrebuild *jolt_begin_terrain_shape_prebuild(const Ref<ConcavePol
 	return prebuild;
 }
 
-bool jolt_finish_terrain_shape_prebuild(JoltTerrainShapePrebuild *&r_prebuild, bool p_discard, bool *r_cached) {
+bool jolt_finish_terrain_shape_prebuild(JoltTerrainShapePrebuild *&r_prebuild, bool p_discard, bool *r_cached, bool p_wait) {
 	if (!r_prebuild) {
 		return true;
 	}
 	WorkerThreadPool *pool = WorkerThreadPool::get_singleton();
-	if (!p_discard && !pool->is_task_completed(r_prebuild->task)) {
+	if (!p_discard && !p_wait && !pool->is_task_completed(r_prebuild->task)) {
 		return false;
 	}
 	const Error task_result = pool->wait_for_task_completion(r_prebuild->task);

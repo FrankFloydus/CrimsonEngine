@@ -56,9 +56,11 @@ TEST_CASE("[CrimsonWorld][DirectionalMaterial] Projection preserves shared bases
 	const Ref<WeatherMaterial3D> coated = projection->project_onto(base);
 	CHECK(coated != base);
 	CHECK(coated->get_authored_snow_projection().ptr() == projection.ptr());
-	CHECK_FALSE(coated->is_weather_enabled());
+	CHECK(coated->is_weather_enabled());
 	CHECK(base->is_weather_enabled());
 	CHECK(base->get_authored_snow_projection().is_null());
+	base->set_weather_enabled(false);
+	CHECK_FALSE(projection->project_onto(base)->is_weather_enabled());
 }
 
 static Array rectangle(int p_left, int p_right) {

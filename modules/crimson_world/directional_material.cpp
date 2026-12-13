@@ -55,7 +55,6 @@ void DirectionalMaterial::use_texture_set(const Ref<BaseMaterial3D> &p_surface) 
 
 Ref<WeatherMaterial3D> DirectionalMaterial::project_onto(const Ref<BaseMaterial3D> &p_base) {
 	Ref<WeatherMaterial3D> result = crimson_copy_weather_material(p_base);
-	result->set_weather_enabled(false);
 	result->set_authored_snow_projection(Ref<Resource>(this));
 	return result;
 }

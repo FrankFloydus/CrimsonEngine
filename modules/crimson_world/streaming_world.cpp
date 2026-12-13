@@ -1097,6 +1097,37 @@ void StreamingWorld::_queue_terrain_prefetch(const Vector2 &p_direction) {
 #endif
 }
 
+#ifdef MODULE_JOLT_PHYSICS_ENABLED
+static JoltTerrainShapePrebuild *begin_cell_collision(const Ref<PackedScene> &p_scene, bool p_startup) {
+	const Ref<SceneState> state = p_scene->get_state();
+	Ref<Mesh> mesh;
+	Ref<ConcavePolygonShape3D> collider;
+	// Read baked subresources without instantiating or adding nodes to the tree.
+	for (int node = 0; node < state->get_node_count(); ++node) {
+		const StringName name = state->get_node_name(node);
+		const StringName wanted = name == SNAME("Terrain") ? SNAME("mesh") : SNAME("shape");
+		if (name != SNAME("Terrain") && name != SNAME("TerrainCollision")) {
+			continue;
+		}
+		for (int property = 0; property < state->get_node_property_count(node); ++property) {
+			if (state->get_node_property_name(node, property) != wanted) {
+				continue;
+			}
+			if (wanted == SNAME("mesh")) {
+				mesh = state->get_node_property_value(node, property);
+			} else {
+				collider = state->get_node_property_value(node, property);
+			}
+			break;
+		}
+	}
+	if (!mesh.is_valid() || mesh->get_surface_count() != 1 || (!p_startup && mesh->surface_get_array_len(0) > MAX_PREFETCHED_CELL_VERTICES)) {
+		return nullptr;
+	}
+	return jolt_begin_terrain_shape_prebuild(collider, p_startup);
+}
+#endif
+
 void StreamingWorld::_update_terrain_prefetch() {
 #ifdef MODULE_JOLT_PHYSICS_ENABLED
 	const Terrain *terrain = get_heightfield_terrain();
@@ -1124,34 +1155,10 @@ void StreamingWorld::_update_terrain_prefetch() {
 		terrain_prefetch_path.clear();
 		if (packed.is_valid() && !desired_cells.has(terrain_prefetch_cell) &&
 				terrain_prefetch_queue.has(terrain_prefetch_cell) && !live_cells.has(terrain_prefetch_cell)) {
-			const Ref<SceneState> state = packed->get_state();
-			Ref<Mesh> mesh;
-			Ref<ConcavePolygonShape3D> collider;
-			// Read baked subresources without instantiating or adding nodes to the tree.
-			for (int node = 0; node < state->get_node_count(); ++node) {
-				const StringName name = state->get_node_name(node);
-				const StringName wanted = name == SNAME("Terrain") ? SNAME("mesh") : SNAME("shape");
-				if (name != SNAME("Terrain") && name != SNAME("TerrainCollision")) {
-					continue;
-				}
-				for (int property = 0; property < state->get_node_property_count(node); ++property) {
-					if (state->get_node_property_name(node, property) != wanted) {
-						continue;
-					}
-					if (wanted == SNAME("mesh")) {
-						mesh = state->get_node_property_value(node, property);
-					} else {
-						collider = state->get_node_property_value(node, property);
-					}
-					break;
-				}
-			}
-			if (mesh.is_valid() && mesh->get_surface_count() == 1 && mesh->surface_get_array_len(0) <= MAX_PREFETCHED_CELL_VERTICES) {
-				terrain_shape_prebuild = jolt_begin_terrain_shape_prebuild(collider);
-				if (terrain_shape_prebuild) {
-					terrain_prefetch_scene = packed;
-					return;
-				}
+			terrain_shape_prebuild = begin_cell_collision(packed, false);
+			if (terrain_shape_prebuild) {
+				terrain_prefetch_scene = packed;
+				return;
 			}
 		}
 	}
@@ -1981,6 +1988,39 @@ bool StreamingWorld::_preview_tile_ready(Vector2i p_cell) {
 }
 
 bool StreamingWorld::_attach_tiles() {
+#ifdef MODULE_JOLT_PHYSICS_ENABLED
+	// At spawn the first tick needs solid ground before the player can move.
+	// Cook immutable face arrays concurrently, then mount in the usual order.
+	if (!creation_kit_preview && loads == 0 && desired_cells.size() > 1 && desired_cells.size() <= MAX_CHANGES_PER_TICK &&
+			get_heightfield_terrain() && jolt_can_prebuild_terrain_shape()) {
+		JoltTerrainShapePrebuild *jobs[MAX_PREFETCHED_TERRAIN_SCENES] = {};
+		int count = 0;
+		for (const Vector2i &cell : desired_cells) {
+			if (!_has_heightfield_terrain_cell(cell)) {
+				continue;
+			}
+			const String path = get_heightfield_terrain()->get_cell_scene_path(cell);
+			if (!FileAccess::exists(path)) {
+				continue;
+			}
+			Ref<PackedScene> scene = ResourceLoader::load(path, "PackedScene");
+			if (scene.is_valid()) {
+				prefetched_terrain_scenes.insert(cell, scene);
+				jobs[count++] = begin_cell_collision(scene, true);
+				if (count == MAX_PREFETCHED_TERRAIN_SCENES) {
+					break;
+				}
+			}
+		}
+		for (int i = 0; i < count; ++i) {
+			bool cached = false;
+			jolt_finish_terrain_shape_prebuild(jobs[i], false, &cached, true);
+			if (cached) {
+				startup_collision_prebuilds++;
+			}
+		}
+	}
+#endif
 	bool changed = false;
 	for (int work = 0; work < MAX_CHANGES_PER_TICK; work++) {
 		Vector2i best;
@@ -2116,6 +2156,7 @@ Dictionary StreamingWorld::get_diagnostics() const {
 	diagnostics["prefetched_terrain_scene_cache"] = prefetched_terrain_scenes.size();
 	diagnostics["desired_cells"] = desired_cells.size();
 	diagnostics["authored_cells"] = authored_cells.size();
+	diagnostics["startup_collision_prebuilds"] = startup_collision_prebuilds;
 	diagnostics["loads"] = loads;
 	diagnostics["unloads"] = unloads;
 	diagnostics.merge(distant_terrain.get_diagnostics());
