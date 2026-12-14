@@ -80,6 +80,7 @@ void add_profile_surface(inout Surface sum, Projection projection, vec3 normal, 
 	sum.ao += maps.y * w;
 	pbr.x = max(0.045, pbr.x * maps.x - wet * 0.28);
 	sum.pbr += pbr * w;
+	sum.deposits += terrain_retention(profile_data(id, column + 5), normal.y) * pbr.w * w;
 }
 
 // Generation already resolved coverage, priority and falloff. Sample one
@@ -166,14 +167,14 @@ void terrain_profile_surface_at(inout Surface result, Projection projection, vec
 		}
 	}
 	float distant = options.y > 0.0 ? terrain_rule_weight(options.xy, distance_m) : 0.0;
-	Surface sum = Surface(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, vec4(0.0));
+	Surface sum = Surface(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, vec4(0.0), vec2(0.0));
 	float total = 0.0;
 	for (int slot = 0; slot < 8; slot++) {
 		float w = weights[slot];
 		if (w <= 0.0001) {
 			continue;
 		}
-		int column = 9 + 5 * slot;
+		int column = 9 + 6 * slot;
 		float wet = max(soil.w, slot == 3 ? 0.55 : 0.0);
 		add_profile_surface(sum, projection, normal, id, column, distant, wet, options.z, w);
 		total += w;
@@ -188,6 +189,7 @@ void terrain_profile_surface_at(inout Surface result, Projection projection, vec
 	result.fallback_relief += sum.fallback_relief * factor;
 	result.ao += sum.ao * factor;
 	result.pbr += sum.pbr * factor;
+	result.deposits += sum.deposits * factor;
 }
 
 float apply_terrain_profiles(inout Surface result, Projection projection, vec3 normal, vec2 local_xz, float slope, float distance_m, float budget) {

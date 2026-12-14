@@ -36,7 +36,7 @@
 
 #include "core/io/image.h"
 #include "core/io/resource_loader.h"
-#include "scene/resources/weather_material_3d.h"
+#include "dread_material_3d.h"
 #include "scene/resources/image_texture.h"
 #include "scene/resources/mesh.h"
 #include "servers/rendering/rendering_server.h"
@@ -255,7 +255,15 @@ struct Surface {
 	float fallback_relief;
 	float ao_light_affect;
 	vec4 pbr; // Roughness, metallic, specular, weather coverage.
+	vec2 deposits;
 };
+
+vec2 terrain_retention(vec4 response, float facing) {
+	vec2 limit = clamp(response.zw, vec2(0.0), vec2(90.0));
+	vec2 edge = cos(radians(limit));
+	vec2 soft = cos(radians(max(limit - vec2(6.0), vec2(0.0))));
+	return response.xy * smoothstep(edge, max(soft, edge + vec2(0.00001)), vec2(facing));
+}
 
 )";
 
@@ -508,7 +516,7 @@ float sample_layer_channel(sampler2D mask, Projection projection, vec3 scale, ve
 
 void add_surface(inout Surface result, Projection projection, vec3 geometry_normal, float weight,
 		sampler2D albedo_texture, sampler2D normal_texture, vec4 tint,
-		vec3 uv_scale, vec3 uv_offset, float normal_strength, vec4 texture_flags, vec3 plane_uv, vec2 normal_options, vec4 pbr
+		vec3 uv_scale, vec3 uv_offset, float normal_strength, vec4 texture_flags, vec3 plane_uv, vec2 normal_options, vec4 pbr, vec4 response
 #ifdef TERRAIN_SURFACE_MAPS
 		, sampler2D ao_texture, sampler2D roughness_texture, sampler2D metallic_texture, vec4 pbr_channels, float ao_light_affect
 #endif
@@ -571,6 +579,7 @@ void add_surface(inout Surface result, Projection projection, vec3 geometry_norm
 	result.ao += weight;
 #endif
 	result.pbr += pbr * weight;
+	result.deposits += terrain_retention(response, geometry_normal.y) * pbr.w * weight;
 	if (texture_flags.z > 0.5) {
 		float relief_strength = plane_uv.x > 0.5 ? normal_strength : 1.0;
 		result.fallback_relief += dot(surface_color, LUMINANCE) * weight * relief_strength;
@@ -713,7 +722,7 @@ void fragment() {
 #else
 	Projection projection = Projection(position, dFdx(position), dFdy(position), axis_weights, direction, far_mix);
 #endif
-	Surface result = Surface(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, vec4(0.0));
+	Surface result = Surface(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, vec4(0.0), vec2(0.0));
 	if (terrain_generated_count > 0 && automatic_budget > 0.0) {
 		// Generated paint projects in world metres without changing the UVs
 		// or gradients used by manual paint and the remaining base material.
@@ -750,7 +759,7 @@ void fragment() {
 		vec3 regional_albedo = result.albedo;
 
 		if (paint_base_enabled) {
-			add_surface(result, projection, geometry_normal, base_weight, paint_base_albedo, paint_base_normal, paint_base_tint, paint_base_uv_scale, paint_base_uv_offset, paint_base_normal_strength, paint_base_flags, paint_base_plane_uv, paint_base_normal_options, paint_base_pbr TERRAIN_MAPS_paint_base);
+			add_surface(result, projection, geometry_normal, base_weight, paint_base_albedo, paint_base_normal, paint_base_tint, paint_base_uv_scale, paint_base_uv_offset, paint_base_normal_strength, paint_base_flags, paint_base_plane_uv, paint_base_normal_options, paint_base_pbr, paint_base_response TERRAIN_MAPS_paint_base);
 		} else if (terrain_unassigned_base_grid) {
 			float grid = terrain_unassigned_grid_color(UV);
 			result.albedo += vec3(OUTPUT_IS_SRGB ? pow(grid, 0.455) : grid) * base_weight;
@@ -759,11 +768,11 @@ void fragment() {
 			result.pbr += vec4(1.0, 0.0, 0.0, 0.0) * base_weight;
 		} else {
 			vec3 gain = OUTPUT_IS_SRGB ? pow(soil_color_gain, vec3(0.455)) : soil_color_gain;
-			add_surface(result, projection, geometry_normal, base_weight, soil_albedo, soil_albedo, vec4(gain, 0.0), vec3(0.4), vec3(0.0), 1.0, vec4(1.0, 0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), vec2(0.0), vec4(0.92, 0.0, 0.25, 0.0) TERRAIN_MAPS_FALLBACK);
+			add_surface(result, projection, geometry_normal, base_weight, soil_albedo, soil_albedo, vec4(gain, 0.0), vec3(0.4), vec3(0.0), 1.0, vec4(1.0, 0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), vec2(0.0), vec4(0.92, 0.0, 0.25, 0.0), vec4(0.0) TERRAIN_MAPS_FALLBACK);
 		}
-		add_surface(result, projection, geometry_normal, rock_weight, auto_rock_albedo, auto_rock_normal, auto_rock_tint, auto_rock_uv_scale, auto_rock_uv_offset, auto_rock_normal_strength, auto_rock_flags, auto_rock_plane_uv, auto_rock_normal_options, auto_rock_pbr TERRAIN_MAPS_auto_rock);
-		add_surface(result, projection, geometry_normal, mud_weight, auto_mud_albedo, auto_mud_normal, auto_mud_tint, auto_mud_uv_scale, auto_mud_uv_offset, auto_mud_normal_strength, auto_mud_flags, auto_mud_plane_uv, auto_mud_normal_options, auto_mud_pbr TERRAIN_MAPS_auto_mud);
-		add_surface(result, projection, geometry_normal, cover_weight, auto_cover_albedo, auto_cover_normal, auto_cover_tint, auto_cover_uv_scale, auto_cover_uv_offset, auto_cover_normal_strength, auto_cover_flags, auto_cover_plane_uv, auto_cover_normal_options, auto_cover_pbr TERRAIN_MAPS_auto_cover);
+		add_surface(result, projection, geometry_normal, rock_weight, auto_rock_albedo, auto_rock_normal, auto_rock_tint, auto_rock_uv_scale, auto_rock_uv_offset, auto_rock_normal_strength, auto_rock_flags, auto_rock_plane_uv, auto_rock_normal_options, auto_rock_pbr, auto_rock_response TERRAIN_MAPS_auto_rock);
+		add_surface(result, projection, geometry_normal, mud_weight, auto_mud_albedo, auto_mud_normal, auto_mud_tint, auto_mud_uv_scale, auto_mud_uv_offset, auto_mud_normal_strength, auto_mud_flags, auto_mud_plane_uv, auto_mud_normal_options, auto_mud_pbr, auto_mud_response TERRAIN_MAPS_auto_mud);
+		add_surface(result, projection, geometry_normal, cover_weight, auto_cover_albedo, auto_cover_normal, auto_cover_tint, auto_cover_uv_scale, auto_cover_uv_offset, auto_cover_normal_strength, auto_cover_flags, auto_cover_plane_uv, auto_cover_normal_options, auto_cover_pbr, auto_cover_response TERRAIN_MAPS_auto_cover);
 
 		if (terrain_auto_enabled && automatic_budget > 0.0) {
 			float variation = clamp(mix(broad, detail, 0.22) * 1.4 - 0.2, 0.0, 1.0);
@@ -775,9 +784,9 @@ void fragment() {
 		}
 	}
 
-	add_surface(result, projection, geometry_normal, manual.x, paint_layer_1_albedo, paint_layer_1_normal, paint_layer_1_tint, paint_layer_1_uv_scale, paint_layer_1_uv_offset, paint_layer_1_normal_strength, paint_layer_1_flags, paint_layer_1_plane_uv, paint_layer_1_normal_options, paint_layer_1_pbr TERRAIN_MAPS_paint_layer_1);
-	add_surface(result, projection, geometry_normal, manual.y, paint_layer_2_albedo, paint_layer_2_normal, paint_layer_2_tint, paint_layer_2_uv_scale, paint_layer_2_uv_offset, paint_layer_2_normal_strength, paint_layer_2_flags, paint_layer_2_plane_uv, paint_layer_2_normal_options, paint_layer_2_pbr TERRAIN_MAPS_paint_layer_2);
-	add_surface(result, projection, geometry_normal, manual.z, paint_layer_3_albedo, paint_layer_3_normal, paint_layer_3_tint, paint_layer_3_uv_scale, paint_layer_3_uv_offset, paint_layer_3_normal_strength, paint_layer_3_flags, paint_layer_3_plane_uv, paint_layer_3_normal_options, paint_layer_3_pbr TERRAIN_MAPS_paint_layer_3);
+	add_surface(result, projection, geometry_normal, manual.x, paint_layer_1_albedo, paint_layer_1_normal, paint_layer_1_tint, paint_layer_1_uv_scale, paint_layer_1_uv_offset, paint_layer_1_normal_strength, paint_layer_1_flags, paint_layer_1_plane_uv, paint_layer_1_normal_options, paint_layer_1_pbr, paint_layer_1_response TERRAIN_MAPS_paint_layer_1);
+	add_surface(result, projection, geometry_normal, manual.y, paint_layer_2_albedo, paint_layer_2_normal, paint_layer_2_tint, paint_layer_2_uv_scale, paint_layer_2_uv_offset, paint_layer_2_normal_strength, paint_layer_2_flags, paint_layer_2_plane_uv, paint_layer_2_normal_options, paint_layer_2_pbr, paint_layer_2_response TERRAIN_MAPS_paint_layer_2);
+	add_surface(result, projection, geometry_normal, manual.z, paint_layer_3_albedo, paint_layer_3_normal, paint_layer_3_tint, paint_layer_3_uv_scale, paint_layer_3_uv_offset, paint_layer_3_normal_strength, paint_layer_3_flags, paint_layer_3_plane_uv, paint_layer_3_normal_options, paint_layer_3_pbr, paint_layer_3_response TERRAIN_MAPS_paint_layer_3);
 	// Named target surfaces.
 
 	vec3 out_normal = normalize(mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * result.world_normal);
@@ -806,7 +815,7 @@ void fragment() {
 #ifdef TERRAIN_USE_DYNAMIC_SKY
 	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 world_geometry_normal = normalize(MODEL_NORMAL_MATRIX * geometry_normal);
-	APPLY_TERRAIN_WEATHER(world_position, world_geometry_normal, clamp(result.pbr.w, 0.0, 1.0));
+	APPLY_TERRAIN_WEATHER(world_position, world_geometry_normal, vec4(result.pbr.w, result.deposits, result.pbr.w));
 #endif
 #ifdef TERRAIN_KIT_CELL_BORDERS
 	// Both overlays share the Kit variant. Draw the yellow cell grid last
@@ -866,6 +875,7 @@ struct TerrainMaterialInput {
 	Ref<Texture2D> metallic_map;
 	Vector3 map_channels = Vector3(DISABLED_MAP, DISABLED_MAP, DISABLED_MAP);
 	real_t ao_light_affect = 0.0;
+	Vector4 response = Vector4(1, 1, 55, 35);
 	Vector4 pbr = Vector4(0.92, 0.0, 0.35, 0.0);
 	bool orm = false;
 };
@@ -889,6 +899,7 @@ String surface_shader_uniforms(const String &prefix) {
 		code += "uniform vec4 " + prefix + "_flags = vec4(0.0);\n";
 		code += "uniform vec3 " + prefix + "_plane_uv = vec3(0.0, 1.0, 0.0);\n";
 		code += "uniform vec2 " + prefix + "_normal_options = vec2(0.0);\n";
+		code += "uniform vec4 " + prefix + "_response = vec4(1.0, 1.0, 55.0, 35.0);\n";
 		code += "uniform vec4 " + prefix + "_pbr = vec4(0.92, 0.0, 0.35, 0.0);\n";
 		code += "#ifdef TERRAIN_SURFACE_MAPS\n";
 		code += "uniform sampler2D " + prefix + "_ao : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;\n";
@@ -953,7 +964,7 @@ String named_ground_shader_code(const String &p_base_code, int p_extra_layers) {
 		normalized += weight + " /= total_weight;\n";
 		surfaces += "add_surface(result, projection, geometry_normal, " + weight + ", " + prefix + "_albedo, " + prefix + "_normal, " + prefix + "_tint, " +
 				prefix + "_uv_scale, " + prefix + "_uv_offset, " + prefix + "_normal_strength, " + prefix + "_flags, " +
-				prefix + "_plane_uv, " + prefix + "_normal_options, " + prefix + "_pbr TERRAIN_MAPS_" + prefix + ");\n";
+				prefix + "_plane_uv, " + prefix + "_normal_options, " + prefix + "_pbr, " + prefix + "_response TERRAIN_MAPS_" + prefix + ");\n";
 	}
 	String code = p_base_code;
 	code = code.replace("void fragment() {", uniforms + "void fragment() {");
@@ -998,6 +1009,7 @@ void bind_surface(const Ref<ShaderMaterial> &p_material, int p_slot, const Terra
 	p_material->set_shader_parameter(surface_parameter(p_slot, "_flags"), Vector4(p_inputs.albedo.is_valid(), p_inputs.normal.is_valid(), p_inputs.automatic_relief, p_inputs.snow_mode));
 	p_material->set_shader_parameter(surface_parameter(p_slot, "_plane_uv"), p_inputs.plane_uv);
 	p_material->set_shader_parameter(surface_parameter(p_slot, "_normal_options"), p_inputs.normal_options);
+	p_material->set_shader_parameter(surface_parameter(p_slot, "_response"), p_inputs.response);
 	p_material->set_shader_parameter(surface_parameter(p_slot, "_pbr"), p_inputs.pbr);
 	if (RenderingServer::get_singleton()->get_current_rendering_method() == "forward_plus") {
 		p_material->set_shader_parameter(surface_parameter(p_slot, "_ao"), p_inputs.ao.is_valid() ? Variant(p_inputs.ao) : Variant());
@@ -1170,6 +1182,7 @@ TerrainMaterialInput read_material(const Ref<Material> &p_material) {
 		result.pbr = Vector4(standard->get_roughness(), standard->get_metallic(),
 				standard->get_specular_mode() == BaseMaterial3D::SPECULAR_DISABLED ? 0.0 : standard->get_specular(),
 				weather.is_valid() && weather->is_weather_enabled());
+		result.response = DreadMaterial3D::response_for(standard.ptr());
 		read_standard_surface_maps(standard, result);
 		return result;
 	}

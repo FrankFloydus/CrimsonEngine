@@ -1,6 +1,6 @@
 #pragma once
 
-#include "scene/resources/weather_material_3d.h"
+#include "dread_material_3d.h"
 
 // Keep shared standard material settings intact when making a weather-aware copy.
 inline Ref<WeatherMaterial3D> crimson_copy_weather_material(const Ref<BaseMaterial3D> &p_source) {
@@ -9,7 +9,7 @@ inline Ref<WeatherMaterial3D> crimson_copy_weather_material(const Ref<BaseMateri
 		return weather->duplicate();
 	}
 
-	Ref<WeatherMaterial3D> result;
+	Ref<DreadMaterial3D> result;
 	result.instantiate();
 	if (p_source.is_null()) {
 		return result;

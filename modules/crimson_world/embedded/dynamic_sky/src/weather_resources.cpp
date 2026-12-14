@@ -193,13 +193,19 @@ Dictionary Resources::apply_deposit_catalog(const Ref<Resource> &p_catalog, cons
 		return Dictionary();
 	}
 	Ref<Resource> overrides[std::size(DEPOSITS)];
-	if (p_source.is_valid()) {
+	if (p_source.is_valid() && p_source->is_class("WeatherMaterial3D")) {
 		for (size_t index = 0; index < std::size(DEPOSITS); ++index) {
 			const DepositSlot &slot = DEPOSITS[index];
 			overrides[index] = match_script_type(p_source->get(slot.material_override), slot.script_class);
 		}
 	}
-	return p_catalog->call("get_shader_parameters", overrides[0], overrides[1], overrides[2], overrides[3]);
+	Dictionary result = p_catalog->call("get_shader_parameters", overrides[0], overrides[1], overrides[2], overrides[3]);
+	if (p_source.is_valid()) {
+		result[StringName("dread_deposit_response")] = Vector4(
+				p_source->get_meta("dread_snow_response", 1.0), p_source->get_meta("dread_dust_response", 1.0),
+				p_source->get_meta("dread_snow_max_slope", 55.0), p_source->get_meta("dread_dust_max_slope", 35.0));
+	}
+	return result;
 }
 
 bool Resources::time_band_contains(double p_hour, double p_start, double p_end) {

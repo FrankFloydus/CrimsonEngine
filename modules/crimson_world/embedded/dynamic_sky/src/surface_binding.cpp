@@ -399,7 +399,10 @@ void SkyMaterialWeatherBindingNative::refresh_materials(GeometryInstance3D *geom
 			continue;
 		}
 		compatible = true;
-		if (material->has_meta(terrain_source)) {
+		// Shared weather includes on custom surfaces need the same textures as native materials.
+		// Native wrappers already received the source material's overrides in MaterialBridge.
+		if (material->has_meta(terrain_source) || (uniforms.has(StringName("dread_deposit_response")) &&
+				!material->has_meta("_dread_native_deposits"))) {
 			sync_terrain_deposits(material);
 		}
 		for (const auto &texture : snow_textures) {
@@ -454,7 +457,10 @@ void SkyMaterialWeatherBindingNative::sync_terrain_deposits(const Ref<ShaderMate
 	if (deposit_catalog.is_null()) {
 		return;
 	}
-	const Ref<Resource> source = material->get_meta(terrain_source);
+	Ref<Resource> source = material;
+	if (material->has_meta(terrain_source)) {
+		source = material->get_meta(terrain_source);
+	}
 	const Dictionary parameters = SkyWeatherResourcesNative::apply_deposit_catalog(deposit_catalog, source);
 	const Array keys = parameters.keys();
 	for (int64_t index = 0; index < keys.size(); ++index) {

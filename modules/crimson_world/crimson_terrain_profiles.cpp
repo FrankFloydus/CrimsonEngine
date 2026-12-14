@@ -10,7 +10,7 @@
 #endif
 
 #include "scene/resources/image_texture.h"
-#include "scene/resources/weather_material_3d.h"
+#include "dread_material_3d.h"
 
 const Node *crimson_terrain_region_map(const Terrain &p_terrain) {
 	const Node *partition = p_terrain.get_parent();
@@ -22,7 +22,7 @@ namespace {
 // One row per profile. Columns 0..8 contain its rules. Each surface then
 // uses five texels, keeping the sampler count independent of the region count.
 constexpr int RULE_COLUMNS = 9;
-constexpr int SLOT_COLUMNS = 5;
+constexpr int SLOT_COLUMNS = 6;
 constexpr int SLOT_COUNT = 8;
 
 struct ProfileBinding : RefCounted {
@@ -63,6 +63,8 @@ void write_surface(const Ref<Image> &p_table, int p_row, int p_column, const Ref
 	p_table->set_pixel(p_column + 2, p_row, Color(p_material->get_roughness(), p_material->get_metallic(),
 			p_material->get_specular_mode() == BaseMaterial3D::SPECULAR_DISABLED ? 0 : p_material->get_specular(), weather.is_valid() && weather->is_weather_enabled()));
 	p_table->set_pixel(p_column + 3, p_row, Color(offset.x, offset.y, offset.z, p_material->get_flag(BaseMaterial3D::FLAG_UV1_USE_TRIPLANAR)));
+	const Vector4 response = DreadMaterial3D::response_for(p_material.ptr());
+	p_table->set_pixel(p_column + 5, p_row, Color(response.x, response.y, response.z, response.w));
 	p_table->set_pixel(p_column + 4, p_row, Color(Math::cos(angle), Math::sin(angle), relief, bool(p_material->get_meta(SNAME("crimson_terrain_height_alpha"), false))));
 }
 

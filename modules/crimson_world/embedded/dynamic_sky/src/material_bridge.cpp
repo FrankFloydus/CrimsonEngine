@@ -221,6 +221,7 @@ const char *DEPOSIT_FRAGMENT = R"glsl(
 			vec3 ds_deposit_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 			@NORMAL_INPUT@
 			@SNOW_FRAGMENT@
+			@STACK_FRAGMENT@
 			APPLY_DYNAMIC_SKY_DEPOSITS(ds_deposit_position, ds_deposit_normal, ds_deposit_weather);
 			@NORMAL_OUTPUT@
 		}
@@ -272,9 +273,10 @@ bool writes_normal_map(const String &p_code) {
 
 Ref<Shader> get_weather_shader(const Ref<Material> &p_source, RID p_shader, bool p_wind, bool p_snow, bool p_foliage_lighting) {
 	const uint64_t id = p_shader.get_id();
+	const bool stack = p_source->has_meta("_dread_stack_inputs");
 	const bool authored_weights = p_wind && bool(p_source->get_meta("_dynamic_sky_foliage_vertex_weights", false));
 	const Vector3i key(int32_t(id), int32_t(id >> 32),
-			int(p_wind) | (int(p_snow) << 1) | (int(authored_weights) << 2) | (int(p_foliage_lighting) << 3));
+			int(p_wind) | (int(p_snow) << 1) | (int(authored_weights) << 2) | (int(p_foliage_lighting) << 3) | (int(stack) << 4));
 	if (cached_shaders.has(key)) {
 		if (auto *shader = Object::cast_to<Shader>(ObjectDB::get_instance(cached_shaders[key]))) {
 			return Ref<Shader>(shader);
@@ -284,9 +286,10 @@ Ref<Shader> get_weather_shader(const Ref<Material> &p_source, RID p_shader, bool
 	const String source_code = server->shader_get_code(p_shader);
 	const bool normal_map = writes_normal_map(source_code);
 	String fragment = String(DEPOSIT_FRAGMENT)
-			.replace("@SNOW_CONDITION@", p_snow ? " || authored_snow_coverage.x > 0.0" : "")
+			.replace("@SNOW_CONDITION@", stack ? " || true" : (p_snow ? " || authored_snow_coverage.x > 0.0" : ""))
 			.replace("@NORMAL_INPUT@", normal_map ? NORMAL_MAP_INPUT : "")
 			.replace("@SNOW_FRAGMENT@", p_snow ? AUTHORED_SNOW_FRAGMENT : "")
+			.replace("@STACK_FRAGMENT@", stack ? "DREAD_STACK_FRAGMENT(ds_deposit_weather)" : "")
 			.replace("@NORMAL_OUTPUT@", normal_map ? NORMAL_MAP_OUTPUT : "");
 	String library = "#include \"res://addons/dynamic_sky/surfaces/deposits/weather_deposits.gdshaderinc\"\n"
 			"#include \"res://addons/dynamic_sky/surfaces/material_time_style.gdshaderinc\"";
@@ -319,6 +322,12 @@ Ref<Shader> get_weather_shader(const Ref<Material> &p_source, RID p_shader, bool
 	if (p_snow) {
 		library += "\n#include \"res://addons/dynamic_sky/surfaces/deposits/authored_snow_projection.gdshaderinc\"";
 		vertex += AUTHORED_SNOW_VERTEX;
+	}
+	// Layered surfaces keep the native wind, normal mapping and lighting paths.
+	// Permanent layers must also run when weather is disabled or clear.
+	if (stack) {
+		library += "\n#include \"res://shaders/materials/mesh_layers.gdshaderinc\"";
+		vertex = String("\n\tDREAD_STACK_VERTEX\n") + vertex;
 	}
 	const Ref<Shader> shader = vertex.is_empty() ? p_source->call("make_weather_shader", library, fragment) : p_source->call("make_weather_shader", library, fragment, vertex);
 	if (shader.is_null()) {
@@ -404,13 +413,13 @@ bool Bridge::has_authored_snow(const Ref<Material> &p_source) {
 }
 
 bool Bridge::needs_render_material(const Ref<Material> &p_source) {
-	return is_bridge_supported(p_source) && (bool(p_source->get("weather_enabled")) ||
+	return is_bridge_supported(p_source) && (p_source->has_meta("_dread_stack_inputs") || bool(p_source->get("weather_enabled")) ||
 			Ref<Resource>(p_source->get("time_of_day_style")).is_valid() || has_foliage_wind(p_source) ||
 			has_authored_snow(p_source) || has_foliage_lighting(p_source));
 }
 
 bool Bridge::needs_weather_slot(const Ref<Material> &p_source, bool p_allow_weather) {
-	return needs_render_material(p_source) && (p_allow_weather || Ref<Resource>(p_source->get("time_of_day_style")).is_valid() ||
+	return needs_render_material(p_source) && (p_source->has_meta("_dread_stack_inputs") || p_allow_weather || Ref<Resource>(p_source->get("time_of_day_style")).is_valid() ||
 			has_foliage_wind(p_source) || has_authored_snow(p_source) || has_foliage_lighting(p_source));
 }
 
@@ -484,6 +493,17 @@ bool Bridge::sync_render_material(const Ref<Material> &p_source, const Ref<Shade
 	if (authored_snow) {
 		sync_authored_snow(p_material, p_source->get("authored_snow_projection"), p_source->has_meta("_crimson_cliff_snow"));
 	}
+	if (p_source->has_meta("_dread_stack_inputs")) {
+		const Dictionary inputs = p_source->get_meta("_dread_stack_inputs");
+		const Array keys = inputs.keys();
+		for (int i = 0; i < keys.size(); ++i) {
+			const StringName uniform = keys[i];
+			if (String(uniform).begins_with("ms_")) {
+				set_parameter(p_material, uniform, inputs[keys[i]]);
+			}
+		}
+	}
+	p_material->set_meta("_dread_native_deposits", true);
 	const bool enabled = p_source->get("weather_enabled");
 	set_parameter(p_material, "dynamic_sky_weather_enabled", enabled);
 	if (enabled) {
